@@ -3,7 +3,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'main_page_adjacent_slide.dart';
-import 'main_page_slide_blocks_item.dart';
+import 'page_blocks_item.dart';
 
 part 'main_page_slide.g.dart';
 
@@ -36,12 +36,7 @@ class MainPageSlide {
   @JsonKey(required: true, disallowNullValue: true)
   final String name;
 
-  @JsonKey(
-    disallowNullValue: true,
-    includeIfNull: false,
-    fromJson: MainPageSlide._read_blocks,
-    toJson: MainPageSlide._write_blocks,
-  )
+  @JsonKey(disallowNullValue: true, includeIfNull: false)
   final List<MainPageSlideBlocksItem>? blocks;
 
   @JsonKey(required: true, disallowNullValue: true)
@@ -68,16 +63,6 @@ class MainPageSlide {
   static int _read_page(Object? value) => _readJsonInteger(value);
 
   static Object? _write_page(int value) => value;
-
-  static List<MainPageSlideBlocksItem>? _read_blocks(Object? value) =>
-      value == null
-      ? null
-      : (value as List<Object?>)
-            .map((item) => MainPageSlideBlocksItem.fromJson(item))
-            .toList();
-
-  static Object? _write_blocks(List<MainPageSlideBlocksItem>? value) =>
-      value?.map((item) => item.toJson()).toList();
 
   static Object? _extras(Map map, String _) => {
     for (final entry in map.entries)

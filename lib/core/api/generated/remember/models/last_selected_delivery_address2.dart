@@ -105,7 +105,7 @@ class LastSelectedDeliveryAddress implements LastSelectedDeliveryAddress2 {
 sealed class LastSelectedDeliveryAddress2 {
   factory LastSelectedDeliveryAddress2.fromJson(Object? json) {
     final matches = <String>[
-      if (_matches591(json)) "LastSelectedDeliveryAddress",
+      if (_matches532(json)) "LastSelectedDeliveryAddress",
     ];
     if (matches.length != 1) {
       throw FormatException(
@@ -119,57 +119,57 @@ sealed class LastSelectedDeliveryAddress2 {
   Object? toJson();
 }
 
-bool _matches591(Object? value) => (_matches592(value));
-bool _matches592(Object? value) =>
+bool _matches532(Object? value) => (_matches533(value));
+bool _matches533(Object? value) =>
     (value is! Map<String, Object?> || value.containsKey("name")) &&
     (value is! Map<String, Object?> || value.containsKey("cityId")) &&
     (value is! Map<String, Object?> || value.containsKey("house")) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("name") ||
-        _matches593(value["name"])) &&
+        _matches534(value["name"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("cityId") ||
-        _matches594(value["cityId"])) &&
+        _matches535(value["cityId"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("city") ||
-        _matches595(value["city"])) &&
+        _matches536(value["city"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("street") ||
-        _matches596(value["street"])) &&
+        _matches537(value["street"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("house") ||
-        _matches597(value["house"])) &&
+        _matches538(value["house"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("zipCode") ||
-        _matches598(value["zipCode"])) &&
+        _matches539(value["zipCode"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("streetId") ||
-        _matches599(value["streetId"])) &&
+        _matches540(value["streetId"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("houseId") ||
-        _matches600(value["houseId"])) &&
+        _matches541(value["houseId"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("apartment") ||
-        _matches601(value["apartment"])) &&
+        _matches542(value["apartment"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("addressId") ||
-        _matches602(value["addressId"])) &&
+        _matches543(value["addressId"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("porch") ||
-        _matches603(value["porch"])) &&
+        _matches544(value["porch"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("floor") ||
-        _matches604(value["floor"])) &&
+        _matches545(value["floor"])) &&
     ((value is Map<String, Object?>));
-bool _matches593(Object? value) => ((value is String));
-bool _matches594(Object? value) => ((value is String));
-bool _matches595(Object? value) => ((value is String) || (value == null));
-bool _matches596(Object? value) => ((value is String) || (value == null));
-bool _matches597(Object? value) => ((value is String));
-bool _matches598(Object? value) => ((value is String) || (value == null));
-bool _matches599(Object? value) => ((value is String) || (value == null));
-bool _matches600(Object? value) => ((value is String) || (value == null));
-bool _matches601(Object? value) => ((value is String) || (value == null));
-bool _matches602(Object? value) => ((value is String) || (value == null));
-bool _matches603(Object? value) => ((value is String) || (value == null));
-bool _matches604(Object? value) => ((value is String) || (value == null));
+bool _matches534(Object? value) => ((value is String));
+bool _matches535(Object? value) => ((value is String));
+bool _matches536(Object? value) => ((value is String) || (value == null));
+bool _matches537(Object? value) => ((value is String) || (value == null));
+bool _matches538(Object? value) => ((value is String));
+bool _matches539(Object? value) => ((value is String) || (value == null));
+bool _matches540(Object? value) => ((value is String) || (value == null));
+bool _matches541(Object? value) => ((value is String) || (value == null));
+bool _matches542(Object? value) => ((value is String) || (value == null));
+bool _matches543(Object? value) => ((value is String) || (value == null));
+bool _matches544(Object? value) => ((value is String) || (value == null));
+bool _matches545(Object? value) => ((value is String) || (value == null));

@@ -192,7 +192,37 @@ def apply_catalog_product(document):
     notes.append("catalog product override")
 
 
+def apply_main_blocks(document):
+    """Live blocks carry type. The spec oneOf matches several schemas at once.
+
+    Mapping values are the type examples in the spec, plus bigMedia from the
+    live page. FourPhotosBlock has no example; fourPhotos follows that pattern
+    and was not in this response.
+    """
+    schemas = document["components"]["schemas"]
+    schemas["BigMediaBlock"].setdefault("properties", {})["type"] = {
+        "type": "string",
+        "enum": ["bigMedia"],
+    }
+    blocks = schemas["MainPageSlide"]["properties"]["blocks"]
+    blocks["items"]["discriminator"] = {
+        "propertyName": "type",
+        "mapping": {
+            "bigMedia": "#/components/schemas/BigMediaBlock",
+            "twoPhotos": "#/components/schemas/TwoPhotosBlockView",
+            "fourPhotos": "#/components/schemas/FourPhotosBlock",
+            "mediaWithPadding": "#/components/schemas/MediaWithPaddingBlockView",
+            "twoPhotosWithPadding": "#/components/schemas/TwoPhotosWithPaddingBlockView",
+            "productCollection": "#/components/schemas/ProductCollectionBlockView",
+            "lookCollection": "#/components/schemas/LookCollectionBlockView",
+            "categories": "#/components/schemas/CategoriesBlockView",
+        },
+    }
+    notes.append("main page block discriminator")
+
+
 apply_catalog_product(doc)
+apply_main_blocks(doc)
 target.parent.mkdir(exist_ok=True)
 target.write_text(json.dumps(doc), encoding="utf-8")
 print(f"wrote {target}")

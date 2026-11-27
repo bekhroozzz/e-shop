@@ -15,7 +15,11 @@ MainPageSlide _$MainPageSlideFromJson(Map<String, dynamic> json) {
   return MainPageSlide(
     page: MainPageSlide._read_page(json['page']),
     name: json['name'] as String,
-    blocks: MainPageSlide._read_blocks(json['blocks']),
+    blocks: (json['blocks'] as List<dynamic>?)
+        ?.map(
+          (e) => MainPageSlideBlocksItem.fromJson(e as Map<String, dynamic>),
+        )
+        .toList(),
     next: MainPageAdjacentSlide.fromJson(json['next'] as Map<String, dynamic>),
     previous: MainPageAdjacentSlide.fromJson(
       json['previous'] as Map<String, dynamic>,
@@ -33,7 +37,7 @@ Map<String, dynamic> _$MainPageSlideToJson(MainPageSlide instance) =>
     <String, dynamic>{
       'page': ?MainPageSlide._write_page(instance.page),
       'name': instance.name,
-      'blocks': ?MainPageSlide._write_blocks(instance.blocks),
+      'blocks': ?instance.blocks?.map((e) => e.toJson()).toList(),
       'next': instance.next.toJson(),
       'previous': instance.previous.toJson(),
     };

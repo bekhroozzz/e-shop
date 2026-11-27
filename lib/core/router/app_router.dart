@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../web_pages.dart';
 import '../../webview_screen.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_button.dart';
 import '../widgets/app_tab_bar.dart';
 import '../widgets/widget_catalog.dart';
+import '../../features/home/presentation/home_screen.dart';
 
 final appRouter = GoRouter(
   routes: [
@@ -15,7 +15,7 @@ final appRouter = GoRouter(
       branches: [
         StatefulShellBranch(
           routes: [
-            GoRoute(path: '/', builder: (context, state) => const _HomeStub()),
+            GoRoute(path: '/', builder: (context, state) => const HomeScreen()),
           ],
         ),
         StatefulShellBranch(
@@ -179,6 +179,7 @@ class AppShell extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: shell,
+      extendBody: true,
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.only(bottom: AppSpacing.s8),
@@ -202,34 +203,6 @@ class _Stub extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.s16),
           child: Text(title, style: AppTextStyles.h1),
-        ),
-      ),
-    );
-  }
-}
-
-class _HomeStub extends StatelessWidget {
-  const _HomeStub();
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: AppColors.backgroundBase,
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.s16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(AppText.home, style: AppTextStyles.h1),
-              const SizedBox(height: AppSpacing.s24),
-              AppButton(
-                label: AppText.widgetCatalog,
-                view: AppButtonView.border,
-                onPressed: () => context.push('/dev/widgets'),
-              ),
-            ],
-          ),
         ),
       ),
     );

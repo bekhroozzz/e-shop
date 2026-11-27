@@ -3,10 +3,10 @@
 sealed class ShopAdditionalInfoValue {
   factory ShopAdditionalInfoValue.fromJson(Object? json) {
     final matches = <String>[
-      if (_matches618(json)) "Array",
-      if (_matches620(json)) "Number",
-      if (_matches621(json)) "Integer",
-      if (_matches622(json)) "String",
+      if (_matches559(json)) "Array",
+      if (_matches561(json)) "Number",
+      if (_matches562(json)) "Integer",
+      if (_matches563(json)) "String",
     ];
     if (matches.length != 1) {
       throw FormatException(
@@ -65,15 +65,15 @@ class ShopAdditionalInfoValueString implements ShopAdditionalInfoValue {
   Object? toJson() => value;
 }
 
-bool _matches618(Object? value) =>
-    (value is! List<Object?> || value.skip(0).every(_matches619)) &&
+bool _matches559(Object? value) =>
+    (value is! List<Object?> || value.skip(0).every(_matches560)) &&
     ((value is List<Object?>) || (value == null));
-bool _matches619(Object? value) => (((value is num && value.isFinite)));
-bool _matches620(Object? value) => (((value is num && value.isFinite)));
-bool _matches621(Object? value) =>
+bool _matches560(Object? value) => (((value is num && value.isFinite)));
+bool _matches561(Object? value) => (((value is num && value.isFinite)));
+bool _matches562(Object? value) =>
     ((value is num &&
     (value is int || (value.isFinite && value == value.truncateToDouble()))));
-bool _matches622(Object? value) => ((value is String));
+bool _matches563(Object? value) => ((value is String));
 int _readJsonInteger(Object? value) {
   if (value is int) {
     return value;

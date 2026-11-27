@@ -110,7 +110,7 @@ class UserDTO2 implements GiftCardOrderResponseUser {
 
 sealed class GiftCardOrderResponseUser {
   factory GiftCardOrderResponseUser.fromJson(Object? json) {
-    final matches = <String>[if (_matches294(json)) "UserDTO2"];
+    final matches = <String>[if (_matches295(json)) "UserDTO2"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one GiftCardOrderResponseUser variant. Matches: " +
@@ -123,51 +123,51 @@ sealed class GiftCardOrderResponseUser {
   Object? toJson();
 }
 
-bool _matches294(Object? value) => (_matches295(value));
-bool _matches295(Object? value) =>
+bool _matches295(Object? value) => (_matches296(value));
+bool _matches296(Object? value) =>
     (value is! Map<String, Object?> || value.containsKey("id")) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("id") ||
-        _matches296(value["id"])) &&
+        _matches297(value["id"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("name") ||
-        _matches297(value["name"])) &&
+        _matches298(value["name"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("lastName") ||
-        _matches298(value["lastName"])) &&
+        _matches299(value["lastName"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("email") ||
-        _matches299(value["email"])) &&
+        _matches300(value["email"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("gender") ||
-        _matches300(value["gender"])) &&
+        _matches301(value["gender"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("phone") ||
-        _matches301(value["phone"])) &&
+        _matches302(value["phone"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("birthday") ||
-        _matches302(value["birthday"])) &&
+        _matches303(value["birthday"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("fields") ||
-        _matches303(value["fields"])) &&
+        _matches304(value["fields"])) &&
     ((value is Map<String, Object?>));
-bool _matches296(Object? value) =>
+bool _matches297(Object? value) =>
     ((value is num &&
     (value is int || (value.isFinite && value == value.truncateToDouble()))));
-bool _matches297(Object? value) => ((value is String) || (value == null));
 bool _matches298(Object? value) => ((value is String) || (value == null));
 bool _matches299(Object? value) => ((value is String) || (value == null));
 bool _matches300(Object? value) => ((value is String) || (value == null));
 bool _matches301(Object? value) => ((value is String) || (value == null));
 bool _matches302(Object? value) => ((value is String) || (value == null));
-bool _matches303(Object? value) =>
+bool _matches303(Object? value) => ((value is String) || (value == null));
+bool _matches304(Object? value) =>
     (value is! Map<String, Object?> ||
         value.entries.every(
           (entry) =>
-              const <String>{}.contains(entry.key) || _matches304(entry.value),
+              const <String>{}.contains(entry.key) || _matches305(entry.value),
         )) &&
     ((value is Map<String, Object?>));
-bool _matches304(Object? value) =>
+bool _matches305(Object? value) =>
     ([
       if (_matches4(value)) 1,
       if (_matches5(value)) 1,

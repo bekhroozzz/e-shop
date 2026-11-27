@@ -55,7 +55,7 @@ class PageSeo implements Page2PageSeo {
 
 sealed class Page2PageSeo {
   factory Page2PageSeo.fromJson(Object? json) {
-    final matches = <String>[if (_matches543(json)) "PageSeo"];
+    final matches = <String>[if (_matches484(json)) "PageSeo"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one Page2PageSeo variant. Matches: " +
@@ -68,18 +68,18 @@ sealed class Page2PageSeo {
   Object? toJson();
 }
 
-bool _matches543(Object? value) => (_matches544(value));
-bool _matches544(Object? value) =>
+bool _matches484(Object? value) => (_matches485(value));
+bool _matches485(Object? value) =>
     (value is! Map<String, Object?> ||
         !value.containsKey("keywords") ||
-        _matches545(value["keywords"])) &&
+        _matches486(value["keywords"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("title") ||
-        _matches546(value["title"])) &&
+        _matches487(value["title"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("description") ||
-        _matches547(value["description"])) &&
+        _matches488(value["description"])) &&
     ((value is Map<String, Object?>));
-bool _matches545(Object? value) => ((value is String) || (value == null));
-bool _matches546(Object? value) => ((value is String) || (value == null));
-bool _matches547(Object? value) => ((value is String) || (value == null));
+bool _matches486(Object? value) => ((value is String) || (value == null));
+bool _matches487(Object? value) => ((value is String) || (value == null));
+bool _matches488(Object? value) => ((value is String) || (value == null));

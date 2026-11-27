@@ -56,6 +56,9 @@ class AppText {
   static const cooperation = 'Сотрудничество';
   static const shops = 'Магазины';
   static const contacts = 'Контакты';
+  static const women = 'Женщинам';
+  static const men = 'Мужчинам';
+  static const lookbooks = 'Лукбуки';
 }
 
 class WebPage {

@@ -194,6 +194,17 @@ On that page, `Product2` also disagrees with the spec, and the same script overr
 
 Also on this body, not compared field by field with the generated models: `sort` items `{ name, sort, order, selected }`, `filter` items `{ code, name, type, items[] }`, `tags` `{ selected, title, url, count }`, `templates` `{ view, productsAmount }`, `breadcrumbs` `{ title, link }`, `seo` `{ h1, title, description, keywords, canonical, url, seoText, noindex }`.
 
+## Home page
+
+2026-11-28, `GET /api/main/page` with no query and no `Authorization`. Status 200. Top-level keys match `MainPageSlide`: `page`, `name`, `blocks`, `next`, `previous`. `page` was 1, `name` was `IDOL 1`. `next` and `previous` are `{ page, name }`.
+
+`blocks` had four items. Their `type` values were `bigMedia`, `twoPhotos`, `productCollection`. The spec's oneOf matched several schemas for one object, because `BigMediaBlock` and `FourPhotosBlock` do not declare `type`. `tool/prepare_openapi.py` adds a discriminator on `type`. `bigMedia` is the live value and is not an example in the file. `fourPhotos` is only the same naming pattern as the other examples; this response did not contain it.
+
+`bigMedia` is `{ type, media: { web, mobile }, id, link }`. Each media side is `{ url, mediaType }`. There is no caption, slide list, or pager in this response. `twoPhotos` is `{ type, id, photos, orientation }`. A photo `link` was JSON `null`, which the schema already allows. `productCollection` is `{ type, id, link, title, buttonText, products }`. `products` are the same `LinkedProducts` cards as the catalog. This response had no stories block and no categories block.
+
+Saved as `test/fixtures/main_page.json`. Image URLs are the public CDN links from that response.
+
+
 ## Generator input
 
 `swagger_parser` 2.4.0 does not accept `docs/api/openapi.json` as written. `tool/prepare_openapi.py` writes `build/openapi.web.json` for the generator. The source file is not edited. The generated client is the web store only: `/api/mobile`, admin, import, ESB, and market exports are not included.
@@ -208,4 +219,5 @@ Repairs, none of which add response fields:
 - `POST /api/fitting/user/` has a request body with no content. The summary says the body is empty, so the body is dropped.
 - Arrays with no `items` get an empty item schema.
 - Catalog `products` become `LinkedProducts`. `Product2` image sets, `dimensionGrid`, `templateLayout`, and nullable `intSizeName` follow the live catalog page. `catalogBody` keeps `CatalogBodyPage` only.
+- Main-page `blocks` get a `type` discriminator. `BigMediaBlock` gains `type: bigMedia`, which the live page sends and the spec does not declare.
 ,

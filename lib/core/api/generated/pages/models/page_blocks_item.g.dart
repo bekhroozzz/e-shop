@@ -1,25 +1,28 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 
-part of 'main_page_slide_blocks_item.dart';
+part of 'page_blocks_item.dart';
 
 // **************************************************************************
 // JsonSerializableGenerator
 // **************************************************************************
 
-BigMediaBlock _$BigMediaBlockFromJson(Map<String, dynamic> json) =>
-    BigMediaBlock(
-      media: !json.containsKey('media')
-          ? null
-          : BigMediaBlock._read_media(json['media']),
-      id: json['id'] as String?,
-      link: json['link'] as String?,
-      additionalProperties:
-          BigMediaBlock._extras(json, 'additionalProperties') == null
-          ? const {}
-          : BigMediaBlock._readExtras(
-              BigMediaBlock._extras(json, 'additionalProperties'),
-            ),
-    );
+BigMediaBlock _$BigMediaBlockFromJson(Map<String, dynamic> json) {
+  $checkKeys(json, disallowNullValues: const ['type']);
+  return BigMediaBlock(
+    media: !json.containsKey('media')
+        ? null
+        : BigMediaBlock._read_media(json['media']),
+    id: json['id'] as String?,
+    link: json['link'] as String?,
+    type: BigMediaBlock._read_type(json['type']),
+    additionalProperties:
+        BigMediaBlock._extras(json, 'additionalProperties') == null
+        ? const {}
+        : BigMediaBlock._readExtras(
+            BigMediaBlock._extras(json, 'additionalProperties'),
+          ),
+  );
+}
 
 Map<String, dynamic> _$BigMediaBlockToJson(BigMediaBlock instance) =>
     <String, dynamic>{
@@ -27,6 +30,7 @@ Map<String, dynamic> _$BigMediaBlockToJson(BigMediaBlock instance) =>
         'media': BigMediaBlock._write_media($value),
       'id': ?instance.id,
       'link': ?instance.link,
+      'type': ?BigMediaBlock._write_type(instance.type),
     };
 
 TwoPhotosBlock _$TwoPhotosBlockFromJson(Map<String, dynamic> json) {

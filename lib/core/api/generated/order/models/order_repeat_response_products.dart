@@ -6,8 +6,8 @@ import 'order_item_dto2.dart';
 sealed class OrderRepeatResponseProducts {
   factory OrderRepeatResponseProducts.fromJson(Object? json) {
     final matches = <String>[
-      if (_matches548(json)) "Array",
-      if (_matches571(json)) "Array2",
+      if (_matches489(json)) "Array",
+      if (_matches512(json)) "Array2",
     ];
     if (matches.length != 1) {
       throw FormatException(
@@ -51,11 +51,11 @@ class OrderRepeatResponseProductsArray2 implements OrderRepeatResponseProducts {
   Object? toJson() => value.map((item) => item.toJson()).toList();
 }
 
-bool _matches548(Object? value) =>
-    (value is! List<Object?> || value.skip(0).every(_matches549)) &&
+bool _matches489(Object? value) =>
+    (value is! List<Object?> || value.skip(0).every(_matches490)) &&
     ((value is List<Object?>));
-bool _matches549(Object? value) => (_matches550(value));
-bool _matches550(Object? value) =>
+bool _matches490(Object? value) => (_matches491(value));
+bool _matches491(Object? value) =>
     (value is! Map<String, Object?> || value.containsKey("basketId")) &&
     (value is! Map<String, Object?> || value.containsKey("productId")) &&
     (value is! Map<String, Object?> || value.containsKey("price")) &&
@@ -69,92 +69,92 @@ bool _matches550(Object? value) =>
     (value is! Map<String, Object?> || value.containsKey("canBuy")) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("basketId") ||
-        _matches551(value["basketId"])) &&
+        _matches492(value["basketId"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("productId") ||
-        _matches552(value["productId"])) &&
+        _matches493(value["productId"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("price") ||
-        _matches553(value["price"])) &&
+        _matches494(value["price"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("basePrice") ||
-        _matches554(value["basePrice"])) &&
+        _matches495(value["basePrice"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("quantity") ||
-        _matches555(value["quantity"])) &&
+        _matches496(value["quantity"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("name") ||
-        _matches556(value["name"])) &&
+        _matches497(value["name"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("properties") ||
-        _matches557(value["properties"])) &&
+        _matches498(value["properties"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("link") ||
-        _matches558(value["link"])) &&
+        _matches499(value["link"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("picture") ||
-        _matches559(value["picture"])) &&
+        _matches500(value["picture"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("delay") ||
-        _matches560(value["delay"])) &&
+        _matches501(value["delay"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("canBuy") ||
-        _matches561(value["canBuy"])) &&
+        _matches502(value["canBuy"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("additionalInfo") ||
-        _matches562(value["additionalInfo"])) &&
+        _matches503(value["additionalInfo"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("discountPrice") ||
-        _matches563(value["discountPrice"])) &&
+        _matches504(value["discountPrice"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("totalPrice") ||
-        _matches564(value["totalPrice"])) &&
+        _matches505(value["totalPrice"])) &&
     ((value is Map<String, Object?>));
-bool _matches551(Object? value) =>
+bool _matches492(Object? value) =>
     ((value is num &&
     (value is int || (value.isFinite && value == value.truncateToDouble()))));
-bool _matches552(Object? value) =>
+bool _matches493(Object? value) =>
     ((value is num &&
     (value is int || (value.isFinite && value == value.truncateToDouble()))));
-bool _matches553(Object? value) => (((value is num && value.isFinite)));
-bool _matches554(Object? value) => (((value is num && value.isFinite)));
-bool _matches555(Object? value) =>
+bool _matches494(Object? value) => (((value is num && value.isFinite)));
+bool _matches495(Object? value) => (((value is num && value.isFinite)));
+bool _matches496(Object? value) =>
     ((value is num &&
     (value is int || (value.isFinite && value == value.truncateToDouble()))));
-bool _matches556(Object? value) => ((value is String));
-bool _matches557(Object? value) =>
-    (value is! List<Object?> || value.skip(0).every(_matches565)) &&
+bool _matches497(Object? value) => ((value is String));
+bool _matches498(Object? value) =>
+    (value is! List<Object?> || value.skip(0).every(_matches506)) &&
     ((value is List<Object?>));
-bool _matches565(Object? value) => (_matches567(value));
-bool _matches567(Object? value) =>
+bool _matches506(Object? value) => (_matches508(value));
+bool _matches508(Object? value) =>
     (value is! Map<String, Object?> || value.containsKey("code")) &&
     (value is! Map<String, Object?> || value.containsKey("name")) &&
     (value is! Map<String, Object?> || value.containsKey("value")) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("code") ||
-        _matches568(value["code"])) &&
+        _matches509(value["code"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("name") ||
-        _matches569(value["name"])) &&
+        _matches510(value["name"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("value") ||
-        _matches570(value["value"])) &&
+        _matches511(value["value"])) &&
     ((value is Map<String, Object?>));
-bool _matches568(Object? value) => ((value is String));
-bool _matches569(Object? value) => ((value is String));
-bool _matches570(Object? value) => ((value is String));
-bool _matches558(Object? value) => ((value is String));
-bool _matches559(Object? value) => ((value is String));
-bool _matches560(Object? value) => ((value is bool));
-bool _matches561(Object? value) => ((value is bool));
-bool _matches562(Object? value) =>
+bool _matches509(Object? value) => ((value is String));
+bool _matches510(Object? value) => ((value is String));
+bool _matches511(Object? value) => ((value is String));
+bool _matches499(Object? value) => ((value is String));
+bool _matches500(Object? value) => ((value is String));
+bool _matches501(Object? value) => ((value is bool));
+bool _matches502(Object? value) => ((value is bool));
+bool _matches503(Object? value) =>
     (value is! Map<String, Object?> ||
         value.entries.every(
           (entry) =>
-              const <String>{}.contains(entry.key) || _matches566(entry.value),
+              const <String>{}.contains(entry.key) || _matches507(entry.value),
         )) &&
     ((value is Map<String, Object?>));
-bool _matches566(Object? value) =>
+bool _matches507(Object? value) =>
     ([
       if (_matches7(value)) 1,
       if (_matches9(value)) 1,
@@ -173,13 +173,13 @@ bool _matches9(Object? value) =>
     ((value is num &&
     (value is int || (value.isFinite && value == value.truncateToDouble()))));
 bool _matches10(Object? value) => ((value is String));
-bool _matches563(Object? value) => (((value is num && value.isFinite)));
-bool _matches564(Object? value) => (((value is num && value.isFinite)));
-bool _matches571(Object? value) =>
-    (value is! List<Object?> || value.skip(0).every(_matches572)) &&
+bool _matches504(Object? value) => (((value is num && value.isFinite)));
+bool _matches505(Object? value) => (((value is num && value.isFinite)));
+bool _matches512(Object? value) =>
+    (value is! List<Object?> || value.skip(0).every(_matches513)) &&
     ((value is List<Object?>));
-bool _matches572(Object? value) => (_matches573(value));
-bool _matches573(Object? value) =>
+bool _matches513(Object? value) => (_matches514(value));
+bool _matches514(Object? value) =>
     (value is! Map<String, Object?> || value.containsKey("size")) &&
     (value is! Map<String, Object?> || value.containsKey("color")) &&
     (value is! Map<String, Object?> || value.containsKey("claimed")) &&
@@ -194,76 +194,76 @@ bool _matches573(Object? value) =>
     (value is! Map<String, Object?> || value.containsKey("url")) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("size") ||
-        _matches574(value["size"])) &&
+        _matches515(value["size"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("color") ||
-        _matches575(value["color"])) &&
+        _matches516(value["color"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("available") ||
-        _matches576(value["available"])) &&
+        _matches517(value["available"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("disabled") ||
-        _matches577(value["disabled"])) &&
+        _matches518(value["disabled"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("claimed") ||
-        _matches578(value["claimed"])) &&
+        _matches519(value["claimed"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("unBought") ||
-        _matches579(value["unBought"])) &&
+        _matches520(value["unBought"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("outOfStock") ||
-        _matches580(value["outOfStock"])) &&
+        _matches521(value["outOfStock"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("article") ||
-        _matches581(value["article"])) &&
+        _matches522(value["article"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("status") ||
-        _matches582(value["status"])) &&
+        _matches523(value["status"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("id") ||
-        _matches583(value["id"])) &&
+        _matches524(value["id"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("productId") ||
-        _matches584(value["productId"])) &&
+        _matches525(value["productId"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("quantity") ||
-        _matches585(value["quantity"])) &&
+        _matches526(value["quantity"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("name") ||
-        _matches586(value["name"])) &&
+        _matches527(value["name"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("price") ||
-        _matches587(value["price"])) &&
+        _matches528(value["price"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("basePrice") ||
-        _matches588(value["basePrice"])) &&
+        _matches529(value["basePrice"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("url") ||
-        _matches589(value["url"])) &&
+        _matches530(value["url"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("pictureUrl") ||
-        _matches590(value["pictureUrl"])) &&
+        _matches531(value["pictureUrl"])) &&
     ((value is Map<String, Object?>));
-bool _matches574(Object? value) => ((value is String));
-bool _matches575(Object? value) => ((value is String));
-bool _matches576(Object? value) => ((value is bool));
-bool _matches577(Object? value) => ((value is bool));
-bool _matches578(Object? value) => ((value is bool));
-bool _matches579(Object? value) => ((value is bool));
-bool _matches580(Object? value) => ((value is bool));
-bool _matches581(Object? value) => ((value is String) || (value == null));
-bool _matches582(Object? value) => ((value is String) || (value == null));
-bool _matches583(Object? value) =>
+bool _matches515(Object? value) => ((value is String));
+bool _matches516(Object? value) => ((value is String));
+bool _matches517(Object? value) => ((value is bool));
+bool _matches518(Object? value) => ((value is bool));
+bool _matches519(Object? value) => ((value is bool));
+bool _matches520(Object? value) => ((value is bool));
+bool _matches521(Object? value) => ((value is bool));
+bool _matches522(Object? value) => ((value is String) || (value == null));
+bool _matches523(Object? value) => ((value is String) || (value == null));
+bool _matches524(Object? value) =>
     ((value is num &&
     (value is int || (value.isFinite && value == value.truncateToDouble()))));
-bool _matches584(Object? value) =>
+bool _matches525(Object? value) =>
     ((value is num &&
     (value is int || (value.isFinite && value == value.truncateToDouble()))));
-bool _matches585(Object? value) =>
+bool _matches526(Object? value) =>
     ((value is num &&
     (value is int || (value.isFinite && value == value.truncateToDouble()))));
-bool _matches586(Object? value) => ((value is String));
-bool _matches587(Object? value) => (((value is num && value.isFinite)));
-bool _matches588(Object? value) => (((value is num && value.isFinite)));
-bool _matches589(Object? value) => ((value is String));
-bool _matches590(Object? value) => ((value is String));
+bool _matches527(Object? value) => ((value is String));
+bool _matches528(Object? value) => (((value is num && value.isFinite)));
+bool _matches529(Object? value) => (((value is num && value.isFinite)));
+bool _matches530(Object? value) => ((value is String));
+bool _matches531(Object? value) => ((value is String));

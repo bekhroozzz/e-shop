@@ -74,7 +74,7 @@ class MediaPair
 
 sealed class BigMediaBlockMedia {
   factory BigMediaBlockMedia.fromJson(Object? json) {
-    final matches = <String>[if (_matches117(json)) "MediaPair"];
+    final matches = <String>[if (_matches118(json)) "MediaPair"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one BigMediaBlockMedia variant. Matches: " +
@@ -89,7 +89,7 @@ sealed class BigMediaBlockMedia {
 
 sealed class MediaWithPaddingBlockMedia {
   factory MediaWithPaddingBlockMedia.fromJson(Object? json) {
-    final matches = <String>[if (_matches151(json)) "MediaPair"];
+    final matches = <String>[if (_matches152(json)) "MediaPair"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one MediaWithPaddingBlockMedia variant. Matches: " +
@@ -104,7 +104,7 @@ sealed class MediaWithPaddingBlockMedia {
 
 sealed class MediaWithPaddingBlockViewMedia {
   factory MediaWithPaddingBlockViewMedia.fromJson(Object? json) {
-    final matches = <String>[if (_matches482(json)) "MediaPair"];
+    final matches = <String>[if (_matches467(json)) "MediaPair"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one MediaWithPaddingBlockViewMedia variant. Matches: " +
@@ -117,33 +117,33 @@ sealed class MediaWithPaddingBlockViewMedia {
   Object? toJson();
 }
 
-bool _matches117(Object? value) => (_matches118(value));
-bool _matches118(Object? value) =>
+bool _matches118(Object? value) => (_matches119(value));
+bool _matches119(Object? value) =>
     (value is! Map<String, Object?> || value.containsKey("web")) &&
     (value is! Map<String, Object?> || value.containsKey("mobile")) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("web") ||
-        _matches119(value["web"])) &&
+        _matches120(value["web"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("mobile") ||
-        _matches120(value["mobile"])) &&
+        _matches121(value["mobile"])) &&
     ((value is Map<String, Object?>));
-bool _matches119(Object? value) => ([if (_matches121(value)) 1].length == 1);
-bool _matches121(Object? value) => (_matches123(value));
-bool _matches123(Object? value) =>
+bool _matches120(Object? value) => ([if (_matches122(value)) 1].length == 1);
+bool _matches122(Object? value) => (_matches124(value));
+bool _matches124(Object? value) =>
     (value is! Map<String, Object?> || value.containsKey("url")) &&
     (value is! Map<String, Object?> || value.containsKey("mediaType")) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("url") ||
-        _matches124(value["url"])) &&
+        _matches125(value["url"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("mediaType") ||
-        _matches125(value["mediaType"])) &&
+        _matches126(value["mediaType"])) &&
     ((value is Map<String, Object?>));
-bool _matches124(Object? value) => ((value is String));
-bool _matches125(Object? value) =>
+bool _matches125(Object? value) => ((value is String));
+bool _matches126(Object? value) =>
     (const <Object?>["image", "video"].contains(value)) && ((value is String));
-bool _matches120(Object? value) => ([if (_matches122(value)) 1].length == 1);
-bool _matches122(Object? value) => (_matches123(value));
-bool _matches151(Object? value) => (_matches118(value));
-bool _matches482(Object? value) => (_matches118(value));
+bool _matches121(Object? value) => ([if (_matches123(value)) 1].length == 1);
+bool _matches123(Object? value) => (_matches124(value));
+bool _matches152(Object? value) => (_matches119(value));
+bool _matches467(Object? value) => (_matches119(value));

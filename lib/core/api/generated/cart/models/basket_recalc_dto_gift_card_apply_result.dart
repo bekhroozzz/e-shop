@@ -103,7 +103,7 @@ sealed class OrderFieldsResponseGiftCardApplyResult {
 
 sealed class BasketRecalcDTOGiftCardApplyResult {
   factory BasketRecalcDTOGiftCardApplyResult.fromJson(Object? json) {
-    final matches = <String>[if (_matches202(json)) "GiftCardApplyResult"];
+    final matches = <String>[if (_matches203(json)) "GiftCardApplyResult"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one BasketRecalcDTOGiftCardApplyResult variant. Matches: " +
@@ -155,7 +155,7 @@ bool _matches58(Object? value) => (_matches59(value));
 bool _matches59(Object? value) =>
     (const <Object?>["balance", "checkAttempts", "pay"].contains(value)) &&
     ((value is String));
-bool _matches202(Object? value) => (_matches51(value));
+bool _matches203(Object? value) => (_matches51(value));
 int _readJsonInteger(Object? value) {
   if (value is int) {
     return value;

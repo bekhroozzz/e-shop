@@ -3,8 +3,8 @@
 sealed class CityAdditionalInfoValue {
   factory CityAdditionalInfoValue.fromJson(Object? json) {
     final matches = <String>[
-      if (_matches614(json)) "Integer",
-      if (_matches615(json)) "String",
+      if (_matches555(json)) "Integer",
+      if (_matches556(json)) "String",
     ];
     if (matches.length != 1) {
       throw FormatException(
@@ -39,12 +39,12 @@ class CityAdditionalInfoValueString implements CityAdditionalInfoValue {
   Object? toJson() => value;
 }
 
-bool _matches614(Object? value) =>
+bool _matches555(Object? value) =>
     ((value is num &&
         (value is int ||
             (value.isFinite && value == value.truncateToDouble()))) ||
     (value == null));
-bool _matches615(Object? value) => ((value is String));
+bool _matches556(Object? value) => ((value is String));
 int _readJsonInteger(Object? value) {
   if (value is int) {
     return value;

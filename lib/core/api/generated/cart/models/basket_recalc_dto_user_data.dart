@@ -84,7 +84,7 @@ sealed class OrderFieldsResponseUserData {
 
 sealed class BasketRecalcDTOUserData {
   factory BasketRecalcDTOUserData.fromJson(Object? json) {
-    final matches = <String>[if (_matches203(json)) "UserData"];
+    final matches = <String>[if (_matches204(json)) "UserData"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one BasketRecalcDTOUserData variant. Matches: " +
@@ -129,4 +129,4 @@ bool _matches42(Object? value) =>
     ((value is List<Object?>));
 bool _matches44(Object? value) => ((value is String));
 bool _matches43(Object? value) => ((value is bool));
-bool _matches203(Object? value) => (_matches38(value));
+bool _matches204(Object? value) => (_matches38(value));

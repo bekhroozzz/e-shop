@@ -5,8 +5,8 @@ import '../../pages/models/subscribe_block_image_mob_variant1_value.dart';
 sealed class SubscribeBlockImage {
   factory SubscribeBlockImage.fromJson(Object? json) {
     final matches = <String>[
-      if (_matches605(json)) "Variant1",
-      if (_matches607(json)) "String",
+      if (_matches546(json)) "Variant1",
+      if (_matches548(json)) "String",
     ];
     if (matches.length != 1) {
       throw FormatException(
@@ -41,32 +41,32 @@ class SubscribeBlockImageString implements SubscribeBlockImage {
   Object? toJson() => value;
 }
 
-bool _matches605(Object? value) => ([if (_matches606(value)) 1].length == 1);
-bool _matches606(Object? value) => (_matches536(value));
-bool _matches536(Object? value) =>
+bool _matches546(Object? value) => ([if (_matches547(value)) 1].length == 1);
+bool _matches547(Object? value) => (_matches474(value));
+bool _matches474(Object? value) =>
     (value is! Map<String, Object?> ||
         !value.containsKey("src") ||
-        _matches537(value["src"])) &&
+        _matches475(value["src"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("srcX2") ||
-        _matches538(value["srcX2"])) &&
+        _matches476(value["srcX2"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("srcX4") ||
-        _matches539(value["srcX4"])) &&
+        _matches477(value["srcX4"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("webp") ||
-        _matches540(value["webp"])) &&
+        _matches478(value["webp"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("webpX2") ||
-        _matches541(value["webpX2"])) &&
+        _matches479(value["webpX2"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("webpX4") ||
-        _matches542(value["webpX4"])) &&
+        _matches480(value["webpX4"])) &&
     ((value is Map<String, Object?>));
-bool _matches537(Object? value) => ((value is String) || (value == null));
-bool _matches538(Object? value) => ((value is String) || (value == null));
-bool _matches539(Object? value) => ((value is String) || (value == null));
-bool _matches540(Object? value) => ((value is String) || (value == null));
-bool _matches541(Object? value) => ((value is String) || (value == null));
-bool _matches542(Object? value) => ((value is String) || (value == null));
-bool _matches607(Object? value) => ((value is String) || (value == null));
+bool _matches475(Object? value) => ((value is String) || (value == null));
+bool _matches476(Object? value) => ((value is String) || (value == null));
+bool _matches477(Object? value) => ((value is String) || (value == null));
+bool _matches478(Object? value) => ((value is String) || (value == null));
+bool _matches479(Object? value) => ((value is String) || (value == null));
+bool _matches480(Object? value) => ((value is String) || (value == null));
+bool _matches548(Object? value) => ((value is String) || (value == null));

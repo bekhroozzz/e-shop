@@ -49,6 +49,10 @@ abstract final class AppColors {
   static const tabBar = Color(0x80000000);
   static const tabSelected = Color(0xB3FFFFFF);
   static const tabSelectedBorder = Color(0x66FFFFFF);
+
+  /// Top scrim on the home hero. From the first-screen frame.
+  static const heroScrim = Color(0xFF0D2F30);
+  static const heroScrimClear = Color(0x000D2F30);
 }
 
 abstract final class AppSpacing {
@@ -65,6 +69,14 @@ abstract final class AppSpacing {
 
   /// Width of the floating tab bar component.
   static const tabBarWidth = 280.0;
+
+  /// Home frame sizes that are not spacing variables.
+  static const navBarHeight = 54.0;
+  static const menuGap = 30.0;
+  static const heroScrimHeight = 213.0;
+  static const bannerHeight = 480.0;
+  static const heroAspect = 402 / 874;
+  static const productCardWidth = 194.0;
 }
 
 abstract final class AppRadius {

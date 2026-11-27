@@ -72,7 +72,7 @@ class BlockPadding
 
 sealed class MediaWithPaddingBlockViewPadding {
   factory MediaWithPaddingBlockViewPadding.fromJson(Object? json) {
-    final matches = <String>[if (_matches483(json)) "BlockPadding"];
+    final matches = <String>[if (_matches468(json)) "BlockPadding"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one MediaWithPaddingBlockViewPadding variant. Matches: " +
@@ -87,7 +87,7 @@ sealed class MediaWithPaddingBlockViewPadding {
 
 sealed class TwoPhotosWithPaddingBlockViewPadding {
   factory TwoPhotosWithPaddingBlockViewPadding.fromJson(Object? json) {
-    final matches = <String>[if (_matches495(json)) "BlockPadding"];
+    final matches = <String>[if (_matches472(json)) "BlockPadding"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one TwoPhotosWithPaddingBlockViewPadding variant. Matches: " +
@@ -100,24 +100,24 @@ sealed class TwoPhotosWithPaddingBlockViewPadding {
   Object? toJson();
 }
 
-bool _matches483(Object? value) => (_matches484(value));
-bool _matches484(Object? value) =>
+bool _matches468(Object? value) => (_matches469(value));
+bool _matches469(Object? value) =>
     (value is! Map<String, Object?> || value.containsKey("mobile")) &&
     (value is! Map<String, Object?> || value.containsKey("desktop")) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("mobile") ||
-        _matches485(value["mobile"])) &&
+        _matches470(value["mobile"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("desktop") ||
-        _matches486(value["desktop"])) &&
+        _matches471(value["desktop"])) &&
     ((value is Map<String, Object?>));
-bool _matches485(Object? value) =>
+bool _matches470(Object? value) =>
     ((value is num &&
     (value is int || (value.isFinite && value == value.truncateToDouble()))));
-bool _matches486(Object? value) =>
+bool _matches471(Object? value) =>
     ((value is num &&
     (value is int || (value.isFinite && value == value.truncateToDouble()))));
-bool _matches495(Object? value) => (_matches484(value));
+bool _matches472(Object? value) => (_matches469(value));
 int _readJsonInteger(Object? value) {
   if (value is int) {
     return value;

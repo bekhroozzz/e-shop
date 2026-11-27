@@ -21,6 +21,7 @@ class AppTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
+      heightFactor: 1,
       child: Container(
         width: AppSpacing.tabBarWidth,
         padding: const EdgeInsets.all(AppSpacing.s4),
