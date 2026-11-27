@@ -16,6 +16,35 @@ class AppText {
   static const badgeSale = '– 20%';
   static const emptySample = 'Здесь пока пусто';
   static const requestFailed = 'Не удалось выполнить запрос';
+  static const home = 'Главная';
+  static const catalog = 'Каталог';
+  static const cart = 'Корзина';
+  static const favorites = 'Избранное';
+  static const profile = 'Профиль';
+  static const search = 'Поиск';
+  static const menu = 'Меню';
+  static const stories = 'Истории';
+  static const filters = 'Фильтры';
+  static const quickAdd = 'Быстрое добавление';
+  static const sizeTable = 'Таблица размеров';
+  static const sizeUnavailable = 'Размера нет';
+  static const product = 'Товар';
+  static const reviews = 'Отзывы';
+  static const checkout = 'Оформление';
+  static const payment = 'Оплата';
+  static const orders = 'Заказы';
+  static const order = 'Заказ';
+  static const orderReturn = 'Возврат';
+  static const auth = 'Вход';
+  static const personalData = 'Личные данные';
+  static const loyalty = 'Лояльность';
+  static const myCard = 'Моя карта';
+  static const mailing = 'Рассылки';
+  static const notifications = 'Уведомления';
+  static const push = 'Пуш-уведомления';
+  static const settings = 'Настройки';
+  static const giftCard = 'Сертификат';
+  static const fitting = 'Примерка';
 }
 
 class WebPage {

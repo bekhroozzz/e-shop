@@ -44,6 +44,11 @@ abstract final class AppColors {
   /// Text-link hover on the Typography frame. Not on the Colors board.
   static const link = Color(0xFF322CFE);
   static const linkPressed = Color(0xFF2B26D9);
+
+  /// Floating tab bar. Not on the Colors board.
+  static const tabBar = Color(0x80000000);
+  static const tabSelected = Color(0xB3FFFFFF);
+  static const tabSelectedBorder = Color(0x66FFFFFF);
 }
 
 abstract final class AppSpacing {
@@ -57,11 +62,16 @@ abstract final class AppSpacing {
   static const s24 = 24.0;
   static const s32 = 32.0;
   static const s40 = 40.0;
+
+  /// Width of the floating tab bar component.
+  static const tabBarWidth = 280.0;
 }
 
 abstract final class AppRadius {
   static const none = 0.0;
   static const scroll = 4.0;
+  static const tabBar = 40.0;
+  static const tabItem = 30.0;
 }
 
 abstract final class AppShadows {
