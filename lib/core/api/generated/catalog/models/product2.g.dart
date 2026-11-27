@@ -25,6 +25,7 @@ Product2 _$Product2FromJson(Map<String, dynamic> json) {
       'id',
       'name',
       'article',
+      'images',
       'url',
       'labels',
       'color',
@@ -33,13 +34,14 @@ Product2 _$Product2FromJson(Map<String, dynamic> json) {
       'selected',
       'available',
       'saleSoon',
+      'etchingsImages',
     ],
   );
   return Product2(
     id: Product2._read_id(json['id']),
     name: json['name'] as String,
     article: json['article'] as String,
-    images: json['images'],
+    images: CatalogImageSet.fromJson(json['images'] as Map<String, dynamic>),
     video: json['video'] as String?,
     url: json['url'] as String,
     price: Product2._read_price(json['price']),
@@ -55,16 +57,24 @@ Product2 _$Product2FromJson(Map<String, dynamic> json) {
     selected: json['selected'] as bool,
     available: json['available'] as bool?,
     saleSoon: json['saleSoon'] as bool?,
-    dimensionGrid: Product2._read_dimensionGrid(json['dimensionGrid']),
+    dimensionGrid: json['dimensionGrid'] == null
+        ? null
+        : CatalogDimensionGrid.fromJson(
+            json['dimensionGrid'] as Map<String, dynamic>,
+          ),
     hierarchySections: Product2._read_hierarchySections(
       json['hierarchySections'],
     ),
-    templateLayout: (json['templateLayout'] as Map<String, dynamic>?)?.map(
-      (k, e) => MapEntry(k, e as String?),
-    ),
+    templateLayout: !json.containsKey('templateLayout')
+        ? null
+        : Product2._read_templateLayout(json['templateLayout']),
     rating: Product2._read_rating(json['rating']),
     active: json['active'] as bool?,
-    etchingsImages: json['etchingsImages'],
+    etchingsImages: json['etchingsImages'] == null
+        ? null
+        : CatalogImageSet.fromJson(
+            json['etchingsImages'] as Map<String, dynamic>,
+          ),
     code: json['code'] as String?,
     additionalProperties: Product2._extras(json, 'additionalProperties') == null
         ? const {}
@@ -76,7 +86,7 @@ Map<String, dynamic> _$Product2ToJson(Product2 instance) => <String, dynamic>{
   'id': ?Product2._write_id(instance.id),
   'name': instance.name,
   'article': instance.article,
-  'images': instance.images,
+  'images': instance.images.toJson(),
   'video': ?instance.video,
   'url': instance.url,
   'price': ?Product2._write_price(instance.price),
@@ -88,13 +98,14 @@ Map<String, dynamic> _$Product2ToJson(Product2 instance) => <String, dynamic>{
   'selected': instance.selected,
   'available': ?instance.available,
   'saleSoon': ?instance.saleSoon,
-  'dimensionGrid': ?Product2._write_dimensionGrid(instance.dimensionGrid),
+  'dimensionGrid': ?instance.dimensionGrid?.toJson(),
   'hierarchySections': ?Product2._write_hierarchySections(
     instance.hierarchySections,
   ),
-  'templateLayout': ?instance.templateLayout,
+  if (instance.templateLayout case final $value?)
+    'templateLayout': Product2._write_templateLayout($value),
   'rating': ?Product2._write_rating(instance.rating),
   'active': ?instance.active,
-  'etchingsImages': ?instance.etchingsImages,
+  'etchingsImages': ?instance.etchingsImages?.toJson(),
   'code': ?instance.code,
 };

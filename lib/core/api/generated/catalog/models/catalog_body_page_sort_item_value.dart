@@ -3,8 +3,8 @@
 sealed class CatalogBodyPageSortItemValue {
   factory CatalogBodyPageSortItemValue.fromJson(Object? json) {
     final matches = <String>[
-      if (_matches87(json)) "Boolean",
-      if (_matches88(json)) "String",
+      if (_matches62(json)) "Boolean",
+      if (_matches63(json)) "String",
     ];
     if (matches.length != 1) {
       throw FormatException(
@@ -39,5 +39,5 @@ class CatalogBodyPageSortItemValueString
   Object? toJson() => value;
 }
 
-bool _matches87(Object? value) => ((value is bool));
-bool _matches88(Object? value) => ((value is String));
+bool _matches62(Object? value) => ((value is bool));
+bool _matches63(Object? value) => ((value is String));

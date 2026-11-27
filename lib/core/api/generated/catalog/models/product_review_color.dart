@@ -50,7 +50,7 @@ class Color implements ProductReviewColor {
 
 sealed class ProductReviewColor {
   factory ProductReviewColor.fromJson(Object? json) {
-    final matches = <String>[if (_matches130(json)) "Color"];
+    final matches = <String>[if (_matches103(json)) "Color"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one ProductReviewColor variant. Matches: " +
@@ -63,16 +63,16 @@ sealed class ProductReviewColor {
   Object? toJson();
 }
 
-bool _matches130(Object? value) => (_matches131(value));
-bool _matches131(Object? value) =>
+bool _matches103(Object? value) => (_matches104(value));
+bool _matches104(Object? value) =>
     (value is! Map<String, Object?> || value.containsKey("name")) &&
     (value is! Map<String, Object?> || value.containsKey("hex")) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("name") ||
-        _matches132(value["name"])) &&
+        _matches105(value["name"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("hex") ||
-        _matches133(value["hex"])) &&
+        _matches106(value["hex"])) &&
     ((value is Map<String, Object?>));
-bool _matches132(Object? value) => ((value is String));
-bool _matches133(Object? value) => ((value is String));
+bool _matches105(Object? value) => ((value is String));
+bool _matches106(Object? value) => ((value is String));

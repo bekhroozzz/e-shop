@@ -58,7 +58,7 @@ class Customer
 
 sealed class GiftCardOrderCreateRequestSender {
   factory GiftCardOrderCreateRequestSender.fromJson(Object? json) {
-    final matches = <String>[if (_matches332(json)) "Customer"];
+    final matches = <String>[if (_matches305(json)) "Customer"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one GiftCardOrderCreateRequestSender variant. Matches: " +
@@ -73,7 +73,7 @@ sealed class GiftCardOrderCreateRequestSender {
 
 sealed class GiftCardOrderCreateResponseSender {
   factory GiftCardOrderCreateResponseSender.fromJson(Object? json) {
-    final matches = <String>[if (_matches342(json)) "Customer"];
+    final matches = <String>[if (_matches315(json)) "Customer"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one GiftCardOrderCreateResponseSender variant. Matches: " +
@@ -86,23 +86,23 @@ sealed class GiftCardOrderCreateResponseSender {
   Object? toJson();
 }
 
-bool _matches332(Object? value) => (_matches333(value));
-bool _matches333(Object? value) =>
+bool _matches305(Object? value) => (_matches306(value));
+bool _matches306(Object? value) =>
     (value is! Map<String, Object?> || value.containsKey("phone")) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("email") ||
-        _matches334(value["email"])) &&
+        _matches307(value["email"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("phone") ||
-        _matches335(value["phone"])) &&
+        _matches308(value["phone"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("fio") ||
-        _matches336(value["fio"])) &&
+        _matches309(value["fio"])) &&
     ((value is Map<String, Object?>));
-bool _matches334(Object? value) => ((value is String) || (value == null));
-bool _matches335(Object? value) =>
+bool _matches307(Object? value) => ((value is String) || (value == null));
+bool _matches308(Object? value) =>
     (value is! String ||
         (RegExp("\\+79\\d{9}.*", unicode: true).hasMatch(value))) &&
     ((value is String));
-bool _matches336(Object? value) => ((value is String));
-bool _matches342(Object? value) => (_matches333(value));
+bool _matches309(Object? value) => ((value is String));
+bool _matches315(Object? value) => (_matches306(value));

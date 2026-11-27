@@ -2,9 +2,11 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'catalog_dimension_grid.dart';
+import 'catalog_image_set.dart';
 import 'label.dart';
-import 'product2_dimension_grid_value.dart';
 import 'product2_hierarchy_sections_item_value.dart';
+import 'product2_template_layout.dart';
 import 'product_color.dart';
 import 'product_size.dart';
 
@@ -59,8 +61,8 @@ class Product2 {
   @JsonKey(required: true, disallowNullValue: true)
   final String article;
 
-  @JsonKey(required: true)
-  final Object? images;
+  @JsonKey(required: true, disallowNullValue: true)
+  final CatalogImageSet images;
 
   @JsonKey(includeIfNull: false)
   final String? video;
@@ -103,12 +105,8 @@ class Product2 {
   @JsonKey(disallowNullValue: true, includeIfNull: false)
   final bool? saleSoon;
 
-  @JsonKey(
-    includeIfNull: false,
-    fromJson: Product2._read_dimensionGrid,
-    toJson: Product2._write_dimensionGrid,
-  )
-  final Map<String, Product2DimensionGridValue>? dimensionGrid;
+  @JsonKey(includeIfNull: false)
+  final CatalogDimensionGrid? dimensionGrid;
 
   @JsonKey(
     includeIfNull: false,
@@ -118,8 +116,12 @@ class Product2 {
   final List<Map<String, Product2HierarchySectionsItemValue>>?
   hierarchySections;
 
-  @JsonKey(includeIfNull: false)
-  final Map<String, String?>? templateLayout;
+  @JsonKey(
+    explicitJsonNullWhenNonNullField: true,
+    fromJson: Product2._read_templateLayout,
+    toJson: Product2._write_templateLayout,
+  )
+  final Product2TemplateLayout? templateLayout;
 
   @JsonKey(
     includeIfNull: false,
@@ -131,8 +133,8 @@ class Product2 {
   @JsonKey(includeIfNull: false)
   final bool? active;
 
-  @JsonKey(includeIfNull: false)
-  final Object? etchingsImages;
+  @JsonKey(disallowNullValue: true, includeIfNull: false)
+  final CatalogImageSet? etchingsImages;
 
   @JsonKey(includeIfNull: false)
   final String? code;
@@ -183,19 +185,6 @@ class Product2 {
 
   static Object? _write_oldPrice(int? value) => value;
 
-  static Map<String, Product2DimensionGridValue>? _read_dimensionGrid(
-    Object? value,
-  ) => value == null
-      ? null
-      : (value as Map<String, Object?>).map(
-          (key, item) =>
-              MapEntry(key, Product2DimensionGridValue.fromJson(item)),
-        );
-
-  static Object? _write_dimensionGrid(
-    Map<String, Product2DimensionGridValue>? value,
-  ) => value?.map((key, item) => MapEntry(key, item.toJson()));
-
   static List<Map<String, Product2HierarchySectionsItemValue>>?
   _read_hierarchySections(Object? value) => value == null
       ? null
@@ -215,6 +204,12 @@ class Product2 {
   ) => value
       ?.map((item) => item.map((key, item) => MapEntry(key, item.toJson())))
       .toList();
+
+  static Product2TemplateLayout? _read_templateLayout(Object? value) =>
+      Product2TemplateLayout.fromJson(value);
+
+  static Object? _write_templateLayout(Product2TemplateLayout? value) =>
+      value?.toJson();
 
   static int? _read_rating(Object? value) =>
       value == null ? null : _readJsonInteger(value);

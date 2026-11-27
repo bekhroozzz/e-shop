@@ -3,8 +3,8 @@
 sealed class Product2HierarchySectionsItemValue {
   factory Product2HierarchySectionsItemValue.fromJson(Object? json) {
     final matches = <String>[
-      if (_matches128(json)) "Integer",
-      if (_matches129(json)) "String",
+      if (_matches64(json)) "Integer",
+      if (_matches65(json)) "String",
     ];
     if (matches.length != 1) {
       throw FormatException(
@@ -39,10 +39,10 @@ class Product2HierarchySectionsItemValueString
   Object? toJson() => value;
 }
 
-bool _matches128(Object? value) =>
+bool _matches64(Object? value) =>
     ((value is num &&
     (value is int || (value.isFinite && value == value.truncateToDouble()))));
-bool _matches129(Object? value) => ((value is String));
+bool _matches65(Object? value) => ((value is String));
 int _readJsonInteger(Object? value) {
   if (value is int) {
     return value;

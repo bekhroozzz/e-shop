@@ -2,64 +2,57 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-part 'product_size.g.dart';
+import 'catalog_dimension_grid_grid_item.dart';
+
+part 'catalog_dimension_grid.g.dart';
 
 @JsonSerializable(
   explicitToJson: true,
   includeIfNull: true,
   disallowUnrecognizedKeys: false,
 )
-class ProductSize {
-  const ProductSize({
-    required this.id,
-    required this.name,
-    required this.available,
-    this.intSizeName,
-    required this.availableText,
+class CatalogDimensionGrid {
+  const CatalogDimensionGrid({
+    this.id,
+    this.note,
+    this.grid,
+    this.measureRules,
     this.additionalProperties = const {},
   });
 
-  factory ProductSize.fromJson(Map<String, Object?> json) =>
-      _$ProductSizeFromJson(json);
+  factory CatalogDimensionGrid.fromJson(Map<String, Object?> json) =>
+      _$CatalogDimensionGridFromJson(json);
 
   @JsonKey(
-    required: true,
     disallowNullValue: true,
-    fromJson: ProductSize._read_id,
-    toJson: ProductSize._write_id,
+    includeIfNull: false,
+    fromJson: CatalogDimensionGrid._read_id,
+    toJson: CatalogDimensionGrid._write_id,
   )
-  final int id;
-
-  @JsonKey(required: true, disallowNullValue: true)
-  final String name;
-
-  @JsonKey(required: true, disallowNullValue: true)
-  final bool available;
+  final int? id;
 
   @JsonKey(disallowNullValue: true, includeIfNull: false)
-  final String? intSizeName;
+  final String? note;
 
-  @JsonKey(required: true, disallowNullValue: true)
-  final String availableText;
+  @JsonKey(disallowNullValue: true, includeIfNull: false)
+  final List<CatalogDimensionGridGridItem>? grid;
 
-  static const _knownKeys = <String>{
-    "id",
-    "name",
-    "available",
-    "intSizeName",
-    "availableText",
-  };
+  @JsonKey(disallowNullValue: true, includeIfNull: false)
+  final List<String>? measureRules;
+
+  static const _knownKeys = <String>{"id", "note", "grid", "measureRules"};
 
   @JsonKey(
-    readValue: ProductSize._extras,
-    fromJson: ProductSize._readExtras,
+    readValue: CatalogDimensionGrid._extras,
+    fromJson: CatalogDimensionGrid._readExtras,
     includeToJson: false,
   )
   final Map<String, Object?> additionalProperties;
 
-  static int _read_id(Object? value) => _readJsonInteger(value);
+  static int? _read_id(Object? value) =>
+      value == null ? null : _readJsonInteger(value);
 
-  static Object? _write_id(int value) => value;
+  static Object? _write_id(int? value) => value;
 
   static Object? _extras(Map map, String _) => {
     for (final entry in map.entries)
@@ -72,7 +65,7 @@ class ProductSize {
   Map<String, Object?> toJson() => {
     for (final entry in additionalProperties.entries)
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
-    ..._$ProductSizeToJson(this),
+    ..._$CatalogDimensionGridToJson(this),
   };
 }
 

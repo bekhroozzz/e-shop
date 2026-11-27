@@ -2,7 +2,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'linked_products.dart';
+import '../../catalog/models/linked_products.dart';
 
 part 'product_info_linked_product_list.g.dart';
 

@@ -113,6 +113,86 @@ for item in doc["paths"].values():
         if "parameters" in op:
             op["parameters"] = kept
 
+def apply_catalog_product(document):
+    """Live GET /api/catalog/ products are LinkedProducts, not strings.
+
+    dimensionGrid, templateLayout and the image sets on that response also
+    differ from Product2. The source spec is left unchanged.
+    """
+    schemas = document["components"]["schemas"]
+    schemas["CatalogImage"] = {
+        "type": "object",
+        "properties": {
+            "src": {"type": "string"},
+            "srcX2": {"type": "string"},
+            "srcX4": {"type": "string"},
+            "webp": {"type": "string"},
+            "webpX2": {"type": "string"},
+            "webpX4": {"type": "string"},
+        },
+    }
+    image_ref = {"$ref": "#/components/schemas/CatalogImage"}
+    schemas["CatalogImageSet"] = {
+        "type": "object",
+        "properties": {
+            size: {"type": "array", "items": image_ref}
+            for size in ("medium", "small", "large", "desktop")
+        },
+    }
+    schemas["CatalogDimensionGrid"] = {
+        "type": "object",
+        "nullable": True,
+        "properties": {
+            "id": {"type": "integer"},
+            "note": {"type": "string"},
+            "grid": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "sizeName": {"type": "string"},
+                        "measures": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {"type": "string"},
+                                    "value": {"type": "string"},
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+            "measureRules": {"type": "array", "items": {"type": "string"}},
+        },
+    }
+    image_set = {"$ref": "#/components/schemas/CatalogImageSet"}
+    product = schemas["Product2"]["properties"]
+    product["images"] = image_set
+    product["etchingsImages"] = {"allOf": [image_set], "nullable": True}
+    product["dimensionGrid"] = {"$ref": "#/components/schemas/CatalogDimensionGrid"}
+    # This page sends either {vert_image: image set, ...} or [].
+    product["templateLayout"] = {
+        "nullable": True,
+        "oneOf": [
+            {"type": "object", "additionalProperties": image_set},
+            {"type": "array", "items": {}},
+        ],
+    }
+    schemas["ProductSize"]["properties"]["intSizeName"]["nullable"] = True
+    linked = {"$ref": "#/components/schemas/LinkedProducts"}
+    for name in ("CatalogBodyPage", "CatalogBodyPage2"):
+        schemas[name]["properties"]["products"]["items"] = linked
+    # Both body variants accept the same object once products are objects.
+    # The live page has menu and templates, so it is CatalogBodyPage.
+    schemas["CatalogPageResponse"]["properties"]["catalogBody"] = {
+        "$ref": "#/components/schemas/CatalogBodyPage"
+    }
+    notes.append("catalog product override")
+
+
+apply_catalog_product(doc)
 target.parent.mkdir(exist_ok=True)
 target.write_text(json.dumps(doc), encoding="utf-8")
 print(f"wrote {target}")

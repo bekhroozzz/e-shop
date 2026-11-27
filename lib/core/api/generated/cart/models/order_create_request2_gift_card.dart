@@ -84,7 +84,7 @@ sealed class CartRequestGiftCard {
 
 sealed class BasketRecalcRequestGiftCard {
   factory BasketRecalcRequestGiftCard.fromJson(Object? json) {
-    final matches = <String>[if (_matches219(json)) "GiftCardRedemption"];
+    final matches = <String>[if (_matches192(json)) "GiftCardRedemption"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one BasketRecalcRequestGiftCard variant. Matches: " +
@@ -99,7 +99,7 @@ sealed class BasketRecalcRequestGiftCard {
 
 sealed class OrderCreateRequestGiftCard {
   factory OrderCreateRequestGiftCard.fromJson(Object? json) {
-    final matches = <String>[if (_matches231(json)) "GiftCardRedemption"];
+    final matches = <String>[if (_matches204(json)) "GiftCardRedemption"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one OrderCreateRequestGiftCard variant. Matches: " +
@@ -114,7 +114,7 @@ sealed class OrderCreateRequestGiftCard {
 
 sealed class OrderCreateRequest2GiftCard {
   factory OrderCreateRequest2GiftCard.fromJson(Object? json) {
-    final matches = <String>[if (_matches481(json)) "GiftCardRedemption"];
+    final matches = <String>[if (_matches465(json)) "GiftCardRedemption"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one OrderCreateRequest2GiftCard variant. Matches: " +
@@ -147,9 +147,9 @@ bool _matches35(Object? value) => ((value is String));
 bool _matches36(Object? value) =>
     ((value is num &&
     (value is int || (value.isFinite && value == value.truncateToDouble()))));
-bool _matches219(Object? value) => (_matches33(value));
-bool _matches231(Object? value) => (_matches33(value));
-bool _matches481(Object? value) => (_matches33(value));
+bool _matches192(Object? value) => (_matches33(value));
+bool _matches204(Object? value) => (_matches33(value));
+bool _matches465(Object? value) => (_matches33(value));
 int _readJsonInteger(Object? value) {
   if (value is int) {
     return value;

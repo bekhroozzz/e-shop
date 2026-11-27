@@ -3,8 +3,8 @@
 sealed class ShopCity {
   factory ShopCity.fromJson(Object? json) {
     final matches = <String>[
-      if (_matches632(json)) "String",
-      if (_matches633(json)) "Integer",
+      if (_matches616(json)) "String",
+      if (_matches617(json)) "Integer",
     ];
     if (matches.length != 1) {
       throw FormatException(
@@ -36,8 +36,8 @@ class ShopCityInteger implements ShopCity {
   Object? toJson() => value;
 }
 
-bool _matches632(Object? value) => ((value is String) || (value == null));
-bool _matches633(Object? value) =>
+bool _matches616(Object? value) => ((value is String) || (value == null));
+bool _matches617(Object? value) =>
     ((value is num &&
         (value is int ||
             (value.isFinite && value == value.truncateToDouble()))) ||

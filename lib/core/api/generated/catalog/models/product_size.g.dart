@@ -10,13 +10,7 @@ ProductSize _$ProductSizeFromJson(Map<String, dynamic> json) {
   $checkKeys(
     json,
     requiredKeys: const ['id', 'name', 'available', 'availableText'],
-    disallowNullValues: const [
-      'id',
-      'name',
-      'available',
-      'intSizeName',
-      'availableText',
-    ],
+    disallowNullValues: const ['id', 'name', 'available', 'availableText'],
   );
   return ProductSize(
     id: ProductSize._read_id(json['id']),

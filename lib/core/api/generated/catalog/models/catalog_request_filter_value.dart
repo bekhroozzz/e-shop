@@ -3,9 +3,9 @@
 sealed class CatalogRequestFilterValue {
   factory CatalogRequestFilterValue.fromJson(Object? json) {
     final matches = <String>[
-      if (_matches121(json)) "Array",
-      if (_matches123(json)) "Integer",
-      if (_matches124(json)) "String",
+      if (_matches99(json)) "Array",
+      if (_matches101(json)) "Integer",
+      if (_matches102(json)) "String",
     ];
     if (matches.length != 1) {
       throw FormatException(
@@ -51,14 +51,14 @@ class CatalogRequestFilterValueString implements CatalogRequestFilterValue {
   Object? toJson() => value;
 }
 
-bool _matches121(Object? value) =>
-    (value is! List<Object?> || value.skip(0).every(_matches122)) &&
+bool _matches99(Object? value) =>
+    (value is! List<Object?> || value.skip(0).every(_matches100)) &&
     ((value is List<Object?>));
-bool _matches122(Object? value) => ((value is String));
-bool _matches123(Object? value) =>
+bool _matches100(Object? value) => ((value is String));
+bool _matches101(Object? value) =>
     ((value is num &&
     (value is int || (value.isFinite && value == value.truncateToDouble()))));
-bool _matches124(Object? value) => ((value is String));
+bool _matches102(Object? value) => ((value is String));
 int _readJsonInteger(Object? value) {
   if (value is int) {
     return value;

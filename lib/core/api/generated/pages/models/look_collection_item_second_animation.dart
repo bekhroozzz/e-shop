@@ -70,7 +70,7 @@ class MediaItem
 
 sealed class MediaPairWeb {
   factory MediaPairWeb.fromJson(Object? json) {
-    final matches = <String>[if (_matches148(json)) "MediaItem"];
+    final matches = <String>[if (_matches121(json)) "MediaItem"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one MediaPairWeb variant. Matches: " +
@@ -85,7 +85,7 @@ sealed class MediaPairWeb {
 
 sealed class MediaPairMobile {
   factory MediaPairMobile.fromJson(Object? json) {
-    final matches = <String>[if (_matches149(json)) "MediaItem"];
+    final matches = <String>[if (_matches122(json)) "MediaItem"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one MediaPairMobile variant. Matches: " +
@@ -100,7 +100,7 @@ sealed class MediaPairMobile {
 
 sealed class LinkedMediaPairWeb {
   factory LinkedMediaPairWeb.fromJson(Object? json) {
-    final matches = <String>[if (_matches164(json)) "MediaItem"];
+    final matches = <String>[if (_matches137(json)) "MediaItem"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one LinkedMediaPairWeb variant. Matches: " +
@@ -115,7 +115,7 @@ sealed class LinkedMediaPairWeb {
 
 sealed class LinkedMediaPairMobile {
   factory LinkedMediaPairMobile.fromJson(Object? json) {
-    final matches = <String>[if (_matches165(json)) "MediaItem"];
+    final matches = <String>[if (_matches138(json)) "MediaItem"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one LinkedMediaPairMobile variant. Matches: " +
@@ -130,7 +130,7 @@ sealed class LinkedMediaPairMobile {
 
 sealed class LookCollectionItemFirstAnimation {
   factory LookCollectionItemFirstAnimation.fromJson(Object? json) {
-    final matches = <String>[if (_matches207(json)) "MediaItem"];
+    final matches = <String>[if (_matches180(json)) "MediaItem"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one LookCollectionItemFirstAnimation variant. Matches: " +
@@ -145,7 +145,7 @@ sealed class LookCollectionItemFirstAnimation {
 
 sealed class LookCollectionItemSecondAnimation {
   factory LookCollectionItemSecondAnimation.fromJson(Object? json) {
-    final matches = <String>[if (_matches208(json)) "MediaItem"];
+    final matches = <String>[if (_matches181(json)) "MediaItem"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one LookCollectionItemSecondAnimation variant. Matches: " +
@@ -158,22 +158,22 @@ sealed class LookCollectionItemSecondAnimation {
   Object? toJson();
 }
 
-bool _matches148(Object? value) => (_matches150(value));
-bool _matches150(Object? value) =>
+bool _matches121(Object? value) => (_matches123(value));
+bool _matches123(Object? value) =>
     (value is! Map<String, Object?> || value.containsKey("url")) &&
     (value is! Map<String, Object?> || value.containsKey("mediaType")) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("url") ||
-        _matches151(value["url"])) &&
+        _matches124(value["url"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("mediaType") ||
-        _matches152(value["mediaType"])) &&
+        _matches125(value["mediaType"])) &&
     ((value is Map<String, Object?>));
-bool _matches151(Object? value) => ((value is String));
-bool _matches152(Object? value) =>
+bool _matches124(Object? value) => ((value is String));
+bool _matches125(Object? value) =>
     (const <Object?>["image", "video"].contains(value)) && ((value is String));
-bool _matches149(Object? value) => (_matches150(value));
-bool _matches164(Object? value) => (_matches150(value));
-bool _matches165(Object? value) => (_matches150(value));
-bool _matches207(Object? value) => (_matches150(value));
-bool _matches208(Object? value) => (_matches150(value));
+bool _matches122(Object? value) => (_matches123(value));
+bool _matches137(Object? value) => (_matches123(value));
+bool _matches138(Object? value) => (_matches123(value));
+bool _matches180(Object? value) => (_matches123(value));
+bool _matches181(Object? value) => (_matches123(value));

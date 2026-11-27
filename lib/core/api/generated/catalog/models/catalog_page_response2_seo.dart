@@ -84,7 +84,7 @@ class SeoData2 implements CatalogPageResponseSeo, CatalogPageResponse2Seo {
 
 sealed class CatalogPageResponseSeo {
   factory CatalogPageResponseSeo.fromJson(Object? json) {
-    final matches = <String>[if (_matches110(json)) "SeoData2"];
+    final matches = <String>[if (_matches86(json)) "SeoData2"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one CatalogPageResponseSeo variant. Matches: " +
@@ -99,7 +99,7 @@ sealed class CatalogPageResponseSeo {
 
 sealed class CatalogPageResponse2Seo {
   factory CatalogPageResponse2Seo.fromJson(Object? json) {
-    final matches = <String>[if (_matches120(json)) "SeoData2"];
+    final matches = <String>[if (_matches98(json)) "SeoData2"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one CatalogPageResponse2Seo variant. Matches: " +
@@ -112,39 +112,39 @@ sealed class CatalogPageResponse2Seo {
   Object? toJson();
 }
 
-bool _matches110(Object? value) => (_matches111(value));
-bool _matches111(Object? value) =>
+bool _matches86(Object? value) => (_matches87(value));
+bool _matches87(Object? value) =>
     (value is! Map<String, Object?> ||
         !value.containsKey("h1") ||
-        _matches112(value["h1"])) &&
+        _matches88(value["h1"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("title") ||
-        _matches113(value["title"])) &&
+        _matches89(value["title"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("description") ||
-        _matches114(value["description"])) &&
+        _matches90(value["description"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("keywords") ||
-        _matches115(value["keywords"])) &&
+        _matches91(value["keywords"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("canonical") ||
-        _matches116(value["canonical"])) &&
+        _matches92(value["canonical"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("url") ||
-        _matches117(value["url"])) &&
+        _matches93(value["url"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("seoText") ||
-        _matches118(value["seoText"])) &&
+        _matches94(value["seoText"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("noindex") ||
-        _matches119(value["noindex"])) &&
+        _matches95(value["noindex"])) &&
     ((value is Map<String, Object?>));
-bool _matches112(Object? value) => ((value is String) || (value == null));
-bool _matches113(Object? value) => ((value is String) || (value == null));
-bool _matches114(Object? value) => ((value is String) || (value == null));
-bool _matches115(Object? value) => ((value is String) || (value == null));
-bool _matches116(Object? value) => ((value is String) || (value == null));
-bool _matches117(Object? value) => ((value is String) || (value == null));
-bool _matches118(Object? value) => ((value is String) || (value == null));
-bool _matches119(Object? value) => ((value is bool));
-bool _matches120(Object? value) => (_matches111(value));
+bool _matches88(Object? value) => ((value is String) || (value == null));
+bool _matches89(Object? value) => ((value is String) || (value == null));
+bool _matches90(Object? value) => ((value is String) || (value == null));
+bool _matches91(Object? value) => ((value is String) || (value == null));
+bool _matches92(Object? value) => ((value is String) || (value == null));
+bool _matches93(Object? value) => ((value is String) || (value == null));
+bool _matches94(Object? value) => ((value is String) || (value == null));
+bool _matches95(Object? value) => ((value is bool));
+bool _matches98(Object? value) => (_matches87(value));

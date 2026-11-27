@@ -55,7 +55,7 @@ class GiftCardDesign implements GiftCardOrderCreateResponseDesign {
 
 sealed class GiftCardOrderCreateResponseDesign {
   factory GiftCardOrderCreateResponseDesign.fromJson(Object? json) {
-    final matches = <String>[if (_matches337(json)) "GiftCardDesign"];
+    final matches = <String>[if (_matches310(json)) "GiftCardDesign"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one GiftCardOrderCreateResponseDesign variant. Matches: " +
@@ -68,21 +68,21 @@ sealed class GiftCardOrderCreateResponseDesign {
   Object? toJson();
 }
 
-bool _matches337(Object? value) => (_matches338(value));
-bool _matches338(Object? value) =>
+bool _matches310(Object? value) => (_matches311(value));
+bool _matches311(Object? value) =>
     (value is! Map<String, Object?> || value.containsKey("id")) &&
     (value is! Map<String, Object?> || value.containsKey("image")) &&
     (value is! Map<String, Object?> || value.containsKey("invertColor")) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("id") ||
-        _matches339(value["id"])) &&
+        _matches312(value["id"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("image") ||
-        _matches340(value["image"])) &&
+        _matches313(value["image"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("invertColor") ||
-        _matches341(value["invertColor"])) &&
+        _matches314(value["invertColor"])) &&
     ((value is Map<String, Object?>));
-bool _matches339(Object? value) => ((value is String));
-bool _matches340(Object? value) => ((value is String));
-bool _matches341(Object? value) => ((value is bool));
+bool _matches312(Object? value) => ((value is String));
+bool _matches313(Object? value) => ((value is String));
+bool _matches314(Object? value) => ((value is bool));

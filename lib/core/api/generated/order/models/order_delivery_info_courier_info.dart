@@ -69,7 +69,7 @@ class CourierInfo implements OrderDeliveryInfoCourierInfo {
 
 sealed class OrderDeliveryInfoCourierInfo {
   factory OrderDeliveryInfoCourierInfo.fromJson(Object? json) {
-    final matches = <String>[if (_matches275(json)) "CourierInfo"];
+    final matches = <String>[if (_matches248(json)) "CourierInfo"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one OrderDeliveryInfoCourierInfo variant. Matches: " +
@@ -82,8 +82,8 @@ sealed class OrderDeliveryInfoCourierInfo {
   Object? toJson();
 }
 
-bool _matches275(Object? value) => (_matches278(value));
-bool _matches278(Object? value) =>
+bool _matches248(Object? value) => (_matches251(value));
+bool _matches251(Object? value) =>
     (value is! Map<String, Object?> || value.containsKey("address")) &&
     (value is! Map<String, Object?> || value.containsKey("deliveryDate")) &&
     (value is! Map<String, Object?> ||
@@ -92,22 +92,22 @@ bool _matches278(Object? value) =>
     (value is! Map<String, Object?> || value.containsKey("deliveryNote")) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("address") ||
-        _matches281(value["address"])) &&
+        _matches254(value["address"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("deliveryDate") ||
-        _matches282(value["deliveryDate"])) &&
+        _matches255(value["deliveryDate"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("deliveryDayOfWeek") ||
-        _matches283(value["deliveryDayOfWeek"])) &&
+        _matches256(value["deliveryDayOfWeek"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("deliveryTime") ||
-        _matches284(value["deliveryTime"])) &&
+        _matches257(value["deliveryTime"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("deliveryNote") ||
-        _matches285(value["deliveryNote"])) &&
+        _matches258(value["deliveryNote"])) &&
     ((value is Map<String, Object?>));
-bool _matches281(Object? value) => ((value is String));
-bool _matches282(Object? value) => ((value is String));
-bool _matches283(Object? value) => ((value is String));
-bool _matches284(Object? value) => ((value is String));
-bool _matches285(Object? value) => ((value is String));
+bool _matches254(Object? value) => ((value is String));
+bool _matches255(Object? value) => ((value is String));
+bool _matches256(Object? value) => ((value is String));
+bool _matches257(Object? value) => ((value is String));
+bool _matches258(Object? value) => ((value is String));

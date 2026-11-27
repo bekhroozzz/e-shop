@@ -55,7 +55,7 @@ class BankCard implements OrderPaymentInfoCard {
 
 sealed class OrderPaymentInfoCard {
   factory OrderPaymentInfoCard.fromJson(Object? json) {
-    final matches = <String>[if (_matches313(json)) "BankCard"];
+    final matches = <String>[if (_matches286(json)) "BankCard"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one OrderPaymentInfoCard variant. Matches: " +
@@ -68,20 +68,20 @@ sealed class OrderPaymentInfoCard {
   Object? toJson();
 }
 
-bool _matches313(Object? value) => (_matches314(value));
-bool _matches314(Object? value) =>
+bool _matches286(Object? value) => (_matches287(value));
+bool _matches287(Object? value) =>
     (value is! Map<String, Object?> || value.containsKey("cardId")) &&
     (value is! Map<String, Object?> || value.containsKey("cardName")) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("systemName") ||
-        _matches315(value["systemName"])) &&
+        _matches288(value["systemName"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("cardId") ||
-        _matches316(value["cardId"])) &&
+        _matches289(value["cardId"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("cardName") ||
-        _matches317(value["cardName"])) &&
+        _matches290(value["cardName"])) &&
     ((value is Map<String, Object?>));
-bool _matches315(Object? value) => ((value is String) || (value == null));
-bool _matches316(Object? value) => ((value is String));
-bool _matches317(Object? value) => ((value is String));
+bool _matches288(Object? value) => ((value is String) || (value == null));
+bool _matches289(Object? value) => ((value is String));
+bool _matches290(Object? value) => ((value is String));

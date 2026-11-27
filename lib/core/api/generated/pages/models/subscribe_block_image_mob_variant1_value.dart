@@ -79,8 +79,8 @@ class Image
 sealed class CollectionItemImage {
   factory CollectionItemImage.fromJson(Object? json) {
     final matches = <String>[
-      if (_matches548(json)) "Image",
-      if (_matches549(json)) "String",
+      if (_matches532(json)) "Image",
+      if (_matches533(json)) "String",
     ];
     if (matches.length != 1) {
       throw FormatException(
@@ -108,8 +108,8 @@ class CollectionItemImageString implements CollectionItemImage {
 sealed class CollectionItemMobileImage {
   factory CollectionItemMobileImage.fromJson(Object? json) {
     final matches = <String>[
-      if (_matches550(json)) "Image",
-      if (_matches551(json)) "String",
+      if (_matches534(json)) "Image",
+      if (_matches535(json)) "String",
     ];
     if (matches.length != 1) {
       throw FormatException(
@@ -136,7 +136,7 @@ class CollectionItemMobileImageString implements CollectionItemMobileImage {
 
 sealed class SubscribeBlockImageVariant1Value {
   factory SubscribeBlockImageVariant1Value.fromJson(Object? json) {
-    final matches = <String>[if (_matches622(json)) "Image"];
+    final matches = <String>[if (_matches606(json)) "Image"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one SubscribeBlockImageVariant1Value variant. Matches: " +
@@ -151,7 +151,7 @@ sealed class SubscribeBlockImageVariant1Value {
 
 sealed class SubscribeBlockImageMobVariant1Value {
   factory SubscribeBlockImageMobVariant1Value.fromJson(Object? json) {
-    final matches = <String>[if (_matches625(json)) "Image"];
+    final matches = <String>[if (_matches609(json)) "Image"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one SubscribeBlockImageMobVariant1Value variant. Matches: " +
@@ -164,35 +164,35 @@ sealed class SubscribeBlockImageMobVariant1Value {
   Object? toJson();
 }
 
-bool _matches548(Object? value) => (_matches552(value));
-bool _matches552(Object? value) =>
+bool _matches532(Object? value) => (_matches536(value));
+bool _matches536(Object? value) =>
     (value is! Map<String, Object?> ||
         !value.containsKey("src") ||
-        _matches553(value["src"])) &&
+        _matches537(value["src"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("srcX2") ||
-        _matches554(value["srcX2"])) &&
+        _matches538(value["srcX2"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("srcX4") ||
-        _matches555(value["srcX4"])) &&
+        _matches539(value["srcX4"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("webp") ||
-        _matches556(value["webp"])) &&
+        _matches540(value["webp"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("webpX2") ||
-        _matches557(value["webpX2"])) &&
+        _matches541(value["webpX2"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("webpX4") ||
-        _matches558(value["webpX4"])) &&
+        _matches542(value["webpX4"])) &&
     ((value is Map<String, Object?>));
-bool _matches553(Object? value) => ((value is String) || (value == null));
-bool _matches554(Object? value) => ((value is String) || (value == null));
-bool _matches555(Object? value) => ((value is String) || (value == null));
-bool _matches556(Object? value) => ((value is String) || (value == null));
-bool _matches557(Object? value) => ((value is String) || (value == null));
-bool _matches558(Object? value) => ((value is String) || (value == null));
-bool _matches549(Object? value) => ((value is String));
-bool _matches550(Object? value) => (_matches552(value));
-bool _matches551(Object? value) => ((value is String));
-bool _matches622(Object? value) => (_matches552(value));
-bool _matches625(Object? value) => (_matches552(value));
+bool _matches537(Object? value) => ((value is String) || (value == null));
+bool _matches538(Object? value) => ((value is String) || (value == null));
+bool _matches539(Object? value) => ((value is String) || (value == null));
+bool _matches540(Object? value) => ((value is String) || (value == null));
+bool _matches541(Object? value) => ((value is String) || (value == null));
+bool _matches542(Object? value) => ((value is String) || (value == null));
+bool _matches533(Object? value) => ((value is String));
+bool _matches534(Object? value) => (_matches536(value));
+bool _matches535(Object? value) => ((value is String));
+bool _matches606(Object? value) => (_matches536(value));
+bool _matches609(Object? value) => (_matches536(value));

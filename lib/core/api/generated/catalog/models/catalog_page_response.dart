@@ -3,8 +3,8 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'breadcrumb.dart';
+import 'catalog_body_page.dart';
 import 'catalog_page_response2_seo.dart';
-import 'catalog_page_response_catalog_body.dart';
 
 part 'catalog_page_response.g.dart';
 
@@ -28,12 +28,8 @@ class CatalogPageResponse {
   @JsonKey(includeIfNull: false)
   final List<Object?>? banners;
 
-  @JsonKey(
-    required: true,
-    fromJson: CatalogPageResponse._read_catalogBody,
-    toJson: CatalogPageResponse._write_catalogBody,
-  )
-  final CatalogPageResponseCatalogBody catalogBody;
+  @JsonKey(required: true, disallowNullValue: true)
+  final CatalogBodyPage catalogBody;
 
   @JsonKey(
     explicitJsonNullWhenNonNullField: true,
@@ -58,12 +54,6 @@ class CatalogPageResponse {
     includeToJson: false,
   )
   final Map<String, Object?> additionalProperties;
-
-  static CatalogPageResponseCatalogBody _read_catalogBody(Object? value) =>
-      CatalogPageResponseCatalogBody.fromJson(value);
-
-  static Object? _write_catalogBody(CatalogPageResponseCatalogBody value) =>
-      value.toJson();
 
   static CatalogPageResponseSeo? _read_seo(Object? value) =>
       CatalogPageResponseSeo.fromJson(value);

@@ -16,7 +16,7 @@ Scope for the app is the mobile store. Admin, ESB import, market exports, nginx 
 - The spec still has no `servers` entry. The host we call is the decision in `docs/decisions.md`, not something the file declares.
 - `security` is Bearer JWT on the whole document. No operation clears it. That would make catalog, banners, and even provider callbacks require a user token, which is unlikely. Treat "which calls work anonymously" as unconfirmed until a staging call.
 - Two parallel stacks exist for cart, orders, product extras, and favorites. Use the web stack. `/api/mobile/...` is a fallback only.
-- `CatalogPageResponse` types `products` as an array of strings inside one catalog-body variant. The live list is objects. See "Live read". Do not hand-edit the generated model until a screen needs those fields.
+- `CatalogPageResponse` types `products` as an array of strings inside one catalog-body variant. The live list is `LinkedProducts` objects. `tool/prepare_openapi.py` overrides that before generation. See "Live read".
 
 ## Auth
 
@@ -181,11 +181,14 @@ Gift cards (`/api/giftcard/...`), virtual fitting (`/api/fitting/...` and `/api/
 
 `GET /api/catalog/?path=/catalog/woman/odezhda/platya/` returned 200. Top-level keys match the schema: `catalogBody`, `seo`, `breadcrumbs`, `banners`. `banners` and `catalogBody.menu` were empty lists.
 
-`catalogBody.products` is a list of objects, not the `string[]` in `CatalogBodyPage`. The generated union rejected the body (`CatalogPageResponseCatalogBody` matched no variant). One list item had these keys:
+`catalogBody.products` is a list of `LinkedProducts` objects (`linkedProducts`, `linkedColors`, `moreColors`), not the `string[]` in `CatalogBodyPage`. `tool/prepare_openapi.py` points `products` at `LinkedProducts` and keeps only `CatalogBodyPage` on `catalogBody`, because both body variants match the same object once products are objects. The saved page is `test/fixtures/catalog_page.json`.
 
-- `linkedProducts`: objects with `id`, `name`, `article`, `images` (`medium`, `small`, `large`, `desktop`), `video`, `url`, `price`, `oldPrice`, `labels`, `color`, `videoFirst`, `sizes`, `selected`, `available`, `saleSoon`, `dimensionGrid`, `hierarchySections`, `templateLayout`, `rating`, `active`, `etchingsImages`, `code`
-- `linkedColors`: objects with `productId`, `name`, `hex`, `image`, `selected`
-- `moreColors`: integer
+On that page, `Product2` also disagrees with the spec, and the same script overrides those fields:
+
+- `images` and `etchingsImages` are sets of `medium` / `small` / `large` / `desktop`, each a list of `{ src, srcX2, srcX4, webp, webpX2, webpX4 }`.
+- `dimensionGrid` is `{ id, note, grid, measureRules }`. Grid measures are `{ name, value }` and do not include `sketchNumber`.
+- `templateLayout` is either an object whose values are those image sets (`vert_image` on this page) or an empty array.
+- `sizes[].intSizeName` is JSON `null`. The spec says `string` and does not mark it nullable.
 
 `catalogBody.pagination` on this response was `{ total, current, pages }`, all integers. The spec types it as a free-form integer map.
 
@@ -204,4 +207,5 @@ Repairs, none of which add response fields:
 - Schema `default` values are removed when they are not a constant of the declared type.
 - `POST /api/fitting/user/` has a request body with no content. The summary says the body is empty, so the body is dropped.
 - Arrays with no `items` get an empty item schema.
+- Catalog `products` become `LinkedProducts`. `Product2` image sets, `dimensionGrid`, `templateLayout`, and nullable `intSizeName` follow the live catalog page. `catalogBody` keeps `CatalogBodyPage` only.
 ,

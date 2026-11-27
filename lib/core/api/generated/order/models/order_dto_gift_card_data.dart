@@ -74,7 +74,7 @@ class GiftCardOrder implements OrderDTO3GiftCardData, OrderDTOGiftCardData {
 
 sealed class OrderDTO3GiftCardData {
   factory OrderDTO3GiftCardData.fromJson(Object? json) {
-    final matches = <String>[if (_matches232(json)) "GiftCardOrder"];
+    final matches = <String>[if (_matches205(json)) "GiftCardOrder"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one OrderDTO3GiftCardData variant. Matches: " +
@@ -89,7 +89,7 @@ sealed class OrderDTO3GiftCardData {
 
 sealed class OrderDTOGiftCardData {
   factory OrderDTOGiftCardData.fromJson(Object? json) {
-    final matches = <String>[if (_matches318(json)) "GiftCardOrder"];
+    final matches = <String>[if (_matches291(json)) "GiftCardOrder"];
     if (matches.length != 1) {
       throw FormatException(
         "Expected exactly one OrderDTOGiftCardData variant. Matches: " +
@@ -102,35 +102,35 @@ sealed class OrderDTOGiftCardData {
   Object? toJson();
 }
 
-bool _matches232(Object? value) => (_matches233(value));
-bool _matches233(Object? value) =>
+bool _matches205(Object? value) => (_matches206(value));
+bool _matches206(Object? value) =>
     (value is! Map<String, Object?> || value.containsKey("recipientFio")) &&
     (value is! Map<String, Object?> || value.containsKey("recipientPhone")) &&
     (value is! Map<String, Object?> || value.containsKey("dateSend")) &&
     (value is! Map<String, Object?> || value.containsKey("statusName")) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("recipientEmail") ||
-        _matches234(value["recipientEmail"])) &&
+        _matches207(value["recipientEmail"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("recipientFio") ||
-        _matches235(value["recipientFio"])) &&
+        _matches208(value["recipientFio"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("recipientPhone") ||
-        _matches236(value["recipientPhone"])) &&
+        _matches209(value["recipientPhone"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("dateSend") ||
-        _matches237(value["dateSend"])) &&
+        _matches210(value["dateSend"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("status") ||
-        _matches238(value["status"])) &&
+        _matches211(value["status"])) &&
     (value is! Map<String, Object?> ||
         !value.containsKey("statusName") ||
-        _matches239(value["statusName"])) &&
+        _matches212(value["statusName"])) &&
     ((value is Map<String, Object?>));
-bool _matches234(Object? value) => ((value is String) || (value == null));
-bool _matches235(Object? value) => ((value is String));
-bool _matches236(Object? value) => ((value is String));
-bool _matches237(Object? value) => ((value is String));
-bool _matches238(Object? value) => ((value is String) || (value == null));
-bool _matches239(Object? value) => ((value is String));
-bool _matches318(Object? value) => (_matches233(value));
+bool _matches207(Object? value) => ((value is String) || (value == null));
+bool _matches208(Object? value) => ((value is String));
+bool _matches209(Object? value) => ((value is String));
+bool _matches210(Object? value) => ((value is String));
+bool _matches211(Object? value) => ((value is String) || (value == null));
+bool _matches212(Object? value) => ((value is String));
+bool _matches291(Object? value) => (_matches206(value));

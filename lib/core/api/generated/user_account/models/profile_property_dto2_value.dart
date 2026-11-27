@@ -3,9 +3,9 @@
 sealed class ProfilePropertyDTO2Value {
   factory ProfilePropertyDTO2Value.fromJson(Object? json) {
     final matches = <String>[
-      if (_matches627(json)) "String",
-      if (_matches628(json)) "Integer",
-      if (_matches629(json)) "Number",
+      if (_matches611(json)) "String",
+      if (_matches612(json)) "Integer",
+      if (_matches613(json)) "Number",
     ];
     if (matches.length != 1) {
       throw FormatException(
@@ -51,13 +51,13 @@ class ProfilePropertyDTO2ValueNumber implements ProfilePropertyDTO2Value {
   Object? toJson() => value;
 }
 
-bool _matches627(Object? value) => ((value is String) || (value == null));
-bool _matches628(Object? value) =>
+bool _matches611(Object? value) => ((value is String) || (value == null));
+bool _matches612(Object? value) =>
     ((value is num &&
         (value is int ||
             (value.isFinite && value == value.truncateToDouble()))) ||
     (value == null));
-bool _matches629(Object? value) =>
+bool _matches613(Object? value) =>
     (((value is num && value.isFinite)) || (value == null));
 int _readJsonInteger(Object? value) {
   if (value is int) {
