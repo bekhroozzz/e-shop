@@ -1,0 +1,175 @@
+# API notes
+
+Source: `docs/api/openapi.json` (OpenAPI 3.0.0, title "Symfony Bitrix project", version 0.0.1).
+203 paths. Read on 2026-11-27. Decisions that override this file are in `docs/decisions.md`.
+
+Staging base URL is `https://test01.idol.ru`. The spec itself still has no `servers` entry. No live call yet.
+
+The app uses the web paths (`/api/basket`, `/api/order`, `/api/catalog`, and the rest without `/api/mobile`). Call a `/api/mobile/...` route only when the web stack has no equivalent. The duplicate mobile routes are an MVP leftover.
+
+Inventory of screens: `docs/parity.csv`. Column `diff_from_apk` stays `not compared` until screenshots land in `docs/reference/screens/`.
+
+Scope for the app is the mobile store. Admin, ESB import, market exports, nginx export, and payment-provider callbacks are listed only so they are not picked up by accident. Production is not used.
+
+## What the spec does not say
+
+- The spec still has no `servers` entry. The host we call is the decision in `docs/decisions.md`, not something the file declares.
+- `security` is Bearer JWT on the whole document. No operation clears it. That would make catalog, banners, and even provider callbacks require a user token, which is unlikely. Treat "which calls work anonymously" as unconfirmed until a staging call.
+- Two parallel stacks exist for cart, orders, product extras, and favorites. Use the web stack. `/api/mobile/...` is a fallback only.
+- `CatalogPageResponse` types `products` as an array of strings inside one catalog-body variant. That shape is not usable as a product card. Do not generate models from it until a live JSON sample is saved.
+
+## Auth
+
+Global scheme `Bearer`: HTTP bearer, format JWT.
+
+Phone (tag `phone_auth`), the flow drawn as the profile CTA "Войти / зарегистрироваться":
+
+1. `POST /api/auth/code` body `AuthDTO`: `phone` (pattern `\+79\d{9}.*`, example `+79000000000`), optional `duplicateByEmail` (boolean), optional `token` (string).
+2. 200 `CodeSendSuccessResponse`: `success` (boolean), `timer` (integer), `email` (string or null).
+3. `POST /api/auth/check` body `PhoneAuthCodeRequest`: `phone`, `code` (integer, described as 4 digits), `road` enum `main` | `cart` (default `main`).
+4. 200 `AuthResponse`: `isNewUser`, `refreshTokenExpire` (integer, unit not documented), `token`, `user` (`UserResponse`), optional `success`.
+
+There is a schema `PhoneAuthResponse` that also has `refreshToken` (string). `POST /api/auth/check` points at `AuthResponse`, which has no `refreshToken`. No refresh endpoint exists in the file. How the session is renewed is an open question in `docs/decisions.md`. A test phone and SMS code for test01 are also still unknown.
+
+Other auth, not drawn on the July 2026 App page:
+
+| Call | Role |
+| --- | --- |
+| `POST /api/auth/yandex-id` | Yandex ID token in, `AuthResponse` out. `road`: `main` or `cart`. |
+| `GET /api/auth/sberid/challenge`, `GET /api/auth/sberid/challenge/mobile`, `POST /api/auth/sberid` | Sber ID. |
+| `POST /api/auth/employee` | Employee by phone, JWT out. |
+| `POST /api/auth/customer/code` | Send a code. Summary is truncated in the spec. |
+| `POST /api/auth/webauthn/challenge`, `create`, `check`, `verify`, `GET/DELETE /api/auth/webauthn` | Passkeys. |
+
+Guest cart token, separate from the user JWT:
+
+- `POST /api/fuser` returns `FuserTokenResponse` `{ token, success }` and a response header `Fuser-Token`.
+- The same name is a request header on basket and mobile cart calls.
+
+Location headers used by catalog, basket, and order-info:
+
+- `User-Location-Id` (integer, optional)
+- `User-Location-Fias-Id` (string, optional)
+
+Profile parity rows: `profile,Profile,guest` and `profile,Profile,logged in` and `profile,Auth,phone code`.
+
+## Errors
+
+There is no single error schema. Documented bodies:
+
+| Schema | Body | Where it is referenced |
+| --- | --- | --- |
+| `ValidationResponse` | `errors[]` of `{ property, error }`, `success`, `message` | 400 on auth and several writes |
+| `BaseErrorResponse` / `BaseErrorResponse2` | `success`, `message` | 400, 404, 500 on catalog, payments, fuser, main page |
+| `AuthErrorResponse` | `success`, `message`, optional `timer` | Defined. Not wired as the 400 of `/api/auth/check` (that one uses `ValidationResponse`). |
+
+`success: false` plus `message` is the common shape. Field-level errors add `errors`. No 401 body is documented. No offline or network-error contract (that stays a client state).
+
+Checkout frame `55810:171086` shows a field error ("Имя или Фамилия не может содержать менее двух символов"). Whether that string comes from `errors[].error` or is client-side is not confirmed.
+
+## Pagination
+
+Four different mechanisms. Do not write one shared pager.
+
+| Place | Request | Response |
+| --- | --- | --- |
+| Catalog listing `GET /api/catalog/?path=` | Required query `path`: catalog URL that already contains `q`, `sort`, `order`, `page`. Optional `showAllPages=Y` to include items before the requested page. `POST /api/catalog/` (`post_catalog_filter`) sends `CatalogRequest` and returns the same `CatalogPageResponse`. | `pagination` is an object whose values are integers (free-form map, not `Pagination`). |
+| Search-like lists: `/api/catalog/by-ids/`, favorite full list, reviews | Query `page`, `size` ("items per page"). | `ProductSearchResult`: `size`, `from`, `total`, `pagination` again a map of integers. |
+| Orders | Query `page`. | `Pagination` / `PaginationOrdersDTO`: `current`, `pages`, `total`. |
+| Home `GET /api/main/page` | Query `page`, default 1, described as 1..5, next/prev "in a circle". | One `MainPageSlide`, 404 `BaseErrorResponse2` if that number is not active. This is not a product list. |
+
+`GET /api/account/orders` declares the query parameter `page` twice. Spec defect.
+
+## Endpoints by area
+
+Parity column names match `docs/parity.csv` (`area` / `screen_or_feature`).
+
+### Catalog and search
+
+| Endpoint | Parity row |
+| --- | --- |
+| `GET /api/catalog/?path=` and `POST /api/catalog/` | catalog Product list, Filters |
+| `GET /api/catalog/by-ids/?ids[]&full&size&page` | product cards when the client already has ids. `full=true` ignores stock. |
+| `GET /api/catalog/popular/` | search idle (hypothesis) |
+| `GET /api/search/?q=` | search typing / results |
+| `GET /api/collection/categories`, `/api/collection`, `/api/collection/gender` | home categories strip, menu genders |
+| `GET /api/menu`, `GET /api/menu/full` | menu |
+| `GET /api/banners/?type&sectionCode` | home or catalog banners |
+| `GET /api/lookbook/list`, `GET /api/lookbook/item?code=` | menu Menu - L, if that frame is lookbook |
+
+### Product
+
+| Endpoint | Parity row |
+| --- | --- |
+| `GET /api/catalog/product/{productCode}/` | product details success |
+| `GET .../linked/{blockCode}/`, `GET .../blocks/` | blocks under the product page. Not matched to a specific frame yet. |
+| `GET .../delivery/` and `POST /api/mobile/product/deliveries` | ProductPage : Available / City. Two endpoints, one UI. |
+| `GET .../sketches-sizes` and `GET /api/mobile/product/{productId}/sketches-sizes` | size table. Code vs numeric id. |
+| `GET .../installment` and `GET /api/mobile/product/{productId}/installment` | Dolyami / Podeli sheets |
+| `GET /api/payment/dolyami/calculate-payments?price=`, `GET /api/payment/podeli/calculate-payments?price=` | same sheets, price schedule |
+| `GET /api/catalog/product-reviews?article&size&page`, `POST .../create`, `POST .../update/{reviewId}`, `GET .../preset`, `GET .../modal` | reviews |
+| `GET/POST /api/catalog/subscribe/` and `POST /api/catalog/subscribe/{productId}/` | size unavailable, coming soon |
+| `GET/POST /api/catalog/viewed-products` | not drawn as its own screen |
+
+### Cart
+
+Call these. Guest calls also send `Fuser-Token` from `POST /api/fuser`.
+
+| Endpoint | Parity row |
+| --- | --- |
+| `GET /api/basket`, `GET /api/basket/full` | cart items / empty |
+| `POST /api/basket/add`, `POST /api/basket/add-bulk` | quick add, product add |
+| `POST /api/basket/change?promoCode=` | quantity |
+| `DELETE /api/basket/{basketId}`, `POST /api/basket/delete` | delete lines |
+| `POST /api/basket/choose` | select lines for checkout |
+| `GET/POST/DELETE /api/catalog/favorite-products` | favorite ids |
+| `GET /api/catalog/favorite-products/full?size&page` | wishlist |
+
+`/api/mobile/cart/...` and `/api/mobile/catalog/favorite-products` stay unused unless a web call cannot do the job.
+
+### Checkout, payment, orders
+
+Do not call create, pay, cancel, or repeat until that is explicitly allowed. Staging only. Whether test01 accepts test orders is still open.
+
+| Endpoint | Parity row |
+| --- | --- |
+| `POST /api/delivery/intervals`, `GET /api/delivery/pickup-points/{deliveryId}` | courier slots, pickup, stores. Drawn on the old Design App page |
+| `POST /api/payment/{orderNumber}`, `POST /api/payment/status/{orderNumber}` | payment |
+| `POST /api/order`, `GET /api/order/final/{orderId}` | place order, thank-you screen |
+| `GET /api/account/orders?page` | orders list. Drawn on the old page |
+| `GET /api/account/order-info/{orderId}` | order details |
+| `GET /api/account/last-order`, `DELETE /api/account/last-order/{orderId}` | home order-status widget (hide is the DELETE) |
+| `POST /api/order/repeat/{orderId}`, `cancel/{orderId}`, `prolong/{orderId}` | actions on an order. Return UI has no matching endpoint. |
+| `GET /api/pay-order/{orderNumber}/`, `GET /api/payment/{orderNumber}/qrcode` | extra payment calls. Success and failure frames are on the old Design App page |
+| `GET/DELETE /api/account/cards` | saved card sheet on the old page (`Payment`) |
+
+### Profile and the rest of the cabinet
+
+| Endpoint | Parity row |
+| --- | --- |
+| `GET /api/user/current`, `POST /api/user/update`, `DELETE /api/user/` | logged-in profile, personal data, account deletion |
+| `GET /api/user/sizes`, `GET /api/user/recommended-sizes` | no frame |
+| `POST /api/user/request-change-phone/`, `POST /api/user/confirm-change-phone/` | no frame |
+| `GET /api/account/profile`, `GET/POST /api/account/profile/create`, `POST/DELETE /api/account/profile/{profileId}` | "profile" here is an address/recipient profile, not the cabinet screen. Confirm before binding it to Личные данные. |
+| `GET /api/loyalty/`, `POST /api/loyalty/register`, `GET /api/loyalty/history`, `GET /api/loyalty/next-offs` | loyalty card on the logged-in profile |
+| `GET /api/employee/is-employee`, `GET /api/employee/card`, `POST /api/employee/unset` | employee card, "My card" row |
+| `GET/POST /api/account/mailing` | mailing row |
+| `GET /api/location/cities/`, `by-name/`, `detect/` | city picker |
+| `GET /api/shops/`, `GET /api/shops/city/{cityId}`, `GET /api/shops/city-list` | stores row |
+| `GET /api/pages/`, `GET /api/page/{code}/`, `GET /api/pages/{category}/` | not used for the profile info pages; those open the site in WebView |
+| `POST /api/mobile/one-signal/user` | push registration. No permission frame. |
+
+No endpoint was found for stories or for the in-app notifications list.
+
+### Present in the spec, not in the first screen set
+
+Gift cards (`/api/giftcard/...`), virtual fitting (`/api/fitting/...` and `/api/mobile/fitting/...`), magazine, survey, realtime, mindbox, SEO, metrics, subscribe-block. Leave them out until a frame or an APK flow asks for them.
+
+## Still to check on the first staging call
+
+1. Does `GET /api/catalog/?path=` answer without `Authorization`?
+2. Real JSON of a product inside `CatalogPageResponse` (the spec says `string`). Cart reads go to `GET /api/basket/full`.
+3. Real JSON of `AuthResponse` after `/api/auth/check`: is `refreshToken` actually returned? There is still no refresh endpoint in the spec.
+4. A sample 400 from `/api/auth/check` and from catalog filter, to see which error schema is live.
+5. Whether test01 allows test orders. Not decided. Do not create one until it is.
+,
