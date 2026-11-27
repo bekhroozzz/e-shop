@@ -15,6 +15,7 @@ class AppText {
   static const badgeNew = 'Новинка';
   static const badgeSale = '– 20%';
   static const emptySample = 'Здесь пока пусто';
+  static const requestFailed = 'Не удалось выполнить запрос';
 }
 
 class WebPage {
