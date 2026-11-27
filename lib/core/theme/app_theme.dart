@@ -1,0 +1,222 @@
+import 'package:material_ui/material_ui.dart';
+
+/// Tokens from the Figma UIKIT page.
+/// Colors, type, and spacing are the named variables.
+/// Buttons, inputs, chips, cards, and sheets are square.
+/// The only radius is the sheet scrollbar. The only shadow is the sheet's top shadow.
+abstract final class AppColors {
+  static const backgroundBase = Color(0xFFFFFFFF);
+  static const backgroundSecondary = Color(0xFFF9F9F9);
+  static const backgroundDisabled = Color(0xFFF9F9F9);
+
+  /// Figma `#fe2c2c0d` is RRGGBBAA, about 5% red.
+  static const backgroundError = Color(0x0DFE2C2C);
+
+  static const textPrimary = Color(0xFF181818);
+  static const textPrimaryHover = Color(0xFF464646);
+  static const textPrimaryDisabled = Color(0xFFBABABA);
+  static const textSecondary = Color(0xFF8C8C8C);
+  static const textSecondaryHover = Color(0xFFA3A3A3);
+  static const textSecondaryDisabled = Color(0xFFBABABA);
+  static const textInversion = Color(0xFFFFFFFF);
+  static const textInversionHover = Color(0xFFE8E8E8);
+  static const textInversionDisabled = Color(0xFFE8E8E8);
+
+  static const controlPrimary = Color(0xFF181818);
+  static const controlPrimaryHover = Color(0xFF2F2F2F);
+  static const controlPrimaryDisabled = Color(0xFFBABABA);
+  static const controlSecondary = Color(0xFF5E5E5E);
+  static const controlSecondaryHover = Color(0xFF747474);
+  static const controlSecondaryDisabled = Color(0xFFD1D1D1);
+  static const controlTertiary = Color(0xFFE8E8E8);
+  static const controlTertiaryHover = Color(0xFFD1D1D1);
+  static const controlTertiaryDisabled = Color(0xFFD1D1D1);
+  static const controlInversion = Color(0xFFFFFFFF);
+  static const controlInversionHover = Color(0xFFE8E8E8);
+  static const controlInversionDisabled = Color(0xFFE8E8E8);
+  static const controlBorder = Color(0xFFE8E8E8);
+  static const controlBorderHover = Color(0xFFBABABA);
+
+  static const success = Color(0xFF3CB63A);
+  static const warning = Color(0xFFFA9723);
+  static const error = Color(0xFFFE2C2C);
+
+  /// Text-link hover on the Typography frame. Not on the Colors board.
+  static const link = Color(0xFF322CFE);
+  static const linkPressed = Color(0xFF2B26D9);
+}
+
+abstract final class AppSpacing {
+  static const s4 = 4.0;
+  static const s8 = 8.0;
+  static const s12 = 12.0;
+  static const s16 = 16.0;
+  static const s20 = 20.0;
+  static const s24 = 24.0;
+  static const s32 = 32.0;
+  static const s40 = 40.0;
+}
+
+abstract final class AppRadius {
+  static const none = 0.0;
+  static const scroll = 4.0;
+}
+
+abstract final class AppShadows {
+  /// Figma effect Shadow-Top on the sheet.
+  static const top = <BoxShadow>[
+    BoxShadow(color: Color(0x08000000), offset: Offset(0, -1), blurRadius: 2),
+    BoxShadow(color: Color(0x05000000), offset: Offset(0, -2), blurRadius: 4),
+    BoxShadow(color: Color(0x05000000), offset: Offset(0, -10), blurRadius: 16),
+    BoxShadow(color: Color(0x05000000), offset: Offset(0, -4), blurRadius: 8),
+  ];
+}
+
+abstract final class AppTextStyles {
+  static const family = 'Montserrat';
+
+  static const h1 = TextStyle(
+    fontFamily: family,
+    fontSize: 20,
+    height: 24 / 20,
+    fontVariations: [FontVariation.weight(700)],
+    color: AppColors.textPrimary,
+  );
+  static const h2 = TextStyle(
+    fontFamily: family,
+    fontSize: 16,
+    height: 20 / 16,
+    fontVariations: [FontVariation.weight(700)],
+    color: AppColors.textPrimary,
+  );
+  static const h3 = TextStyle(
+    fontFamily: family,
+    fontSize: 14,
+    height: 18 / 14,
+    fontVariations: [FontVariation.weight(700)],
+    color: AppColors.textPrimary,
+  );
+
+  static const textS = TextStyle(
+    fontFamily: family,
+    fontSize: 10,
+    height: 16 / 10,
+    fontVariations: [FontVariation.weight(400)],
+    color: AppColors.textPrimary,
+  );
+  static const textM = TextStyle(
+    fontFamily: family,
+    fontSize: 12,
+    height: 18 / 12,
+    fontVariations: [FontVariation.weight(400)],
+    color: AppColors.textPrimary,
+  );
+  static const textMSemibold = TextStyle(
+    fontFamily: family,
+    fontSize: 12,
+    height: 18 / 12,
+    fontVariations: [FontVariation.weight(600)],
+    color: AppColors.textPrimary,
+  );
+  static const textL = TextStyle(
+    fontFamily: family,
+    fontSize: 14,
+    height: 20 / 14,
+    fontVariations: [FontVariation.weight(400)],
+    color: AppColors.textPrimary,
+  );
+  static const textLMedium = TextStyle(
+    fontFamily: family,
+    fontSize: 14,
+    height: 20 / 14,
+    fontVariations: [FontVariation.weight(500)],
+    color: AppColors.textPrimary,
+  );
+
+  static const cardNameS = TextStyle(
+    fontFamily: family,
+    fontSize: 10,
+    height: 12 / 10,
+    fontVariations: [FontVariation.weight(400)],
+    color: AppColors.textPrimary,
+  );
+  static const cardNameM = TextStyle(
+    fontFamily: family,
+    fontSize: 11,
+    height: 16 / 11,
+    fontVariations: [FontVariation.weight(500)],
+    color: AppColors.textPrimary,
+  );
+  static const cardPrice = cardNameS;
+  static const cardPriceOld = TextStyle(
+    fontFamily: family,
+    fontSize: 10,
+    height: 12 / 10,
+    fontVariations: [FontVariation.weight(400)],
+    color: AppColors.textPrimaryDisabled,
+    decoration: TextDecoration.lineThrough,
+  );
+  static const cardLabel = TextStyle(
+    fontFamily: family,
+    fontSize: 9,
+    height: 10 / 9,
+    fontVariations: [FontVariation.weight(600)],
+    color: AppColors.textPrimary,
+  );
+
+  static const buttonS = TextStyle(
+    fontFamily: family,
+    fontSize: 10,
+    height: 16 / 10,
+    fontVariations: [FontVariation.weight(500)],
+    color: AppColors.textPrimary,
+  );
+
+  /// Figma letter spacing is 2% of 12px.
+  static const buttonM = TextStyle(
+    fontFamily: family,
+    fontSize: 12,
+    height: 16 / 12,
+    letterSpacing: 0.24,
+    fontVariations: [FontVariation.weight(500)],
+    color: AppColors.textPrimary,
+  );
+  static const buttonL = TextStyle(
+    fontFamily: family,
+    fontSize: 12,
+    height: 24 / 12,
+    letterSpacing: 0.24,
+    fontVariations: [FontVariation.weight(500)],
+    color: AppColors.textInversion,
+  );
+}
+
+abstract final class AppTheme {
+  static ThemeData get light {
+    final scheme = ColorScheme.light(
+      primary: AppColors.controlPrimary,
+      onPrimary: AppColors.textInversion,
+      secondary: AppColors.controlSecondary,
+      onSecondary: AppColors.textInversion,
+      error: AppColors.error,
+      onError: AppColors.textInversion,
+      surface: AppColors.backgroundBase,
+      onSurface: AppColors.textPrimary,
+    );
+    return ThemeData(
+      useMaterial3: true,
+      fontFamily: AppTextStyles.family,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: AppColors.backgroundBase,
+      textTheme: const TextTheme(
+        headlineSmall: AppTextStyles.h1,
+        titleLarge: AppTextStyles.h2,
+        titleMedium: AppTextStyles.h3,
+        bodyLarge: AppTextStyles.textL,
+        bodyMedium: AppTextStyles.textM,
+        bodySmall: AppTextStyles.textS,
+        labelLarge: AppTextStyles.buttonL,
+      ),
+    );
+  }
+}
