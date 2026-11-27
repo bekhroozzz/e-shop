@@ -3,7 +3,7 @@
 Source: `docs/api/openapi.json` (OpenAPI 3.0.0, title "Symfony Bitrix project", version 0.0.1).
 203 paths. Read on 2026-11-27. Decisions that override this file are in `docs/decisions.md`.
 
-Staging base URL is `https://test01.idol.ru`. The spec itself still has no `servers` entry. No live call yet.
+Staging base URL is `https://test01.idol.ru`. The spec itself still has no `servers` entry. A read-only staging call was made on 2026-11-27. See "Live read".
 
 The app uses the web paths (`/api/basket`, `/api/order`, `/api/catalog`, and the rest without `/api/mobile`). Call a `/api/mobile/...` route only when the web stack has no equivalent. The duplicate mobile routes are an MVP leftover.
 
@@ -16,7 +16,7 @@ Scope for the app is the mobile store. Admin, ESB import, market exports, nginx 
 - The spec still has no `servers` entry. The host we call is the decision in `docs/decisions.md`, not something the file declares.
 - `security` is Bearer JWT on the whole document. No operation clears it. That would make catalog, banners, and even provider callbacks require a user token, which is unlikely. Treat "which calls work anonymously" as unconfirmed until a staging call.
 - Two parallel stacks exist for cart, orders, product extras, and favorites. Use the web stack. `/api/mobile/...` is a fallback only.
-- `CatalogPageResponse` types `products` as an array of strings inside one catalog-body variant. That shape is not usable as a product card. Do not generate models from it until a live JSON sample is saved.
+- `CatalogPageResponse` types `products` as an array of strings inside one catalog-body variant. The live list is objects. See "Live read". Do not hand-edit the generated model until a screen needs those fields.
 
 ## Auth
 
@@ -167,11 +167,29 @@ Gift cards (`/api/giftcard/...`), virtual fitting (`/api/fitting/...` and `/api/
 
 ## Still to check on the first staging call
 
-1. Does `GET /api/catalog/?path=` answer without `Authorization`?
-2. Real JSON of a product inside `CatalogPageResponse` (the spec says `string`). Cart reads go to `GET /api/basket/full`.
+1. `GET /api/catalog/?path=` answered 200 without `Authorization`. One path only: `/catalog/woman/odezhda/platya/`, taken from `detailPageUrl` in `GET /api/menu`. Other catalog calls are still unchecked.
+2. Real JSON of a product inside `CatalogPageResponse` is below. Cart reads were not called.
 3. Real JSON of `AuthResponse` after `/api/auth/check`: is `refreshToken` actually returned? There is still no refresh endpoint in the spec.
 4. A sample 400 from `/api/auth/check` and from catalog filter, to see which error schema is live.
 5. Whether test01 allows test orders. Not decided. Do not create one until it is.
+
+## Live read
+
+2026-11-27, staging, no `Authorization` header. Token values are not stored here.
+
+`POST /api/fuser` returned 200. Body keys are `token` and `success`. `FuserTokenResponse` parses. The documented response header `Fuser-Token` was not present. The token is only in the body.
+
+`GET /api/catalog/?path=/catalog/woman/odezhda/platya/` returned 200. Top-level keys match the schema: `catalogBody`, `seo`, `breadcrumbs`, `banners`. `banners` and `catalogBody.menu` were empty lists.
+
+`catalogBody.products` is a list of objects, not the `string[]` in `CatalogBodyPage`. The generated union rejected the body (`CatalogPageResponseCatalogBody` matched no variant). One list item had these keys:
+
+- `linkedProducts`: objects with `id`, `name`, `article`, `images` (`medium`, `small`, `large`, `desktop`), `video`, `url`, `price`, `oldPrice`, `labels`, `color`, `videoFirst`, `sizes`, `selected`, `available`, `saleSoon`, `dimensionGrid`, `hierarchySections`, `templateLayout`, `rating`, `active`, `etchingsImages`, `code`
+- `linkedColors`: objects with `productId`, `name`, `hex`, `image`, `selected`
+- `moreColors`: integer
+
+`catalogBody.pagination` on this response was `{ total, current, pages }`, all integers. The spec types it as a free-form integer map.
+
+Also on this body, not compared field by field with the generated models: `sort` items `{ name, sort, order, selected }`, `filter` items `{ code, name, type, items[] }`, `tags` `{ selected, title, url, count }`, `templates` `{ view, productsAmount }`, `breadcrumbs` `{ title, link }`, `seo` `{ h1, title, description, keywords, canonical, url, seoText, noindex }`.
 
 ## Generator input
 
