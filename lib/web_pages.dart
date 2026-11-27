@@ -4,6 +4,17 @@ class AppText {
   static const networkError = 'Нет соединения';
   static const info = 'Информация';
   static const about = 'О компании';
+  static const widgetCatalog = 'Виджеты';
+  static const buttonSample = 'Кнопка';
+  static const fieldLabel = 'Имя';
+  static const fieldHint = 'Введите имя';
+  static const fieldError = 'Проверьте поле';
+  static const productName = 'Брюки из итальянского хлопка';
+  static const productPrice = '24 599 ₽';
+  static const productOldPrice = '22 599 ₽';
+  static const badgeNew = 'Новинка';
+  static const badgeSale = '– 20%';
+  static const emptySample = 'Здесь пока пусто';
 }
 
 class WebPage {

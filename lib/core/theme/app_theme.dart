@@ -47,6 +47,8 @@ abstract final class AppColors {
 }
 
 abstract final class AppSpacing {
+  /// Vertical inset of the product label. Not a named spacing variable.
+  static const s2 = 2.0;
   static const s4 = 4.0;
   static const s8 = 8.0;
   static const s12 = 12.0;
@@ -97,6 +99,13 @@ abstract final class AppTextStyles {
     color: AppColors.textPrimary,
   );
 
+  static const caption = TextStyle(
+    fontFamily: family,
+    fontSize: 8,
+    height: 12 / 8,
+    fontVariations: [FontVariation.weight(400)],
+    color: AppColors.textSecondary,
+  );
   static const textS = TextStyle(
     fontFamily: family,
     fontSize: 10,

@@ -2,6 +2,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/theme/app_theme.dart';
+import 'core/widgets/widget_catalog.dart';
 import 'web_pages.dart';
 import 'webview_screen.dart';
 
@@ -16,7 +17,7 @@ class MainApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(theme: AppTheme.light, home: const WebPageList());
+    return MaterialApp(theme: AppTheme.light, home: const WidgetCatalog());
   }
 }
 
