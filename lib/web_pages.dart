@@ -45,6 +45,17 @@ class AppText {
   static const settings = 'Настройки';
   static const giftCard = 'Сертификат';
   static const fitting = 'Примерка';
+  static const care = 'Уход за изделием';
+  static const paymentAndDelivery = 'Оплата и доставка';
+  static const exchange = 'Обмен и возврат';
+  static const offer = 'Оферта';
+  static const privacy = 'Политика конфиденциальности';
+  static const loyaltyTerms = 'Программа лояльности';
+  static const giftCardRules = 'Правила применения сертификатов';
+  static const brand = 'О бренде';
+  static const cooperation = 'Сотрудничество';
+  static const shops = 'Магазины';
+  static const contacts = 'Контакты';
 }
 
 class WebPage {
@@ -57,21 +68,17 @@ class WebPage {
 
 /// Profile links. Full address is [pageUrl], never a hardcoded host.
 const webPages = <WebPage>[
-  WebPage(AppText.info, 'Уход за изделием', '/tkani-i-uhod/'),
-  WebPage(AppText.info, 'Оплата и доставка', '/delivery-payment/'),
-  WebPage(AppText.info, 'Обмен и возврат', '/return/'),
-  WebPage(AppText.info, 'Оферта', '/offer/'),
-  WebPage(AppText.info, 'Политика конфиденциальности', '/privacy-policy/'),
-  WebPage(AppText.info, 'Программа лояльности', '/bonus-terms/'),
-  WebPage(
-    AppText.info,
-    'Правила применения сертификатов',
-    '/gift-cards-policy/',
-  ),
-  WebPage(AppText.about, 'О бренде', '/about-company/'),
-  WebPage(AppText.about, 'Сотрудничество', '/i-style/'),
-  WebPage(AppText.about, 'Магазины', '/shops/'),
-  WebPage(AppText.about, 'Контакты', '/contacts/'),
+  WebPage(AppText.info, AppText.care, '/tkani-i-uhod/'),
+  WebPage(AppText.info, AppText.paymentAndDelivery, '/delivery-payment/'),
+  WebPage(AppText.info, AppText.exchange, '/return/'),
+  WebPage(AppText.info, AppText.offer, '/offer/'),
+  WebPage(AppText.info, AppText.privacy, '/privacy-policy/'),
+  WebPage(AppText.info, AppText.loyaltyTerms, '/bonus-terms/'),
+  WebPage(AppText.info, AppText.giftCardRules, '/gift-cards-policy/'),
+  WebPage(AppText.about, AppText.brand, '/about-company/'),
+  WebPage(AppText.about, AppText.cooperation, '/i-style/'),
+  WebPage(AppText.about, AppText.shops, '/shops/'),
+  WebPage(AppText.about, AppText.contacts, '/contacts/'),
 ];
 
 Uri pageUrl(String apiBaseUrl, String path) =>
