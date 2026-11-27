@@ -2,9 +2,9 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import '../../product/models/linked_products.dart';
 import 'collection_item.dart';
 import 'linked_media_pair.dart';
-import 'linked_products.dart';
 import 'look_collection_block_animation_type.dart';
 import 'look_collection_block_view_animation_type.dart';
 import 'look_collection_item.dart';

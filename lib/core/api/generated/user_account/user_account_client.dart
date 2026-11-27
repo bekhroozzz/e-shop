@@ -4,6 +4,7 @@ import 'dart:convert' as convert;
 
 import 'package:dio/dio.dart' show Dio, Options, ResponseType, CancelToken;
 
+import '../user/models/success_response.dart' as models show SuccessResponse;
 import 'models/fast_order_info.dart' as models show FastOrderInfo;
 import 'models/orders_response2.dart' as models show OrdersResponse2;
 import 'models/profile_dto2.dart' as models show ProfileDTO2;
@@ -11,7 +12,6 @@ import 'models/profile_properties_response.dart'
     as models
     show ProfilePropertiesResponse;
 import 'models/profiles_response.dart' as models show ProfilesResponse;
-import 'models/success_response.dart' as models show SuccessResponse;
 
 class UserAccountClient {
   UserAccountClient(this._transport);

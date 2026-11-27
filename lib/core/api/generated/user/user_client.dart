@@ -6,6 +6,9 @@ import 'package:dio/dio.dart' show Dio, Options, ResponseType, CancelToken;
 
 import '../phone_auth/models/user_response.dart' as models show UserResponse;
 import 'models/fuser_token_response.dart' as models show FuserTokenResponse;
+import 'models/phone_auth_code_dto.dart' as models show PhoneAuthCodeDTO;
+import 'models/phone_auth_dto.dart' as models show PhoneAuthDTO;
+import 'models/success_response.dart' as models show SuccessResponse;
 import 'models/success_user_response.dart' as models show SuccessUserResponse;
 import 'models/user_recommended_sizes_response.dart'
     as models
@@ -140,6 +143,36 @@ class UserClient {
     );
   }
 
+  /// Удаление пользователя (деактивация и очистка персональных данных)
+  Future<models.SuccessResponse> deleteAppUserDelete({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"Bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "Bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "DELETE",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/user/",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return models.SuccessResponse.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
   Future<models.FuserTokenResponse> postSymtrixUserFuser({
     Map<String, Object?> extra = const {
       "openapi.security": [
@@ -165,6 +198,80 @@ class UserClient {
       cancelToken: cancelToken,
     );
     return models.FuserTokenResponse.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  Future<models.SuccessResponse> postSymtrixUserChangePhone({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"Bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "Bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    models.PhoneAuthDTO? body,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "POST",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry
+            in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/user/request-change-phone/",
+      options: _options,
+      data: body == null ? null : convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+    return models.SuccessResponse.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  Future<models.SuccessResponse> postSymtrixUserConfirmChangePhone({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"Bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "Bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    models.PhoneAuthCodeDTO? body,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "POST",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry
+            in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/user/confirm-change-phone/",
+      options: _options,
+      data: body == null ? null : convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+    return models.SuccessResponse.fromJson(
       response.data as Map<String, Object?>,
     );
   }

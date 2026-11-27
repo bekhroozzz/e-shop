@@ -4,6 +4,7 @@ import 'dart:convert' as convert;
 
 import 'package:dio/dio.dart' show Dio, Options, ResponseType, CancelToken;
 
+import 'models/customer_info_response.dart' as models show CustomerInfoResponse;
 import 'models/dax_history_record.dart' as models show DAXHistoryRecord;
 import 'models/employee_card.dart' as models show EmployeeCard;
 import 'models/promotions_for_accrual_bonuses_request.dart'
@@ -20,6 +21,35 @@ class LoyaltyClient {
   LoyaltyClient(this._transport);
 
   final Dio _transport;
+
+  Future<models.CustomerInfoResponse> getIdolLoyaltyInfo({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"Bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "Bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/loyalty/",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return models.CustomerInfoResponse.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
 
   Future<void> postIdolLoyaltyRegister({
     Map<String, Object?> extra = const {

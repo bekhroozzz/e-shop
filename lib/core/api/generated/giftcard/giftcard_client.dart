@@ -4,6 +4,7 @@ import 'dart:convert' as convert;
 
 import 'package:dio/dio.dart' show Dio, Options, ResponseType, CancelToken;
 
+import 'models/gift_card_balance.dart' as models show GiftCardBalance;
 import 'models/gift_card_order_create_request.dart'
     as models
     show GiftCardOrderCreateRequest;
@@ -14,11 +15,50 @@ import 'models/gift_card_order_response.dart'
     as models
     show GiftCardOrderResponse;
 import 'models/gift_card_product.dart' as models show GiftCardProduct;
+import 'models/gift_card_request.dart' as models show GiftCardRequest;
 
 class GiftcardClient {
   GiftcardClient(this._transport);
 
   final Dio _transport;
+
+  /// Метод для проверки баланса сертификата
+  Future<models.GiftCardBalance> postGiftCardGetBalance({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"Bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "Bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    models.GiftCardRequest? body,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "POST",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry
+            in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/giftcard/check/",
+      options: _options,
+      data: body == null ? null : convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+    return models.GiftCardBalance.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
 
   /// Метод получения товара сертификата
   Future<models.GiftCardProduct> getGiftCardProduct({

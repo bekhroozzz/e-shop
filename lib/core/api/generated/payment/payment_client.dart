@@ -9,6 +9,35 @@ class PaymentClient {
 
   final Dio _transport;
 
+  Future<void> getPayOrder({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"Bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "Bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String orderNumber,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(orderNumber))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+    );
+    await _transport.request<dynamic>(
+      "/api/pay-order/" + Uri.encodeComponent(orderNumber) + "/",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+  }
+
   Future<void> postPaymentCreate({
     Map<String, Object?> extra = const {
       "openapi.security": [

@@ -9,6 +9,35 @@ class ShopClient {
 
   final Dio _transport;
 
+  Future<List<models.Shop>> getSymtrixShops({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"Bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "Bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/shops/",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return (response.data as List<Object?>)
+        .map((item) => models.Shop.fromJson(item as Map<String, Object?>))
+        .toList();
+  }
+
   Future<List<models.Shop>> getSymtrixShopsByCity({
     Map<String, Object?> extra = const {
       "openapi.security": [

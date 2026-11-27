@@ -15,12 +15,14 @@ import 'exports.dart'
         RememberClient,
         SberIdClient,
         WebAuthClient,
+        BannersClient,
         BasketClient,
         CartClient,
         CatalogClient,
         CustomerCodeAuthClient,
         EmployeeAuthClient,
         GiftcardClient,
+        LocationClient,
         LoyaltyClient,
         MailingClient,
         MenuClient,
@@ -60,6 +62,7 @@ final class IdolApi {
   late final clients.RememberClient remember = clients.RememberClient(_client);
   late final clients.SberIdClient sberId = clients.SberIdClient(_client);
   late final clients.WebAuthClient webAuth = clients.WebAuthClient(_client);
+  late final clients.BannersClient banners = clients.BannersClient(_client);
   late final clients.BasketClient basket = clients.BasketClient(_client);
   late final clients.CartClient cart = clients.CartClient(_client);
   late final clients.CatalogClient catalog = clients.CatalogClient(_client);
@@ -68,6 +71,7 @@ final class IdolApi {
   late final clients.EmployeeAuthClient employeeAuth =
       clients.EmployeeAuthClient(_client);
   late final clients.GiftcardClient giftcard = clients.GiftcardClient(_client);
+  late final clients.LocationClient location = clients.LocationClient(_client);
   late final clients.LoyaltyClient loyalty = clients.LoyaltyClient(_client);
   late final clients.MailingClient mailing = clients.MailingClient(_client);
   late final clients.MenuClient menu = clients.MenuClient(_client);

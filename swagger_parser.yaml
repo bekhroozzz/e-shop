@@ -10,31 +10,58 @@ swagger_parser:
     prune_unused_models: true
     # Web paths only. /api/mobile is the duplicate stack.
     # Admin, import, ESB, and market exports stay out so the client cannot call them.
+    # ** does not match the empty segment of a trailing slash, so each prefix is listed twice.
     operation_filters:
       include_paths:
         - /api/account/**
+        - /api/account/**/
         - /api/auth/**
+        - /api/auth/**/
         - /api/banners/**
+        - /api/banners/**/
         - /api/basket/**
+        - /api/basket/**/
         - /api/cart/**
+        - /api/cart/**/
         - /api/catalog/**
+        - /api/catalog/**/
         - /api/collection/**
+        - /api/collection/**/
         - /api/delivery/**
+        - /api/delivery/**/
         - /api/employee/**
+        - /api/employee/**/
         - /api/fitting/**
+        - /api/fitting/**/
         - /api/fuser/**
+        - /api/fuser/**/
         - /api/giftcard/**
+        - /api/giftcard/**/
         - /api/location/**
+        - /api/location/**/
         - /api/lookbook/**
+        - /api/lookbook/**/
         - /api/loyalty/**
+        - /api/loyalty/**/
         - /api/main/**
+        - /api/main/**/
         - /api/menu/**
+        - /api/menu/**/
         - /api/order/**
+        - /api/order/**/
         - /api/page/**
+        - /api/page/**/
         - /api/pages/**
+        - /api/pages/**/
         - /api/pay-order/**
+        - /api/pay-order/**/
         - /api/payment/**
+        - /api/payment/**/
         - /api/search/**
+        - /api/search/**/
         - /api/shops/**
+        - /api/shops/**/
         - /api/subscribe-block/**
+        - /api/subscribe-block/**/
         - /api/user/**
+        - /api/user/**/

@@ -2,7 +2,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'page_menu_item.dart';
+import '../../catalog/models/page_menu_item.dart';
 
 part 'page_menu_type.g.dart';
 

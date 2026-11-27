@@ -2,6 +2,13 @@
 
 import 'package:dio/dio.dart' show Dio, Options, ResponseType, CancelToken;
 
+import 'models/get_idol_catalog_product_info_linked_block_code.dart'
+    as models
+    show GetIdolCatalogProductInfoLinkedBlockCode;
+import 'models/product_delivery_info.dart' as models show ProductDeliveryInfo;
+import 'models/product_info_linked_product_list.dart'
+    as models
+    show ProductInfoLinkedProductList;
 import 'models/product_payment_installment_response.dart'
     as models
     show ProductPaymentInstallmentResponse;
@@ -13,6 +20,178 @@ class ProductClient {
   ProductClient(this._transport);
 
   final Dio _transport;
+
+  Future<void> getIdolCatalogProductInfo({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"Bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "Bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+
+    /// Location id
+    int? userLocationId,
+    required String productCode,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(productCode))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {
+        ...?options?.headers,
+        'Accept': "application/json",
+        if (userLocationId != null) "User-Location-Id": userLocationId,
+      },
+    );
+    await _transport.request<dynamic>(
+      "/api/catalog/product/" + Uri.encodeComponent(productCode) + "/",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+  }
+
+  Future<void> getIdolCatalogProductInfoLinked({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"Bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "Bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+
+    /// Location id
+    int? userLocationId,
+    required String productCode,
+    required models.GetIdolCatalogProductInfoLinkedBlockCode blockCode,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(productCode))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    if (const {
+      '',
+      '.',
+      '..',
+    }.contains(Uri.encodeComponent((blockCode.toJson()).toString()))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {
+        ...?options?.headers,
+        'Accept': "application/json",
+        if (userLocationId != null) "User-Location-Id": userLocationId,
+      },
+    );
+    await _transport.request<dynamic>(
+      "/api/catalog/product/" +
+          Uri.encodeComponent(productCode) +
+          "/linked/" +
+          Uri.encodeComponent((blockCode.toJson()).toString()) +
+          "/",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+  }
+
+  Future<List<models.ProductInfoLinkedProductList>>
+  getIdolCatalogProductBlocks({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"Bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "Bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+
+    /// Location id
+    int? userLocationId,
+    required String productCode,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(productCode))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {
+        ...?options?.headers,
+        'Accept': "application/json",
+        if (userLocationId != null) "User-Location-Id": userLocationId,
+      },
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/catalog/product/" + Uri.encodeComponent(productCode) + "/blocks/",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return (response.data as List<Object?>)
+        .map(
+          (item) => models.ProductInfoLinkedProductList.fromJson(
+            item as Map<String, Object?>,
+          ),
+        )
+        .toList();
+  }
+
+  Future<List<models.ProductDeliveryInfo>> getIdolCatalogProductDelivery({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"Bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "Bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+
+    /// Location id
+    int? userLocationId,
+    required String productCode,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(productCode))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {
+        ...?options?.headers,
+        'Accept': "application/json",
+        if (userLocationId != null) "User-Location-Id": userLocationId,
+      },
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/catalog/product/" + Uri.encodeComponent(productCode) + "/delivery/",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return (response.data as List<Object?>)
+        .map(
+          (item) =>
+              models.ProductDeliveryInfo.fromJson(item as Map<String, Object?>),
+        )
+        .toList();
+  }
 
   Future<models.ProductSketchesMeasurementsResponse>
   getAppCatalogProductGetproductsketches({

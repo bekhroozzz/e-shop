@@ -8,15 +8,23 @@ import 'package:dio/dio.dart'
 import 'models/add_product_viewed_request.dart'
     as models
     show AddProductViewedRequest;
+import 'models/blocks_response.dart' as models show BlocksResponse;
+import 'models/catalog_page_response.dart' as models show CatalogPageResponse;
+import 'models/catalog_request.dart' as models show CatalogRequest;
 import 'models/create_product_review_request.dart'
     as models
     show CreateProductReviewRequest;
 import 'models/favorite_product.dart' as models show FavoriteProduct;
+import 'models/popular_response.dart' as models show PopularResponse;
 import 'models/product_review_list.dart' as models show ProductReviewList;
 import 'models/product_review_modal.dart' as models show ProductReviewModal;
 import 'models/product_review_preset.dart' as models show ProductReviewPreset;
 import 'models/product_search_result.dart' as models show ProductSearchResult;
+import 'models/product_subscribe_data_request.dart'
+    as models
+    show ProductSubscribeDataRequest;
 import 'models/success_response2.dart' as models show SuccessResponse2;
+import 'models/suggest_search_dto.dart' as models show SuggestSearchDTO;
 import 'models/update_product_review_request.dart'
     as models
     show UpdateProductReviewRequest;
@@ -25,6 +33,167 @@ class CatalogClient {
   CatalogClient(this._transport);
 
   final Dio _transport;
+
+  /// Получение товаров по id
+  Future<models.ProductSearchResult> getCatalogGetByIds({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"Bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "Bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+
+    /// Location id
+    int? userLocationId,
+
+    /// Идентификаторы товаров
+    required List<int> ids,
+
+    /// Вернуть товары без учёта наличия
+    bool? full,
+
+    /// Кол-во товаров на странице
+    int? size,
+
+    /// Номер страницы при пагинации
+    int? page,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {
+        ...?options?.headers,
+        'Accept': "application/json",
+        if (userLocationId != null) "User-Location-Id": userLocationId,
+      },
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/catalog/by-ids/",
+      options: _options,
+      queryParameters: <String, Object?>{
+        "ids[]": ListParam(ids, ListFormat.multi),
+        if (full != null) "full": full,
+        if (size != null) "size": size,
+        if (page != null) "page": page,
+      },
+      cancelToken: cancelToken,
+    );
+    return models.ProductSearchResult.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  /// Получение популярных категорий и товаров для саджеста
+  Future<models.PopularResponse> getAppCatalogGetPopular({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"Bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "Bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/catalog/popular/",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return models.PopularResponse.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  Future<models.CatalogPageResponse> getCatalogPath({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"Bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "Bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+
+    /// Url of catalog with all params (q, sort, order, page)
+    required String path,
+
+    /// if need to show all items before requested page send Y
+    String? showAllPages,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/catalog/",
+      options: _options,
+      queryParameters: <String, Object?>{
+        "path": path,
+        if (showAllPages != null) "showAllPages": showAllPages,
+      },
+      cancelToken: cancelToken,
+    );
+    return models.CatalogPageResponse.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  Future<models.CatalogPageResponse> postCatalogFilter({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"Bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "Bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    models.CatalogRequest? body,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "POST",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry
+            in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/catalog/",
+      options: _options,
+      data: body == null ? null : convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+    return models.CatalogPageResponse.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
 
   /// Список ID товаров в избранном
   Future<List<models.FavoriteProduct>> getIdolCatalogGetFavoriteProducts({
@@ -359,6 +528,129 @@ class CatalogClient {
     );
   }
 
+  /// Список подписок пользователя
+  Future<List<Object?>> getIdolCatalogSubscriptionList({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"Bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "Bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/catalog/subscribe/",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return (response.data as List<Object?>).map((item) => item).toList();
+  }
+
+  /// Подписка авторизованного пользователя
+  Future<void> getIdolCatalogSubscribeToProduct({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"Bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "Bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+
+    /// Location id
+    int? userLocationId,
+    required int productId,
+  }) async {
+    if (const {
+      '',
+      '.',
+      '..',
+    }.contains(Uri.encodeComponent(productId.toString()))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {
+        ...?options?.headers,
+        'Accept': "application/json",
+        if (userLocationId != null) "User-Location-Id": userLocationId,
+      },
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    await _transport.request<dynamic>(
+      "/api/catalog/subscribe/" +
+          Uri.encodeComponent(productId.toString()) +
+          "/",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+  }
+
+  /// Подписка с заданными данными
+  Future<void> postIdolCatalogSubscribeToProductWithData({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"Bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "Bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+
+    /// Location id
+    int? userLocationId,
+    required int productId,
+
+    /// Данные для подписки
+    required models.ProductSubscribeDataRequest body,
+  }) async {
+    if (const {
+      '',
+      '.',
+      '..',
+    }.contains(Uri.encodeComponent(productId.toString()))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "POST",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry
+            in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+        if (userLocationId != null) "User-Location-Id": userLocationId,
+      },
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    await _transport.request<dynamic>(
+      "/api/catalog/subscribe/" +
+          Uri.encodeComponent(productId.toString()) +
+          "/",
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+  }
+
   Future<void> getIdolCatalogGetViewedProducts({
     Map<String, Object?> extra = const {
       "openapi.security": [
@@ -434,6 +726,106 @@ class CatalogClient {
       cancelToken: cancelToken,
     );
     return models.SuccessResponse2.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  /// Получение блоков товаров с шильдиками для главной
+  Future<models.BlocksResponse> getLabelBlocks({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"Bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "Bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+
+    /// Location id
+    int? userLocationId,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {
+        ...?options?.headers,
+        'Accept': "application/json",
+        if (userLocationId != null) "User-Location-Id": userLocationId,
+      },
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/catalog/label-blocks/",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return models.BlocksResponse.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  /// Получение n лент товаров
+  Future<models.BlocksResponse> getProductsFeeds({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"Bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "Bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/catalog/products/feeds/",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return models.BlocksResponse.fromJson(
+      response.data as Map<String, Object?>,
+    );
+  }
+
+  Future<models.SuggestSearchDTO> getSuggestSearch({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"Bearer": []},
+      ],
+      "openapi.securitySchemes": {
+        "Bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+
+    /// Искомая фраза
+    required String q,
+  }) async {
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/search/",
+      options: _options,
+      queryParameters: <String, Object?>{"q": q},
+      cancelToken: cancelToken,
+    );
+    return models.SuggestSearchDTO.fromJson(
       response.data as Map<String, Object?>,
     );
   }
