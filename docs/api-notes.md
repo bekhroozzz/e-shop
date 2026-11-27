@@ -172,4 +172,18 @@ Gift cards (`/api/giftcard/...`), virtual fitting (`/api/fitting/...` and `/api/
 3. Real JSON of `AuthResponse` after `/api/auth/check`: is `refreshToken` actually returned? There is still no refresh endpoint in the spec.
 4. A sample 400 from `/api/auth/check` and from catalog filter, to see which error schema is live.
 5. Whether test01 allows test orders. Not decided. Do not create one until it is.
+
+## Generator input
+
+`swagger_parser` 2.4.0 does not accept `docs/api/openapi.json` as written. `tool/prepare_openapi.py` writes `build/openapi.web.json` for the generator. The source file is not edited. The generated client is the web store only: `/api/mobile`, admin, import, ESB, and market exports are not included.
+
+Repairs, none of which add response fields:
+
+- `type: int` and `int|null` become `integer`.
+- PHP type strings such as `array<string>|null` become an array or an object. The object cases follow the example sitting on the same property.
+- Parameters and the `Fuser-Token` response header that have no schema become `type: string`, otherwise the generator drops the whole call. The spec does not declare those types.
+- Duplicate parameters are removed, including the second `page` on `GET /api/account/orders`.
+- Schema `default` values are removed when they are not a constant of the declared type.
+- `POST /api/fitting/user/` has a request body with no content. The summary says the body is empty, so the body is dropped.
+- Arrays with no `items` get an empty item schema.
 ,

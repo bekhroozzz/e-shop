@@ -1,0 +1,40 @@
+swagger_parser:
+  # Produced by tool/prepare_openapi.py from docs/api/openapi.json.
+  schema_path: build/openapi.web.json
+  output_directory: lib/core/api/generated
+  generation:
+    http_client: dio
+    serializer: json_serializable
+    root_api_class_name: IdolApi
+    unknown_enum_values: preserve
+    prune_unused_models: true
+    # Web paths only. /api/mobile is the duplicate stack.
+    # Admin, import, ESB, and market exports stay out so the client cannot call them.
+    operation_filters:
+      include_paths:
+        - /api/account/**
+        - /api/auth/**
+        - /api/banners/**
+        - /api/basket/**
+        - /api/cart/**
+        - /api/catalog/**
+        - /api/collection/**
+        - /api/delivery/**
+        - /api/employee/**
+        - /api/fitting/**
+        - /api/fuser/**
+        - /api/giftcard/**
+        - /api/location/**
+        - /api/lookbook/**
+        - /api/loyalty/**
+        - /api/main/**
+        - /api/menu/**
+        - /api/order/**
+        - /api/page/**
+        - /api/pages/**
+        - /api/pay-order/**
+        - /api/payment/**
+        - /api/search/**
+        - /api/shops/**
+        - /api/subscribe-block/**
+        - /api/user/**
