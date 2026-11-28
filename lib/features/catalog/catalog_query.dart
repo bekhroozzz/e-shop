@@ -221,11 +221,11 @@ Map<String, Object?> _linkedMap(Map item) {
   return map;
 }
 
-/// Popular cards send `dimensionGrid` and `templateLayout` as a list.
+/// Cards send shapes the generated `Product2` union cannot read.
 Map<String, Object?> _productMap(Map product) {
   final map = product.map((key, value) => MapEntry('$key', value));
   if (map['dimensionGrid'] is List) map['dimensionGrid'] = null;
-  if (map['templateLayout'] is List) map.remove('templateLayout');
+  map.remove('templateLayout');
   if (map['etchingsImages'] is List) {
     map['etchingsImages'] = <String, Object?>{};
   }

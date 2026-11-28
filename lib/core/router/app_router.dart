@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +14,7 @@ import '../../features/catalog/catalog_tree.dart';
 import '../../features/catalog/filters_screen.dart';
 import '../../features/catalog/search_screen.dart';
 import '../../features/cart/basket_controller.dart';
+import '../../features/cart/wishlist_controller.dart';
 import '../../features/cart/cart_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/product/product_screen.dart';
@@ -200,26 +202,68 @@ final appRouter = GoRouter(
   ],
 );
 
-class AppShell extends ConsumerWidget {
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key, required this.shell});
 
   final StatefulNavigationShell shell;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  bool _onScroll(UserScrollNotification notification) {
+    if (notification.metrics.axis != Axis.vertical) return false;
+    final chrome = ref.read(chromeHiddenProvider.notifier);
+    if (notification.direction == ScrollDirection.reverse) chrome.hide(true);
+    if (notification.direction == ScrollDirection.forward) chrome.hide(false);
+    return false;
+  }
+
+  @override
+  void didUpdateWidget(AppShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.shell.currentIndex != widget.shell.currentIndex) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(chromeHiddenProvider.notifier).hide(false);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final count = ref.watch(basketCountProvider);
+    final hidden = ref.watch(chromeHiddenProvider);
+    ref.watch(favoriteIdsProvider);
+    final shell = widget.shell;
     return Scaffold(
-      body: shell,
       extendBody: true,
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.s8),
-          child: AppTabBar(
-            index: shell.currentIndex,
-            cartCount: count,
-            onTap: shell.goBranch,
+      body: Stack(
+        children: [
+          NotificationListener<UserScrollNotification>(
+            onNotification: _onScroll,
+            child: shell,
           ),
-        ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: IgnorePointer(
+              ignoring: hidden,
+              child: AnimatedSlide(
+                offset: hidden ? const Offset(0, 1.4) : Offset.zero,
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOut,
+                child: AppTabBar(
+                  index: shell.currentIndex,
+                  cartCount: count,
+                  onTap: shell.goBranch,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

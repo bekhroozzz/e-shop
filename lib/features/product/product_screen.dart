@@ -1,10 +1,8 @@
-import 'package:dio/dio.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
@@ -12,7 +10,10 @@ import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_loader.dart';
 import '../../core/widgets/product_card.dart';
 import '../../web_pages.dart';
+import '../cart/basket.dart';
 import '../cart/basket_controller.dart';
+import '../cart/wishlist_controller.dart';
+import '../cart/size_sheet.dart';
 import 'product_controller.dart';
 import 'product_page.dart';
 
@@ -54,18 +55,9 @@ class _ProductBody extends ConsumerStatefulWidget {
 
 class _ProductBodyState extends ConsumerState<_ProductBody> {
   final _rails = <String, GlobalKey>{};
+  final _sizesKey = GlobalKey();
   final _open = <String>{};
-  int? _sizeId;
   String? _notice;
-
-  @override
-  void initState() {
-    super.initState();
-    _sizeId = widget.page.details.sizes
-        .where((size) => size.available && size.id != null)
-        .firstOrNull
-        ?.id;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -94,6 +86,7 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
                 ),
                 const SizedBox(height: AppSpacing.s40),
                 _Accordion(
+                  key: _sizesKey,
                   details: details,
                   open: _open,
                   onToggle: (title) {
@@ -116,14 +109,35 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
           _ActionBar(
             details: details,
             notice: _notice,
-            onAdd: _sizeId == null
-                ? null
-                : () => ref.read(basketProvider.notifier).add(_sizeId!),
+            inCart: _inCart(details, ref.watch(basketProvider).value),
+            favorite: _saved(details, ref.watch(favoriteIdsProvider).value),
+            onAdd: details.canBuy ? _add : null,
+            onCart: () => context.go('/cart'),
             onFavorite: _favorite,
           ),
         ],
       ),
     );
+  }
+
+  bool _inCart(ProductDetails details, BasketView? basket) {
+    if (basket == null) return false;
+    final ids = <int>{
+      for (final size in details.sizes)
+        if (size.id != null) size.id!,
+      for (final color in details.colors)
+        if (color.productId != null) color.productId!,
+    };
+    return basket.lines.any((line) => ids.contains(line.productId));
+  }
+
+  bool _saved(ProductDetails details, List<int>? ids) {
+    if (ids == null) return false;
+    final color = details.colors
+        .where((item) => item.selected && item.productId != null)
+        .firstOrNull;
+    final id = color?.productId;
+    return id != null && ids.contains(id);
   }
 
   String? _lookTitle() {
@@ -133,6 +147,44 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
     return null;
   }
 
+  Future<void> _add() async {
+    final details = widget.page.details;
+    if (details.sizes.isEmpty) {
+      final color = details.colors
+          .where((item) => item.selected && item.productId != null)
+          .firstOrNull;
+      final id = color?.productId ?? details.colors.firstOrNull?.productId;
+      if (id != null) await _send(id);
+      return;
+    }
+    final id = await showSizeSheet(context, [
+      for (final size in details.sizes)
+        SizeOption(
+          id: size.id,
+          name: size.name,
+          available: size.available,
+          note: size.note,
+        ),
+    ], onChart: _openSizes);
+    if (!mounted || id == null) return;
+    await _send(id);
+  }
+
+  void _openSizes() {
+    Navigator.pop(context);
+    setState(() => _open.add(AppText.productSizes));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _sizesKey.currentContext;
+      if (target != null) Scrollable.ensureVisible(target);
+    });
+  }
+
+  Future<void> _send(int id) async {
+    await ref.read(basketProvider.notifier).add(id);
+    if (!mounted) return;
+    setState(() => _notice = ref.read(basketProvider).value?.notice);
+  }
+
   Future<void> _favorite() async {
     final color = widget.page.details.colors
         .where((item) => item.selected && item.productId != null)
@@ -140,20 +192,10 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
     final id = color?.productId;
     if (id == null) return;
     try {
-      await ref
-          .read(dioProvider)
-          .post<Object>(
-            '/api/catalog/favorite-products',
-            queryParameters: {'ids[]': id},
-          );
-    } on DioException catch (error) {
-      final parsed = error.error;
+      await ref.read(favoriteIdsProvider.notifier).toggle(id);
+    } on ApiException catch (error) {
       if (!mounted) return;
-      setState(() {
-        _notice = parsed is ApiException
-            ? parsed.message
-            : AppText.requestFailed;
-      });
+      setState(() => _notice = error.message);
     }
   }
 
@@ -274,6 +316,7 @@ class _Description extends StatelessWidget {
 
 class _Accordion extends StatelessWidget {
   const _Accordion({
+    super.key,
     required this.details,
     required this.open,
     required this.onToggle,
@@ -328,12 +371,20 @@ class _Accordion extends StatelessWidget {
         AppText.composition,
         details.consist.isEmpty && details.care.isEmpty
             ? null
-            : Text(
-                [
-                  details.consist,
-                  details.care,
-                ].where((line) => line.isNotEmpty).join('\n'),
-                style: AppTextStyles.textS,
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (details.consist.isNotEmpty)
+                    Text(details.consist, style: AppTextStyles.textS),
+                  if (details.care.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        left: AppSpacing.s32,
+                        top: AppSpacing.s8,
+                      ),
+                      child: Text(details.care, style: AppTextStyles.textS),
+                    ),
+                ],
               ),
       ),
       (AppText.reviews, null),
@@ -421,19 +472,37 @@ class _Row extends StatelessWidget {
                 ),
               ],
               const Spacer(),
-              SvgPicture.asset(
-                'assets/icons/product_plus.svg',
-                width: 16,
-                height: 16,
-              ),
+              open
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: Center(
+                        child: SizedBox(
+                          width: 10,
+                          height: 1,
+                          child: ColoredBox(color: AppColors.textPrimary),
+                        ),
+                      ),
+                    )
+                  : SvgPicture.asset(
+                      'assets/icons/product_plus.svg',
+                      width: 16,
+                      height: 16,
+                    ),
             ],
           ),
         ),
-        if (open && body != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.s12),
-            child: body,
-          ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+          alignment: Alignment.topCenter,
+          child: open && body != null
+              ? Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.s12),
+                  child: body,
+                )
+              : const SizedBox(width: double.infinity),
+        ),
       ],
     );
   }
@@ -503,13 +572,19 @@ class _ActionBar extends StatelessWidget {
   const _ActionBar({
     required this.details,
     required this.notice,
+    required this.inCart,
+    required this.favorite,
     required this.onAdd,
+    required this.onCart,
     required this.onFavorite,
   });
 
   final ProductDetails details;
   final String? notice;
+  final bool inCart;
+  final bool favorite;
   final VoidCallback? onAdd;
+  final VoidCallback onCart;
   final VoidCallback onFavorite;
 
   @override
@@ -613,19 +688,29 @@ class _ActionBar extends StatelessWidget {
               children: [
                 Expanded(
                   child: _BarButton(
-                    label: AppText.addToCart,
-                    onPressed: details.canBuy ? onAdd : null,
+                    label: inCart ? AppText.goCart : AppText.addToCart,
+                    onPressed: !details.canBuy
+                        ? null
+                        : inCart
+                        ? onCart
+                        : onAdd,
                   ),
                 ),
                 const SizedBox(width: AppSpacing.s4),
                 _IconHit(
                   onPressed: onFavorite,
                   filled: true,
-                  child: SvgPicture.asset(
-                    'assets/icons/product_heart.svg',
-                    width: 17,
-                    height: 15,
-                  ),
+                  child: favorite
+                      ? const Icon(
+                          Icons.favorite,
+                          size: 16,
+                          color: AppColors.textPrimary,
+                        )
+                      : SvgPicture.asset(
+                          'assets/icons/product_heart.svg',
+                          width: 17,
+                          height: 15,
+                        ),
                 ),
               ],
             ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -18,11 +20,24 @@ final basketCountProvider = Provider<int>((ref) {
 });
 
 class BasketController extends AsyncNotifier<BasketView> {
+  Timer? _timer;
+  var _pending = <int, BasketEdit>{};
+  BasketView? _base;
+  var _generation = 0;
+  var _request = 0;
+
   @override
-  Future<BasketView> build() => _load();
+  Future<BasketView> build() {
+    _timer?.cancel();
+    _pending = {};
+    _base = null;
+    _generation++;
+    _request++;
+    ref.onDispose(() => _timer?.cancel());
+    return _load();
+  }
 
   Future<void> add(int productId) => _run((dio) async {
-    await _location(dio);
     final response = await dio.post<Object>(
       '/api/basket/add',
       data: {'productId': productId, 'quantity': 1},
@@ -30,55 +45,122 @@ class BasketController extends AsyncNotifier<BasketView> {
     return readBasket(response.data);
   });
 
-  Future<void> setQuantity(int basketId, int quantity) => _run((dio) async {
-    await _location(dio);
-    final promo = state.value?.promoCode;
-    final response = await dio.post<Object>(
-      '/api/basket/change',
-      queryParameters: {
-        if (promo != null && promo.isNotEmpty) 'promoCode': promo,
-      },
-      data: {'basketId': basketId, 'quantity': quantity},
-    );
-    return readBasket(response.data);
-  });
-
-  Future<void> remove(int basketId) => _run((dio) async {
-    await _location(dio);
-    final response = await dio.delete<Object>('/api/basket/$basketId');
-    return readBasket(response.data);
-  });
-
-  Future<void> favorite(int productId) async {
-    final dio = ref.read(dioProvider);
-    try {
-      await dio.post<Object>(
-        '/api/catalog/favorite-products',
-        queryParameters: {'ids[]': productId},
-      );
-    } on DioException catch (error) {
-      final current = state.value;
-      if (current == null) return;
-      state = AsyncData(current.copy(notice: _error(error).message));
-    }
+  void setQuantity(int basketId, int quantity) {
+    _queue(basketId, quantity: quantity);
   }
 
-  Future<void> applyPromo(String code) => _run((dio) async {
-    final line = state.value?.lines.firstOrNull;
-    if (line == null) return state.value ?? const BasketView(lines: [], sum: 0);
-    await _location(dio);
-    final response = await dio.post<Object>(
-      '/api/basket/change',
-      queryParameters: {'promoCode': code},
-      data: {'basketId': line.basketId, 'quantity': line.quantity},
+  void remove(int basketId) {
+    _queue(basketId, delete: true);
+  }
+
+  void setSelected(int basketId, bool selected) {
+    _queue(basketId, selected: selected);
+  }
+
+  void selectAll(bool selected) {
+    final base = _base ?? state.value;
+    if (base == null) return;
+    _base ??= base;
+    for (final line in base.lines) {
+      if (_pending[line.basketId]?.delete == true) continue;
+      _pending = stageEdit(
+        _pending,
+        basketId: line.basketId,
+        selected: selected,
+      );
+    }
+    state = AsyncData(applyEdits(_base!, _pending));
+    _arm();
+  }
+
+  void note(String message) {
+    final current = state.value;
+    if (current == null) return;
+    state = AsyncData(current.copy(notice: message));
+  }
+
+  Future<void> applyPromo(String code) async {
+    _timer?.cancel();
+    final items = _pending;
+    _pending = {};
+    _base = null;
+    await _run((dio) async {
+      final response = await dio.post<Object>(
+        '/api/basket/sync',
+        data: _syncBody(items, code),
+      );
+      return readBasket(response.data);
+    });
+  }
+
+  void _queue(
+    int basketId, {
+    int? quantity,
+    bool? selected,
+    bool delete = false,
+  }) {
+    final current = state.value;
+    if (current == null) return;
+    _base ??= current;
+    _pending = stageEdit(
+      _pending,
+      basketId: basketId,
+      quantity: quantity,
+      selected: selected,
+      delete: delete,
     );
-    return readBasket(response.data);
-  });
+    state = AsyncData(applyEdits(_base!, _pending));
+    _arm();
+  }
+
+  void _arm() {
+    _timer?.cancel();
+    _timer = Timer(const Duration(milliseconds: 400), _flush);
+  }
+
+  Future<void> _flush() async {
+    if (_pending.isEmpty) return;
+    final generation = _generation;
+    final request = ++_request;
+    final items = _pending;
+    final promo = _base?.promoCode ?? state.value?.promoCode;
+    _pending = {};
+    final dio = ref.read(dioProvider);
+    try {
+      final response = await dio.post<Object>(
+        '/api/basket/sync',
+        data: _syncBody(items, promo),
+      );
+      if (generation != _generation || request != _request) return;
+      final next = adoptSelection(readBasket(response.data), state.value);
+      _base = _pending.isEmpty ? null : next;
+      state = AsyncData(_pending.isEmpty ? next : applyEdits(next, _pending));
+      if (_pending.isNotEmpty) _arm();
+    } on DioException catch (error) {
+      if (generation != _generation || request != _request) return;
+      final newer = _pending;
+      _pending = {};
+      final failure = _error(error);
+      try {
+        final fresh = await _load();
+        if (generation != _generation || request != _request) return;
+        _base = newer.isEmpty ? null : fresh;
+        _pending = newer;
+        final painted = newer.isEmpty ? fresh : applyEdits(fresh, newer);
+        state = AsyncData(painted.copy(notice: failure.message));
+        if (newer.isNotEmpty) _arm();
+      } on DioException {
+        final current = state.value;
+        if (current != null) {
+          state = AsyncData(current.copy(notice: failure.message));
+        }
+      }
+    }
+  }
 
   Future<BasketView> _load() async {
     final dio = ref.read(dioProvider);
     try {
-      await _location(dio);
       final response = await dio.get<Object>('/api/basket/full');
       return readBasket(response.data);
     } on DioException catch (error) {
@@ -89,7 +171,10 @@ class BasketController extends AsyncNotifier<BasketView> {
   Future<void> _run(Future<BasketView> Function(Dio dio) action) async {
     final dio = ref.read(dioProvider);
     try {
-      state = AsyncData(await action(dio));
+      final next = adoptSelection(await action(dio), state.value);
+      _base = _pending.isEmpty ? null : next;
+      state = AsyncData(_pending.isEmpty ? next : applyEdits(next, _pending));
+      if (_pending.isNotEmpty) _arm();
     } on DioException catch (error) {
       final current = state.value;
       final failure = _error(error);
@@ -100,21 +185,21 @@ class BasketController extends AsyncNotifier<BasketView> {
       }
     }
   }
+}
 
-  Future<void> _location(Dio dio) async {
-    final session = ref.read(apiSessionProvider);
-    if (session.locationId != null) return;
-    final response = await dio.get<Object>(
-      '/api/location/detect/',
-      options: Options(extra: const {'skipSession': true}),
-    );
-    final data = response.data;
-    if (data is! Map) return;
-    final id = data['id'];
-    if (id is int) session.locationId = id;
-    final fias = data['fias'];
-    if (fias is String && fias.isNotEmpty) session.locationFiasId = fias;
-  }
+Map<String, Object?> _syncBody(Map<int, BasketEdit> items, String? promo) {
+  return {
+    'items': [
+      for (final entry in items.entries)
+        {
+          'basketId': entry.key,
+          if (entry.value.selected != null) 'selected': entry.value.selected,
+          if (entry.value.quantity != null) 'quantity': entry.value.quantity,
+          if (entry.value.delete) 'delete': true,
+        },
+    ],
+    'promoCode': promo != null && promo.isNotEmpty ? promo : null,
+  };
 }
 
 ApiException _error(DioException error) {

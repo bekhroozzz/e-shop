@@ -1,8 +1,24 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../web_pages.dart';
 import '../theme/app_theme.dart';
+
+/// Bottom pill and the cart tabs share one scroll direction.
+class ChromeHidden extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void hide(bool hidden) {
+    if (state == hidden) return;
+    state = hidden;
+  }
+}
+
+final chromeHiddenProvider = NotifierProvider<ChromeHidden, bool>(
+  ChromeHidden.new,
+);
 
 class AppTabBar extends StatelessWidget {
   const AppTabBar({
@@ -29,9 +45,9 @@ class AppTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final safe = MediaQuery.paddingOf(context).bottom;
-    final bottom = safe > AppSpacing.tabBarBottom
-        ? safe
-        : AppSpacing.tabBarBottom;
+    // The reference pill sits on the system inset. 31 is only the
+    // gap used when the device reports no inset.
+    final bottom = safe > 0 ? safe : AppSpacing.tabBarBottom;
     return Padding(
       padding: EdgeInsets.only(bottom: bottom),
       child: Center(
@@ -57,54 +73,58 @@ class AppTabBar extends StatelessWidget {
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () => onTap(i),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.s4,
-                        ),
-                        child: DecoratedBox(
+                      child: Center(
+                        child: Container(
+                          width: AppSpacing.tabBarHeight,
+                          height: AppSpacing.tabBarHeight,
+                          alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: i == index ? AppColors.tabSelected : null,
-                            borderRadius: BorderRadius.circular(
-                              AppRadius.tabItem,
-                            ),
+                            shape: BoxShape.circle,
                             border: i == index
                                 ? Border.all(color: AppColors.tabSelectedBorder)
                                 : null,
                           ),
-                          child: Center(
-                            child: SizedBox(
-                              width: AppSpacing.tabIcon,
-                              height: AppSpacing.tabIcon,
-                              child: Center(
-                                // Loose constraints: a tight width scales the SVG up to the cell.
-                                child: Stack(
-                                  clipBehavior: Clip.none,
-                                  children: [
-                                    SvgPicture.asset(
-                                      _items[i].$2,
-                                      colorFilter: ColorFilter.mode(
-                                        i == index
-                                            ? AppColors.textPrimary
-                                            : AppColors.textInversion,
-                                        BlendMode.srcIn,
-                                      ),
-                                    ),
-                                    if (i == 2 && cartCount > 0)
-                                      Positioned(
-                                        right: -8,
-                                        top: -6,
-                                        child: Text(
-                                          '$cartCount',
-                                          style: AppTextStyles.caption.copyWith(
-                                            color: i == index
-                                                ? AppColors.textPrimary
-                                                : AppColors.textInversion,
-                                          ),
+                          child: SizedBox(
+                            width: AppSpacing.tabIcon,
+                            height: AppSpacing.tabIcon,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                SvgPicture.asset(
+                                  _items[i].$2,
+                                  colorFilter: ColorFilter.mode(
+                                    i == index
+                                        ? AppColors.textPrimary
+                                        : AppColors.textInversion,
+                                    BlendMode.srcIn,
+                                  ),
+                                ),
+                                if (i == 2 && cartCount > 0)
+                                  Positioned(
+                                    left: 5,
+                                    right: 5,
+                                    top: 9,
+                                    bottom: 6,
+                                    child: Center(
+                                      child: Text(
+                                        '$cartCount',
+                                        maxLines: 1,
+                                        style: TextStyle(
+                                          fontFamily: AppTextStyles.family,
+                                          fontSize: 7,
+                                          height: 8 / 7,
+                                          fontVariations: const [
+                                            FontVariation.weight(600),
+                                          ],
+                                          color: i == index
+                                              ? AppColors.textPrimary
+                                              : AppColors.textInversion,
                                         ),
                                       ),
-                                  ],
-                                ),
-                              ),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                         ),

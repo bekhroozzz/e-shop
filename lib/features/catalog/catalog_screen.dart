@@ -12,6 +12,7 @@ import '../../core/widgets/app_loader.dart';
 import '../../core/widgets/product_card.dart';
 import '../../web_pages.dart';
 import '../cart/basket_controller.dart';
+import '../cart/size_sheet.dart';
 import 'catalog_controller.dart';
 import 'catalog_query.dart';
 
@@ -82,6 +83,8 @@ class _CatalogBodyState extends ConsumerState<_CatalogBody> {
       color: AppColors.backgroundBase,
       child: Column(
         children: [
+          if (!widget.showSearch)
+            SizedBox(height: MediaQuery.paddingOf(context).top),
           if (widget.showSearch) _SearchEntry(query: view.selection.q),
           _Bar(
             title: view.title,
@@ -104,10 +107,7 @@ class _CatalogBodyState extends ConsumerState<_CatalogBody> {
               children: [
                 ListView(
                   padding: EdgeInsets.only(
-                    bottom:
-                        AppSpacing.tabBarHeight +
-                        AppSpacing.tabBarBottom +
-                        bottom,
+                    bottom: AppSpacing.tabBarHeight + bottom,
                   ),
                   children: _blocks(view, _oneColumn),
                 ),
@@ -379,27 +379,28 @@ class _Card extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final item = product.linkedProducts.firstOrNull;
     if (item == null) return const SizedBox.shrink();
-    final size = item.sizes.where((entry) => entry.available).firstOrNull;
+    final card = ProductCard(
+      name: item.name,
+      price: item.price == null ? '' : formatRubles(item.price!),
+      oldPrice: item.oldPrice == null || item.oldPrice == item.price
+          ? null
+          : formatRubles(item.oldPrice!),
+      badges: [for (final label in item.labels) label.name],
+      caption: product.moreColors > 0
+          ? counted(product.moreColors, 'цвет', 'цвета', 'цветов')
+          : null,
+      image: _Photo(url: productImage(item)),
+    );
+    final canAdd = item.sizes.any((size) => size.available);
     return Stack(
       children: [
         GestureDetector(
           onTap: item.code == null
               ? null
               : () => context.push('/product/${item.code}'),
-          child: ProductCard(
-            name: item.name,
-            price: item.price == null ? '' : formatRubles(item.price!),
-            oldPrice: item.oldPrice == null || item.oldPrice == item.price
-                ? null
-                : formatRubles(item.oldPrice!),
-            badges: [for (final label in item.labels) label.name],
-            caption: product.moreColors > 0
-                ? counted(product.moreColors, 'цвет', 'цвета', 'цветов')
-                : null,
-            image: _Photo(url: productImage(item)),
-          ),
+          child: card,
         ),
-        if (size != null)
+        if (canAdd)
           Positioned(
             right: 0,
             bottom: 0,
@@ -407,7 +408,7 @@ class _Card extends ConsumerWidget {
               width: 44,
               height: 44,
               child: IconButton(
-                onPressed: () => ref.read(basketProvider.notifier).add(size.id),
+                onPressed: () => _pickSize(context, ref),
                 padding: EdgeInsets.zero,
                 icon: SvgPicture.asset(
                   'assets/icons/product_plus.svg',
@@ -419,6 +420,22 @@ class _Card extends ConsumerWidget {
           ),
       ],
     );
+  }
+
+  Future<void> _pickSize(BuildContext context, WidgetRef ref) async {
+    final item = product.linkedProducts.firstOrNull;
+    if (item == null) return;
+    final id = await showSizeSheet(context, [
+      for (final size in item.sizes)
+        SizeOption(
+          id: size.id,
+          name: size.name,
+          available: size.available,
+          note: size.availableText,
+        ),
+    ]);
+    if (!context.mounted || id == null) return;
+    await ref.read(basketProvider.notifier).add(id);
   }
 }
 

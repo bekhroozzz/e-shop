@@ -1,23 +1,27 @@
-import 'package:dio/dio.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
+import '../../core/api/generated/catalog/models/linked_products.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_loader.dart';
+import '../../core/widgets/app_tab_bar.dart';
 import '../../core/widgets/product_card.dart';
 import '../../web_pages.dart';
-import '../../core/api/generated/catalog/models/linked_products.dart';
 import '../catalog/catalog_controller.dart';
 import '../catalog/catalog_query.dart';
 import 'basket.dart';
 import 'basket_controller.dart';
+import 'size_sheet.dart';
+import 'wishlist.dart';
+import 'wishlist_controller.dart';
+
+const _chrome = Duration(milliseconds: 220);
 
 class CartScreen extends ConsumerStatefulWidget {
   const CartScreen({super.key, this.wishlist = false});
@@ -30,52 +34,87 @@ class CartScreen extends ConsumerStatefulWidget {
 
 class _CartScreenState extends ConsumerState<CartScreen> {
   late var _wishlist = widget.wishlist;
+  late final _pages = PageController(initialPage: widget.wishlist ? 1 : 0);
   var _promoOpen = false;
   final _promo = TextEditingController();
 
   @override
   void dispose() {
     _promo.dispose();
+    _pages.dispose();
     super.dispose();
+  }
+
+  void _show(bool wishlist) {
+    if (_wishlist == wishlist) return;
+    setState(() => _wishlist = wishlist);
+    _pages.animateToPage(
+      wishlist ? 1 : 0,
+      duration: _chrome,
+      curve: Curves.easeOut,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final bottom =
-        AppSpacing.tabBarHeight +
-        AppSpacing.tabBarBottom +
-        MediaQuery.paddingOf(context).bottom;
+    final hidden = ref.watch(chromeHiddenProvider);
+    final bottom = _navInset(context, hidden);
     return ColoredBox(
       color: AppColors.backgroundBase,
       child: Column(
         children: [
-          const _Logo(),
-          _Tabs(
-            wishlist: _wishlist,
-            onCart: () => setState(() => _wishlist = false),
-            onWishlist: () => setState(() => _wishlist = true),
+          _Bar(
+            collapsed: hidden,
+            title: _wishlist ? AppText.wishlist : AppText.cart,
+          ),
+          ClipRect(
+            child: AnimatedAlign(
+              alignment: Alignment.topCenter,
+              heightFactor: hidden ? 0 : 1,
+              duration: _chrome,
+              curve: Curves.easeOut,
+              child: IgnorePointer(
+                ignoring: hidden,
+                child: _Tabs(
+                  wishlist: _wishlist,
+                  onCart: () => _show(false),
+                  onWishlist: () => _show(true),
+                ),
+              ),
+            ),
           ),
           Expanded(
-            child: _wishlist
-                ? _Wishlist(bottom: bottom)
-                : _Basket(
-                    bottom: bottom,
-                    promo: _promo,
-                    promoOpen: _promoOpen,
-                    onPromo: () {
-                      setState(() => _promoOpen = true);
-                    },
-                    onApply: () {
-                      ref
-                          .read(basketProvider.notifier)
-                          .applyPromo(_promo.text.trim());
-                    },
-                  ),
+            child: PageView(
+              controller: _pages,
+              onPageChanged: (index) => setState(() => _wishlist = index == 1),
+              children: [
+                _Basket(
+                  bottom: bottom,
+                  promo: _promo,
+                  promoOpen: _promoOpen,
+                  onPromo: () => setState(() => _promoOpen = true),
+                  onApply: () {
+                    ref
+                        .read(basketProvider.notifier)
+                        .applyPromo(_promo.text.trim());
+                  },
+                ),
+                _Wishlist(bottom: bottom),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
+}
+
+/// Space the floating pill occupies, plus the 16px gap on the checkout button.
+double _navInset(BuildContext context, bool hidden) {
+  final safe = MediaQuery.paddingOf(context).bottom;
+  if (hidden) return safe > AppSpacing.s20 ? safe : AppSpacing.s20;
+  final nav = safe > 0 ? safe : AppSpacing.tabBarBottom;
+  return AppSpacing.s16 + AppSpacing.tabBarHeight + nav;
 }
 
 class _Basket extends ConsumerWidget {
@@ -110,40 +149,165 @@ class _Basket extends ConsumerWidget {
             message: AppText.cartEmpty,
           );
         }
-        return ListView(
-          padding: EdgeInsets.only(bottom: bottom),
+        final chosen = [
+          for (final line in view.lines)
+            if (line.selected) line,
+        ].length;
+        return Column(
           children: [
-            if (view.notice != null)
-              Padding(
-                padding: const EdgeInsets.all(AppSpacing.s20),
-                child: Text(view.notice!, style: AppTextStyles.textS),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: AppSpacing.s16),
+                children: [
+                  if (view.notice != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.s20,
+                        AppSpacing.s20,
+                        AppSpacing.s20,
+                        0,
+                      ),
+                      child: Text(view.notice!, style: AppTextStyles.textS),
+                    ),
+                  _SelectRow(
+                    chosen: chosen,
+                    onAll: () {
+                      final every = view.lines.every((line) => line.selected);
+                      ref.read(basketProvider.notifier).selectAll(!every);
+                    },
+                    onMove: chosen == 0 ? null : () => _moveSelected(ref, view),
+                  ),
+                  for (var i = 0; i < view.available.length; i++)
+                    Padding(
+                      padding: EdgeInsets.only(
+                        bottom: i == view.available.length - 1
+                            ? AppSpacing.s40
+                            : AppSpacing.s16,
+                      ),
+                      child: _Line(line: view.available[i]),
+                    ),
+                  if (view.unavailable.isNotEmpty) ...[
+                    const Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: AppColors.controlBorder,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.s20,
+                        AppSpacing.s20,
+                        AppSpacing.s20,
+                        AppSpacing.s20,
+                      ),
+                      child: Text(
+                        AppText.unavailable.toUpperCase(),
+                        style: AppTextStyles.buttonS,
+                      ),
+                    ),
+                    for (final line in view.unavailable)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.s16),
+                        child: _Line(line: line),
+                      ),
+                  ],
+                  _Summary(
+                    view: view,
+                    promo: promo,
+                    promoOpen: promoOpen,
+                    onPromo: onPromo,
+                    onApply: onApply,
+                  ),
+                  const _Novelties(),
+                ],
               ),
-            for (final line in view.available) _Line(line: line),
-            if (view.unavailable.isNotEmpty) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.s20,
-                  AppSpacing.s16,
-                  AppSpacing.s20,
-                  AppSpacing.s8,
-                ),
-                child: Text(
-                  AppText.unavailable.toUpperCase(),
-                  style: AppTextStyles.textS,
-                ),
+            ),
+            AnimatedPadding(
+              duration: _chrome,
+              curve: Curves.easeOut,
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.s20,
+                0,
+                AppSpacing.s20,
+                bottom,
               ),
-              for (final line in view.unavailable) _Line(line: line),
-            ],
-            _Summary(
-              view: view,
-              promo: promo,
-              promoOpen: promoOpen,
-              onPromo: onPromo,
-              onApply: onApply,
+              child: _WideButton(
+                label: AppText.goCheckout,
+                onPressed: () => context.push('/checkout'),
+              ),
             ),
           ],
         );
       },
+    );
+  }
+}
+
+Future<void> _moveSelected(WidgetRef ref, BasketView view) async {
+  final chosen = [
+    for (final line in view.lines)
+      if (line.selected) line,
+  ];
+  if (chosen.isEmpty) return;
+  try {
+    await ref.read(favoriteIdsProvider.notifier).add([
+      for (final line in chosen) line.productId,
+    ]);
+  } on ApiException catch (error) {
+    ref.read(basketProvider.notifier).note(error.message);
+    return;
+  }
+  final notifier = ref.read(basketProvider.notifier);
+  for (final line in chosen) {
+    notifier.remove(line.basketId);
+  }
+}
+
+class _SelectRow extends StatelessWidget {
+  const _SelectRow({
+    required this.chosen,
+    required this.onAll,
+    required this.onMove,
+  });
+
+  final int chosen;
+  final VoidCallback onAll;
+  final VoidCallback? onMove;
+
+  @override
+  Widget build(BuildContext context) {
+    final moveStyle = AppTextStyles.textS.copyWith(
+      color: onMove == null
+          ? AppColors.textPrimaryDisabled
+          : AppColors.textPrimary,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.s20,
+        AppSpacing.s20,
+        AppSpacing.s20,
+        AppSpacing.s16,
+      ),
+      child: Row(
+        children: [
+          GestureDetector(
+            onTap: onAll,
+            behavior: HitTestBehavior.opaque,
+            child: Text(
+              AppText.selectAll.toUpperCase(),
+              style: AppTextStyles.textS,
+            ),
+          ),
+          const Spacer(),
+          GestureDetector(
+            onTap: onMove,
+            behavior: HitTestBehavior.opaque,
+            child: Text(
+              '${AppText.moveToWishlist} ($chosen)'.toUpperCase(),
+              style: moveStyle,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -159,71 +323,189 @@ class _Line extends ConsumerWidget {
       line.color,
       line.size,
     ].where((part) => part.isNotEmpty).join(' • ');
+    final saved = ref
+        .watch(favoriteIdsProvider)
+        .value
+        ?.contains(line.productId);
+    final muted = line.canBuy
+        ? AppColors.textPrimary
+        : AppColors.textPrimaryDisabled;
+    final meta = line.canBuy
+        ? AppColors.textSecondary
+        : AppColors.textPrimaryDisabled;
+    final open = line.code == null
+        ? null
+        : () => context.push('/product/${line.code}');
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.s20,
-        0,
-        AppSpacing.s20,
-        AppSpacing.s16,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 100,
-            height: 140,
-            child: line.picture.isEmpty
-                ? const ColoredBox(color: AppColors.backgroundSecondary)
-                : Image.network(
-                    line.picture,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
-                        const ColoredBox(color: AppColors.backgroundSecondary),
-                  ),
+          _Check(
+            checked: line.selected && line.canBuy,
+            enabled: line.canBuy,
+            onTap: () => ref
+                .read(basketProvider.notifier)
+                .setSelected(line.basketId, !line.selected),
           ),
-          const SizedBox(width: AppSpacing.s8),
+          const SizedBox(width: AppSpacing.s4),
+          GestureDetector(
+            onTap: open,
+            child: _Photo(line: line),
+          ),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  line.name.toUpperCase(),
-                  style: AppTextStyles.caption.copyWith(
-                    fontVariations: const [FontVariation.weight(500)],
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                if (line.article.isNotEmpty)
-                  Text(
-                    '${AppText.article} ${line.article}'.toUpperCase(),
-                    style: AppTextStyles.caption,
-                  ),
-                if (options.isNotEmpty)
-                  Text(options.toUpperCase(), style: AppTextStyles.caption),
-                const SizedBox(height: AppSpacing.s8),
-                _Counter(line: line),
-                const SizedBox(height: AppSpacing.s8),
-                Text(formatRubles(line.price), style: AppTextStyles.buttonS),
-                if (line.basePrice > line.price)
-                  Text(
-                    formatRubles(line.basePrice),
-                    style: AppTextStyles.caption.copyWith(
-                      decoration: TextDecoration.lineThrough,
+            child: Padding(
+              padding: const EdgeInsets.only(left: AppSpacing.s8),
+              child: SizedBox(
+                height: 140,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    GestureDetector(
+                      onTap: open,
+                      behavior: HitTestBehavior.opaque,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  line.name.toUpperCase(),
+                                  style: _name.copyWith(color: muted),
+                                ),
+                              ),
+                              if (!line.canBuy)
+                                GestureDetector(
+                                  onTap: () => ref
+                                      .read(basketProvider.notifier)
+                                      .remove(line.basketId),
+                                  child: SvgPicture.asset(
+                                    'assets/icons/trash.svg',
+                                    width: 16,
+                                    height: 16,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          if (line.article.isNotEmpty || options.isNotEmpty)
+                            const SizedBox(height: AppSpacing.s8),
+                          if (line.article.isNotEmpty)
+                            Text(
+                              '${AppText.article} ${line.article}'
+                                  .toUpperCase(),
+                              style: _meta.copyWith(color: meta),
+                            ),
+                          if (options.isNotEmpty)
+                            Text(
+                              options.toUpperCase(),
+                              style: _meta.copyWith(color: meta),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-              ],
-            ),
-          ),
-          _Hit(
-            onPressed: () =>
-                ref.read(basketProvider.notifier).favorite(line.productId),
-            child: SvgPicture.asset(
-              'assets/icons/product_heart.svg',
-              width: 16,
-              height: 16,
+                    if (line.canBuy) ...[
+                      const SizedBox(height: AppSpacing.s8),
+                      _Counter(line: line),
+                    ],
+                    const Spacer(),
+                    if (line.canBuy &&
+                        line.limit != null &&
+                        line.quantity >= line.limit!)
+                      Text(AppText.lastPiece, style: AppTextStyles.buttonS),
+                    if (!line.canBuy)
+                      Text(
+                        AppText.notifyStock,
+                        style: AppTextStyles.textS.copyWith(
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
+                    const SizedBox(height: AppSpacing.s2),
+                    Row(
+                      children: [
+                        if (line.canBuy)
+                          Text(
+                            formatRubles(line.price),
+                            style: AppTextStyles.textS.copyWith(
+                              fontVariations: const [FontVariation.weight(600)],
+                            ),
+                          ),
+                        const Spacer(),
+                        GestureDetector(
+                          onTap: () async {
+                            try {
+                              await ref
+                                  .read(favoriteIdsProvider.notifier)
+                                  .toggle(line.productId);
+                            } on ApiException catch (error) {
+                              ref
+                                  .read(basketProvider.notifier)
+                                  .note(error.message);
+                            }
+                          },
+                          child: saved == true
+                              ? const Icon(
+                                  Icons.favorite,
+                                  size: 16,
+                                  color: AppColors.textPrimary,
+                                )
+                              : SvgPicture.asset(
+                                  'assets/icons/product_heart.svg',
+                                  width: 16,
+                                  height: 16,
+                                ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+const _name = TextStyle(
+  fontFamily: AppTextStyles.family,
+  fontSize: 8,
+  height: 12 / 8,
+  fontVariations: [FontVariation.weight(500)],
+  color: AppColors.textPrimary,
+);
+
+const _meta = TextStyle(
+  fontFamily: AppTextStyles.family,
+  fontSize: 8,
+  height: 12 / 8,
+  fontVariations: [FontVariation.weight(400)],
+  color: AppColors.textSecondary,
+);
+
+class _Photo extends StatelessWidget {
+  const _Photo({required this.line});
+
+  final BasketLine line;
+
+  @override
+  Widget build(BuildContext context) {
+    final image = line.picture.isEmpty
+        ? const ColoredBox(color: AppColors.backgroundSecondary)
+        : Image.network(
+            line.picture,
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) =>
+                const ColoredBox(color: AppColors.backgroundSecondary),
+          );
+    return SizedBox(
+      width: 100,
+      height: 140,
+      child: ColoredBox(
+        color: AppColors.backgroundSecondary,
+        child: line.canBuy ? image : Opacity(opacity: 0.4, child: image),
       ),
     );
   }
@@ -238,34 +520,54 @@ class _Counter extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final notifier = ref.read(basketProvider.notifier);
     final limit = line.limit;
+    final drop = line.quantity > 1
+        ? () => notifier.setQuantity(line.basketId, line.quantity - 1)
+        : () => notifier.remove(line.basketId);
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border.all(color: AppColors.controlBorder),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _Hit(
-            onPressed: line.quantity > 1
-                ? () => notifier.setQuantity(line.basketId, line.quantity - 1)
-                : () => notifier.remove(line.basketId),
-            child: const Text('–', style: AppTextStyles.textM),
+      child: SizedBox(
+        width: 86,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+          child: Row(
+            children: [
+              GestureDetector(
+                onTap: drop,
+                child: SvgPicture.asset(
+                  line.quantity > 1
+                      ? 'assets/icons/minus.svg'
+                      : 'assets/icons/trash.svg',
+                  width: 16,
+                  height: 16,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.s8),
+              Expanded(
+                child: Text(
+                  '${line.quantity}',
+                  style: AppTextStyles.textM,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.s8),
+              GestureDetector(
+                onTap: limit != null && line.quantity >= limit
+                    ? null
+                    : () => notifier.setQuantity(
+                        line.basketId,
+                        line.quantity + 1,
+                      ),
+                child: SvgPicture.asset(
+                  'assets/icons/product_plus.svg',
+                  width: 16,
+                  height: 16,
+                ),
+              ),
+            ],
           ),
-          SizedBox(
-            width: 24,
-            child: Text(
-              '${line.quantity}',
-              style: AppTextStyles.textM,
-              textAlign: TextAlign.center,
-            ),
-          ),
-          _Hit(
-            onPressed: limit != null && line.quantity >= limit
-                ? null
-                : () => notifier.setQuantity(line.basketId, line.quantity + 1),
-            child: const Text('+', style: AppTextStyles.textM),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -288,10 +590,24 @@ class _Summary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    var units = 0;
+    var goods = 0;
+    var pay = 0;
+    for (final line in view.available) {
+      if (!line.selected) continue;
+      units += line.quantity;
+      goods += line.basePrice * line.quantity;
+      pay += line.price * line.quantity;
+    }
+    final discount = goods - pay;
+    final total = view.sum ?? pay;
     return ColoredBox(
       color: AppColors.backgroundSecondary,
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.s20),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.s20,
+          vertical: AppSpacing.s24,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -300,36 +616,75 @@ class _Summary extends StatelessWidget {
               style: AppTextStyles.textMSemibold,
             ),
             const SizedBox(height: AppSpacing.s16),
+            _MoneyRow(
+              label: '${AppText.goods}: $units ${AppText.pieces}',
+              value: formatRubles(goods),
+            ),
+            if (discount > 0) ...[
+              const SizedBox(height: AppSpacing.s4),
+              _MoneyRow(
+                label: AppText.discount,
+                value: '– ${formatRubles(discount)}',
+              ),
+            ],
+            const SizedBox(height: AppSpacing.s16),
+            const Divider(
+              height: 1,
+              thickness: 1,
+              color: AppColors.controlBorder,
+            ),
             if (promoOpen)
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: promo,
-                      style: AppTextStyles.textM,
-                      decoration: const InputDecoration(
-                        isDense: true,
-                        hintText: AppText.enterPromo,
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.s8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: promo,
+                        style: AppTextStyles.textM,
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          hintText: AppText.enterPromo,
+                        ),
                       ),
                     ),
-                  ),
-                  _Hit(
-                    onPressed: onApply,
-                    child: const Text('OK', style: AppTextStyles.textS),
-                  ),
-                ],
+                    GestureDetector(
+                      onTap: onApply,
+                      child: const Padding(
+                        padding: EdgeInsets.all(AppSpacing.s8),
+                        child: Text('OK', style: AppTextStyles.textS),
+                      ),
+                    ),
+                  ],
+                ),
               )
             else
-              TextButton(
-                onPressed: onPromo,
-                child: Text(
-                  AppText.enterPromo.toUpperCase(),
-                  style: AppTextStyles.buttonM,
+              GestureDetector(
+                onTap: onPromo,
+                behavior: HitTestBehavior.opaque,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.s32,
+                    vertical: AppSpacing.s8,
+                  ),
+                  child: Text(
+                    AppText.enterPromo.toUpperCase(),
+                    style: AppTextStyles.buttonM,
+                    textAlign: TextAlign.center,
+                  ),
                 ),
               ),
+            const Divider(
+              height: 1,
+              thickness: 1,
+              color: AppColors.controlBorder,
+            ),
             if (view.promoError != null)
-              Text(view.promoError!, style: AppTextStyles.textS),
-            const SizedBox(height: AppSpacing.s12),
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.s8),
+                child: Text(view.promoError!, style: AppTextStyles.textS),
+              ),
+            const SizedBox(height: AppSpacing.s16),
             Row(
               children: [
                 Text(
@@ -337,22 +692,91 @@ class _Summary extends StatelessWidget {
                   style: AppTextStyles.textMSemibold,
                 ),
                 const Spacer(),
-                Text(
-                  view.sum == null ? '' : formatRubles(view.sum!),
-                  style: AppTextStyles.textMSemibold,
-                ),
+                Text(formatRubles(total), style: AppTextStyles.textMSemibold),
               ],
             ),
-            const SizedBox(height: AppSpacing.s12),
-            AppButton(
-              label: AppText.goCheckout,
-              onPressed: () => context.push('/checkout'),
-            ),
+            const SizedBox(height: AppSpacing.s16),
+            const _Consent(),
           ],
         ),
       ),
     );
   }
+}
+
+class _MoneyRow extends StatelessWidget {
+  const _MoneyRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(child: Text(label, style: AppTextStyles.textM)),
+        Text(value, style: AppTextStyles.textM),
+      ],
+    );
+  }
+}
+
+class _Consent extends StatefulWidget {
+  const _Consent();
+
+  @override
+  State<_Consent> createState() => _ConsentState();
+}
+
+class _ConsentState extends State<_Consent> {
+  late final _offer = TapGestureRecognizer()
+    ..onTap = () => _page(context, AppText.offer, '/offer/');
+  late final _privacy = TapGestureRecognizer()
+    ..onTap = () => _page(context, AppText.privacy, '/privacy-policy/');
+
+  @override
+  void dispose() {
+    _offer.dispose();
+    _privacy.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppTextStyles.textS.copyWith(
+      color: AppColors.textSecondary,
+    );
+    final link = style.copyWith(decoration: TextDecoration.underline);
+    return Text.rich(
+      TextSpan(
+        style: style,
+        children: [
+          const TextSpan(text: AppText.consentLead),
+          TextSpan(
+            text: AppText.offerTerms,
+            style: link,
+            recognizer: _offer,
+          ),
+          const TextSpan(text: AppText.consentMid),
+          TextSpan(
+            text: AppText.privacyTerms,
+            style: link,
+            recognizer: _privacy,
+          ),
+        ],
+      ),
+      textAlign: TextAlign.center,
+    );
+  }
+}
+
+void _page(BuildContext context, String title, String path) {
+  context.push(
+    Uri(
+      path: '/webview',
+      queryParameters: {'title': title, 'path': path},
+    ).toString(),
+  );
 }
 
 class _Wishlist extends ConsumerWidget {
@@ -363,20 +787,18 @@ class _Wishlist extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final list = ref.watch(wishlistProvider);
+    final empty = _Empty(
+      bottom: bottom,
+      icon: 'assets/icons/tab_favorites.svg',
+      message: AppText.wishlistEmpty,
+    );
     return list.when(
+      skipLoadingOnReload: true,
       loading: () => const Center(child: AppLoader()),
-      error: (error, _) => AppErrorState(
-        message: error is ApiException ? error.message : AppText.requestFailed,
-        onRetry: () => ref.invalidate(wishlistProvider),
-      ),
+      // A missing product payload is an empty wishlist, not an error screen.
+      error: (error, _) => empty,
       data: (items) {
-        if (items.isEmpty) {
-          return _Empty(
-            bottom: bottom,
-            icon: 'assets/icons/tab_favorites.svg',
-            message: AppText.wishlistEmpty,
-          );
-        }
+        if (items.isEmpty) return empty;
         return ListView(
           padding: EdgeInsets.only(bottom: bottom),
           children: [
@@ -402,65 +824,54 @@ class _Wishlist extends ConsumerWidget {
   }
 }
 
-class _WishCard extends StatelessWidget {
+class _WishCard extends ConsumerWidget {
   const _WishCard({required this.item});
 
   final WishItem item;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return GestureDetector(
       onTap: item.code == null
           ? null
           : () => context.push('/product/${item.code}'),
-      child: ProductCard(
-        name: item.name,
-        price: item.price == null ? '' : formatRubles(item.price!),
-        image: item.image == null
-            ? null
-            : Image.network(item.image!, fit: BoxFit.cover),
+      child: Stack(
+        children: [
+          ProductCard(
+            name: item.name,
+            price: item.price == null ? '' : formatRubles(item.price!),
+            oldPrice: item.oldPrice == null || item.oldPrice == item.price
+                ? null
+                : formatRubles(item.oldPrice!),
+            badges: item.badges,
+            image: item.image == null
+                ? null
+                : Image.network(item.image!, fit: BoxFit.cover),
+          ),
+          Positioned(
+            right: 0,
+            bottom: AppSpacing.s12,
+            child: GestureDetector(
+              onTap: () async {
+                try {
+                  await ref.read(favoriteIdsProvider.notifier).remove([
+                    item.id,
+                  ]);
+                } on ApiException {
+                  // The card stays when the delete does not land.
+                }
+              },
+              child: const Icon(
+                Icons.check,
+                size: 18,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
-}
-
-class WishItem {
-  const WishItem({this.code, required this.name, this.price, this.image});
-
-  final String? code;
-  final String name;
-  final int? price;
-  final String? image;
-}
-
-final wishlistProvider = FutureProvider<List<WishItem>>((ref) async {
-  final dio = ref.watch(dioProvider);
-  try {
-    final response = await dio.get<Object>(
-      '/api/catalog/favorite-products/full',
-      queryParameters: const {'size': 24, 'page': 1},
-    );
-    return readWishlist(response.data);
-  } on DioException catch (error) {
-    final parsed = error.error;
-    if (parsed is ApiException) throw parsed;
-    throw ApiException(AppText.requestFailed);
-  }
-});
-
-List<WishItem> readWishlist(Object? data) {
-  if (data is! Map) return const [];
-  final items = data['items'] ?? data['elements'];
-  return [
-    for (final card in readLinkedList(items))
-      if (card.linkedProducts.isNotEmpty)
-        WishItem(
-          code: card.linkedProducts.first.code,
-          name: card.linkedProducts.first.name,
-          price: card.linkedProducts.first.price,
-          image: productImage(card.linkedProducts.first),
-        ),
-  ];
 }
 
 class _Empty extends ConsumerWidget {
@@ -476,7 +887,6 @@ class _Empty extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final popular = ref.watch(popularProvider);
     return ListView(
       padding: EdgeInsets.only(bottom: bottom),
       children: [
@@ -505,92 +915,222 @@ class _Empty extends ConsumerWidget {
           style: AppTextStyles.textS,
           textAlign: TextAlign.center,
         ),
+        const SizedBox(height: AppSpacing.s40),
         Padding(
-          padding: const EdgeInsets.all(AppSpacing.s20),
-          child: AppButton(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
+          child: _WideButton(
             label: AppText.goCatalog,
-            view: AppButtonView.border,
+            border: true,
             onPressed: () => context.go('/catalog'),
           ),
         ),
-        popular.maybeWhen(
-          data: (products) => products.isEmpty
-              ? const SizedBox.shrink()
-              : _Novelties(products: products),
-          orElse: () => const SizedBox.shrink(),
-        ),
+        const SizedBox(height: AppSpacing.s40),
+        const _Novelties(),
       ],
     );
   }
 }
 
-class _Novelties extends StatelessWidget {
-  const _Novelties({required this.products});
-
-  final List<LinkedProducts> products;
+class _Novelties extends ConsumerWidget {
+  const _Novelties();
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
-          child: Text(
-            AppText.novelties.toUpperCase(),
-            style: AppTextStyles.buttonS,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final popular = ref.watch(popularProvider);
+    return popular.maybeWhen(
+      data: (products) {
+        final cards = [
+          for (final card in products)
+            if (card.linkedProducts.isNotEmpty) card,
+        ];
+        if (cards.isEmpty) return const SizedBox.shrink();
+        final width = MediaQuery.sizeOf(context).width * 310 / 402;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
+              child: Text(
+                AppText.novelties.toUpperCase(),
+                style: AppTextStyles.buttonS,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.s20),
+            SizedBox(
+              height: width * 216 / 165 + 48,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
+                itemCount: cards.length,
+                separatorBuilder: (context, index) =>
+                    const SizedBox(width: AppSpacing.s20),
+                itemBuilder: (context, index) =>
+                    _Novelty(card: cards[index], width: width),
+              ),
+            ),
+          ],
+        );
+      },
+      orElse: () => const SizedBox.shrink(),
+    );
+  }
+}
+
+class _Novelty extends ConsumerWidget {
+  const _Novelty({required this.card, required this.width});
+
+  final LinkedProducts card;
+  final double width;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final item = card.linkedProducts.first;
+    final canAdd = item.sizes.any((size) => size.available);
+    final open = item.code == null
+        ? null
+        : () => context.push('/product/${item.code}');
+    return SizedBox(
+      width: width,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          GestureDetector(
+            onTap: open,
+            child: AspectRatio(
+              aspectRatio: 165 / 216,
+              child: ColoredBox(
+                color: AppColors.backgroundSecondary,
+                child: Image.network(
+                  productImage(item) ?? '',
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) =>
+                      const SizedBox.shrink(),
+                ),
+              ),
+            ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.s16),
-        SizedBox(
-          height: 280,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
-            itemCount: products.length,
-            separatorBuilder: (context, index) =>
-                const SizedBox(width: AppSpacing.s20),
-            itemBuilder: (context, index) {
-              final card = products[index];
-              final item = card.linkedProducts.firstOrNull;
-              if (item == null) return const SizedBox.shrink();
-              return SizedBox(
-                width: 160,
-                child: ProductCard(
-                  name: item.name,
-                  price: item.price == null ? '' : formatRubles(item.price!),
-                  oldPrice: item.oldPrice == null || item.oldPrice == item.price
-                      ? null
-                      : formatRubles(item.oldPrice!),
-                  image: Image.network(
-                    productImage(item) ?? '',
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
-                        const ColoredBox(color: AppColors.backgroundSecondary),
+          const SizedBox(height: AppSpacing.s8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: open,
+                  behavior: HitTestBehavior.opaque,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.name.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _meta.copyWith(color: AppColors.textPrimary),
+                      ),
+                      const SizedBox(height: AppSpacing.s2),
+                      Row(
+                        children: [
+                          Text(
+                            item.price == null ? '' : formatRubles(item.price!),
+                            style: _meta.copyWith(color: AppColors.textPrimary),
+                          ),
+                          if (item.oldPrice != null &&
+                              item.oldPrice != item.price) ...[
+                            const SizedBox(width: AppSpacing.s4),
+                            Text(
+                              formatRubles(item.oldPrice!),
+                              style: _meta.copyWith(
+                                decoration: TextDecoration.lineThrough,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-              );
-            },
+              ),
+              if (canAdd)
+                GestureDetector(
+                  onTap: () => _add(context, ref),
+                  child: SvgPicture.asset(
+                    'assets/icons/product_plus.svg',
+                    width: 16,
+                    height: 16,
+                  ),
+                ),
+            ],
           ),
-        ),
-      ],
+        ],
+      ),
     );
+  }
+
+  Future<void> _add(BuildContext context, WidgetRef ref) async {
+    final item = card.linkedProducts.first;
+    final id = await showSizeSheet(context, [
+      for (final size in item.sizes)
+        SizeOption(
+          id: size.id,
+          name: size.name,
+          available: size.available,
+          note: size.availableText,
+        ),
+    ]);
+    if (!context.mounted || id == null) return;
+    await ref.read(basketProvider.notifier).add(id);
   }
 }
 
-class _Logo extends StatelessWidget {
-  const _Logo();
+class _Bar extends StatelessWidget {
+  const _Bar({required this.collapsed, required this.title});
+
+  final bool collapsed;
+  final String title;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: AppSpacing.navBarHeight,
-      child: Center(
-        child: SvgPicture.asset(
-          'assets/icons/logo.svg',
-          colorFilter: const ColorFilter.mode(
-            AppColors.textPrimary,
-            BlendMode.srcIn,
+    const ink = ColorFilter.mode(AppColors.textPrimary, BlendMode.srcIn);
+    return SafeArea(
+      bottom: false,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: collapsed
+              ? const Border(bottom: BorderSide(color: AppColors.controlBorder))
+              : null,
+        ),
+        child: SizedBox(
+          height: AppSpacing.navBarHeight,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: SvgPicture.asset(
+                    'assets/icons/pin.svg',
+                    colorFilter: ink,
+                  ),
+                ),
+                if (collapsed)
+                  Text(
+                    title.toUpperCase(),
+                    style: AppTextStyles.textM.copyWith(
+                      fontVariations: const [FontVariation.weight(500)],
+                    ),
+                  )
+                else
+                  SvgPicture.asset('assets/icons/logo.svg', colorFilter: ink),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Semantics(
+                    button: true,
+                    label: AppText.share,
+                    child: SvgPicture.asset('assets/icons/share.svg'),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -613,8 +1153,14 @@ class _Tabs extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        _Tab(label: AppText.cart, selected: !wishlist, onPressed: onCart),
         _Tab(
+          icon: 'assets/icons/tab_cart.svg',
+          label: AppText.cart,
+          selected: !wishlist,
+          onPressed: onCart,
+        ),
+        _Tab(
+          icon: 'assets/icons/tab_favorites.svg',
           label: AppText.wishlist,
           selected: wishlist,
           onPressed: onWishlist,
@@ -626,11 +1172,13 @@ class _Tabs extends StatelessWidget {
 
 class _Tab extends StatelessWidget {
   const _Tab({
+    required this.icon,
     required this.label,
     required this.selected,
     required this.onPressed,
   });
 
+  final String icon;
   final String label;
   final bool selected;
   final VoidCallback onPressed;
@@ -638,49 +1186,133 @@ class _Tab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: selected
-                  ? AppColors.controlPrimary
-                  : AppColors.controlBorder,
+      child: GestureDetector(
+        onTap: onPressed,
+        behavior: HitTestBehavior.opaque,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: selected
+                    ? AppColors.controlPrimary
+                    : AppColors.controlBorder,
+              ),
             ),
           ),
-        ),
-        child: TextButton(
-          onPressed: onPressed,
-          style: TextButton.styleFrom(
-            minimumSize: const Size(0, 44),
-            foregroundColor: AppColors.textPrimary,
-            shape: const RoundedRectangleBorder(),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.s12,
+              vertical: AppSpacing.s8,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SvgPicture.asset(
+                  icon,
+                  width: 16,
+                  height: 16,
+                  colorFilter: const ColorFilter.mode(
+                    AppColors.textPrimary,
+                    BlendMode.srcIn,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.s4),
+                Text(label.toUpperCase(), style: AppTextStyles.textS),
+              ],
+            ),
           ),
-          child: Text(label.toUpperCase(), style: AppTextStyles.textS),
         ),
       ),
     );
   }
 }
 
-class _Hit extends StatelessWidget {
-  const _Hit({required this.onPressed, required this.child});
+class _Check extends StatelessWidget {
+  const _Check({
+    required this.checked,
+    required this.enabled,
+    required this.onTap,
+  });
 
-  final VoidCallback? onPressed;
-  final Widget child;
+  final bool checked;
+  final bool enabled;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 44,
-      height: 44,
-      child: IconButton(
-        onPressed: onPressed,
-        padding: EdgeInsets.zero,
-        style: IconButton.styleFrom(
-          minimumSize: const Size(44, 44),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    return GestureDetector(
+      onTap: enabled ? onTap : null,
+      behavior: HitTestBehavior.opaque,
+      child: SizedBox(
+        width: 16,
+        height: 16,
+        child: Center(
+          child: Container(
+            width: 12,
+            height: 12,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(1),
+              border: Border.all(
+                color: enabled
+                    ? AppColors.textPrimary
+                    : AppColors.controlBorder,
+              ),
+            ),
+            child: checked
+                ? SvgPicture.asset(
+                    'assets/icons/check.svg',
+                    width: 12,
+                    height: 12,
+                  )
+                : null,
+          ),
         ),
-        icon: child,
+      ),
+    );
+  }
+}
+
+class _WideButton extends StatelessWidget {
+  const _WideButton({
+    required this.label,
+    required this.onPressed,
+    this.border = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool border;
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = border ? AppColors.textPrimary : AppColors.textInversion;
+    return TextButton(
+      onPressed: onPressed,
+      style: ButtonStyle(
+        backgroundColor: WidgetStatePropertyAll(
+          border ? AppColors.backgroundBase : AppColors.controlPrimary,
+        ),
+        foregroundColor: WidgetStatePropertyAll(foreground),
+        overlayColor: const WidgetStatePropertyAll(Color(0x00000000)),
+        splashFactory: NoSplash.splashFactory,
+        elevation: const WidgetStatePropertyAll(0),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: AppSpacing.s24, vertical: 12),
+        ),
+        minimumSize: const WidgetStatePropertyAll(Size(double.infinity, 40)),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            side: border
+                ? const BorderSide(color: AppColors.controlPrimary)
+                : BorderSide.none,
+          ),
+        ),
+      ),
+      child: Text(
+        label.toUpperCase(),
+        style: AppTextStyles.buttonS.copyWith(color: foreground),
       ),
     );
   }

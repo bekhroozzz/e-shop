@@ -15,7 +15,8 @@ class BasketView {
   final String? promoError;
   final String? notice;
 
-  int get count => lines.fold(0, (sum, line) => sum + line.quantity);
+  /// Lines, not units. The reference badge matches the line count.
+  int get count => lines.length;
 
   List<BasketLine> get available => [
     for (final line in lines)
@@ -55,6 +56,9 @@ class BasketLine {
     required this.size,
     required this.color,
     required this.limit,
+    this.code,
+    this.selected = true,
+    this.selectionKnown = true,
   });
 
   final int basketId;
@@ -69,6 +73,96 @@ class BasketLine {
   final String size;
   final String color;
   final int? limit;
+
+  /// Last segment of `link`, the `{code}` of `GET /api/catalog/product/{code}/`.
+  final String? code;
+  final bool selected;
+
+  /// False when the payload had neither `selected` nor `delay`.
+  final bool selectionKnown;
+
+  BasketLine copy({int? quantity, bool? selected}) {
+    return BasketLine(
+      basketId: basketId,
+      productId: productId,
+      name: name,
+      picture: picture,
+      price: price,
+      basePrice: basePrice,
+      quantity: quantity ?? this.quantity,
+      canBuy: canBuy,
+      article: article,
+      size: size,
+      color: color,
+      limit: limit,
+      code: code,
+      selected: selected ?? this.selected,
+      selectionKnown: selectionKnown,
+    );
+  }
+}
+
+/// One line's unsent edit. Later fields replace earlier ones.
+/// `delete` drops quantity and selected.
+class BasketEdit {
+  const BasketEdit({this.quantity, this.selected, this.delete = false});
+
+  final int? quantity;
+  final bool? selected;
+  final bool delete;
+
+  BasketEdit merge({int? quantity, bool? selected, bool delete = false}) {
+    if (delete) return const BasketEdit(delete: true);
+    return BasketEdit(
+      quantity: quantity ?? this.quantity,
+      selected: selected ?? this.selected,
+    );
+  }
+}
+
+Map<int, BasketEdit> stageEdit(
+  Map<int, BasketEdit> pending, {
+  required int basketId,
+  int? quantity,
+  bool? selected,
+  bool delete = false,
+}) {
+  final previous = pending[basketId] ?? const BasketEdit();
+  return {
+    ...pending,
+    basketId: previous.merge(
+      quantity: quantity,
+      selected: selected,
+      delete: delete,
+    ),
+  };
+}
+
+/// Paints every pending edit onto [view]. The sum follows selected lines.
+BasketView applyEdits(BasketView view, Map<int, BasketEdit> pending) {
+  if (pending.isEmpty) return view;
+  final lines = [
+    for (final line in view.lines)
+      if (pending[line.basketId]?.delete != true)
+        _edited(line, pending[line.basketId]),
+  ];
+  var sum = 0;
+  for (final line in lines) {
+    if (line.selected && line.canBuy) sum += line.price * line.quantity;
+  }
+  return BasketView(
+    lines: lines,
+    sum: sum,
+    promoCode: view.promoCode,
+    promoApplied: view.promoApplied,
+    promoError: view.promoError,
+    notice: view.notice,
+  );
+}
+
+BasketLine _edited(BasketLine line, BasketEdit? edit) {
+  if (edit == null || edit.delete) return line;
+  return line.copy(quantity: edit.quantity, selected: edit.selected);
 }
 
 BasketView readBasket(Object? data) {
@@ -111,7 +205,51 @@ BasketLine? _line(Map item) {
     size: extra['size'] is String ? extra['size'] as String : '',
     color: extra['color'] is String ? extra['color'] as String : '',
     limit: _int(extra['limit']),
+    code: productCode(item['link'] is String ? item['link'] as String : null),
+    selected: item.containsKey('selected')
+        ? item['selected'] == true
+        : item.containsKey('delay')
+        ? item['delay'] != true
+        : true,
+    selectionKnown: item.containsKey('selected') || item.containsKey('delay'),
   );
+}
+
+/// The sync body we get today often omits the checkbox. Keep the one on screen.
+BasketView adoptSelection(BasketView next, BasketView? previous) {
+  if (previous == null || next.lines.every((line) => line.selectionKnown)) {
+    return next;
+  }
+  final previousById = {
+    for (final line in previous.lines) line.basketId: line.selected,
+  };
+  final lines = [
+    for (final line in next.lines)
+      line.selectionKnown
+          ? line
+          : line.copy(selected: previousById[line.basketId] ?? line.selected),
+  ];
+  var sum = 0;
+  for (final line in lines) {
+    if (line.selected && line.canBuy) sum += line.price * line.quantity;
+  }
+  return BasketView(
+    lines: lines,
+    sum: sum,
+    promoCode: next.promoCode,
+    promoApplied: next.promoApplied,
+    promoError: next.promoError,
+    notice: next.notice,
+  );
+}
+
+/// `link` is a product path. The catalog call wants its last segment.
+String? productCode(String? link) {
+  if (link == null || link.isEmpty) return null;
+  final path = Uri.tryParse(link)?.path ?? link;
+  final parts = path.split('/').where((part) => part.isNotEmpty);
+  if (parts.isEmpty) return null;
+  return parts.last;
 }
 
 int? _int(Object? value) {

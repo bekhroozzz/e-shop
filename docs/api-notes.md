@@ -119,9 +119,7 @@ Call these. Guest calls also send `Fuser-Token` from `POST /api/fuser`.
 | --- | --- |
 | `GET /api/basket`, `GET /api/basket/full` | cart items / empty |
 | `POST /api/basket/add`, `POST /api/basket/add-bulk` | quick add, product add |
-| `POST /api/basket/change?promoCode=` | quantity |
-| `DELETE /api/basket/{basketId}`, `POST /api/basket/delete` | delete lines |
-| `POST /api/basket/choose` | select lines for checkout |
+| `POST /api/basket/sync` | quantity, selection, delete, promo. The app waits 400ms and sends the batch. The response replaces the cart. |
 | `GET/POST/DELETE /api/catalog/favorite-products` | favorite ids |
 | `GET /api/catalog/favorite-products/full?size&page` | wishlist |
 
@@ -249,11 +247,11 @@ The same call was not compared with a rendered screen: the original app opens a 
 
 ## Basket and favorites
 
-2026-11-28. `GET /api/location/detect/` without a token returns the city `{ id, fias, name }`. `POST /api/basket/add` without `User-Location-Id` answers 400 «Необходимо указать местоположение». With the detected city, adding offer `42730` returns `{ success, basket: { products, sum } }`. A line carries `basketId`, `productId`, `price`, `basePrice`, `quantity`, `name`, `picture`, `canBuy`, `additionalInfo.artnumber`, `size`, `color`, `limit`. `FullBasketDTO` also requires `recalculated`, `allProductCount` and `chosenProductCount`; those keys were absent, so the generated model is not used.
+2026-11-28. `POST /api/basket/add` without `User-Location-Id` answers 400 «Необходимо указать местоположение». The client sends Moscow `216` on every call until the city picker exists. Adding offer `42730` returns `{ success, basket: { products, sum } }`. A line carries `basketId`, `productId`, `price`, `basePrice`, `quantity`, `name`, `picture`, `canBuy`, `additionalInfo.artnumber`, `size`, `color`, `limit`. `FullBasketDTO` also requires `recalculated`, `allProductCount` and `chosenProductCount`; those keys were absent, so the generated model is not used.
 
 `POST /api/basket/change` with `{ basketId, quantity }` raised the quantity of size M from 1 to 2. The same call for size S, whose `availableText` was «Последний», answered 400 «Нельзя изменить количество товара». `promoCode` on that call returned `promoApplied: false` and `promoError: «Промокод не действителен»`.
 
-`GET` and `POST /api/catalog/favorite-products` for a guest answered 403 `Access Denied`. The filled wishlist body was not seen.
+`GET` and `POST /api/catalog/favorite-products` for a guest answered 403 `Access Denied` on 2026-11-28. The app still calls that list for a guest and for a logged-in user, and does not keep product cards on the device. `POST` and `DELETE` take `ids[]` so a login can send every saved id in one call. The filled `GET /full` body was not seen.
 
 ## Generator input
 

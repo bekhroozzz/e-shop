@@ -22,9 +22,9 @@ void main() {
 
       expect(adapter.fuserCalls, 1);
       expect(adapter.calls, [
-        [adapter.token, null],
-        [adapter.token, 'Bearer user-jwt'],
-        [adapter.token, null],
+        [adapter.token, null, '216'],
+        [adapter.token, 'Bearer user-jwt', '216'],
+        [adapter.token, null, '216'],
       ]);
       expect(await session.readFuser(), adapter.token);
     },
@@ -81,6 +81,7 @@ class _Adapter implements HttpClientAdapter {
     calls.add([
       options.headers['Fuser-Token'] as String?,
       options.headers['Authorization'] as String?,
+      options.headers['User-Location-Id'] as String?,
     ]);
     return ResponseBody.fromString(
       '{}',

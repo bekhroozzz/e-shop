@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:idol/core/api/api_error.dart';
 import 'package:idol/core/widgets/app_loader.dart';
+import 'package:idol/features/cart/basket.dart';
+import 'package:idol/features/cart/basket_controller.dart';
+import 'package:idol/features/cart/wishlist_controller.dart';
 import 'package:idol/features/product/product_controller.dart';
 import 'package:idol/features/product/product_page.dart';
 import 'package:idol/features/product/product_screen.dart';
@@ -115,6 +118,7 @@ void main() {
                 'videoFirst': false,
                 'sizes': [],
                 'selected': true,
+                'templateLayout': {'vert_image': 'not-an-image-set'},
                 'code': 'jeans',
               },
             ],
@@ -179,19 +183,141 @@ void main() {
     );
     expect(button.onPressed, isNull);
   });
+
+  testWidgets('add opens the size sheet and sends the chosen offer', (
+    tester,
+  ) async {
+    final added = <int>[];
+    await tester.pumpWidget(
+      _app(
+        () async => ProductPage(
+          details: readProduct({
+            'name': 'топ',
+            'price': 1000,
+            'available': true,
+            'sizes': [
+              {
+                'id': 11,
+                'name': 'S',
+                'available': true,
+                'availableText': 'Последний',
+              },
+              {'id': 12, 'name': 'M', 'available': false},
+            ],
+          }),
+          rails: const [],
+        ),
+        basket: () => _RecordingBasket(added),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(TextButton, AppText.addToCart.toUpperCase()),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(AppText.chooseSize.toUpperCase()), findsOneWidget);
+    expect(find.text(AppText.lastPiece.toUpperCase()), findsOneWidget);
+    expect(find.text(AppText.notifyArrival.toUpperCase()), findsOneWidget);
+    await tester.tap(find.text('S'));
+    await tester.pumpAndSettle();
+    expect(added, [11]);
+  });
+
+  testWidgets('a size already in the basket opens the cart', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        () async => ProductPage(
+          details: readProduct({
+            'name': 'топ',
+            'price': 1000,
+            'available': true,
+            'sizes': [
+              {'id': 11, 'name': 'S', 'available': true},
+            ],
+          }),
+          rails: const [],
+        ),
+        basket: _StockedBasket.new,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(TextButton, AppText.goCart.toUpperCase()),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('opened-cart'), findsOneWidget);
+  });
 }
 
-Widget _app(Future<ProductPage> Function() load) {
+Widget _app(
+  Future<ProductPage> Function() load, {
+  BasketController Function()? basket,
+}) {
   final router = GoRouter(
     routes: [
       GoRoute(
         path: '/',
         builder: (context, state) => const ProductScreen(code: 'top'),
       ),
+      GoRoute(
+        path: '/cart',
+        builder: (context, state) => const Text('opened-cart'),
+      ),
     ],
   );
   return ProviderScope(
-    overrides: [productLoaderProvider.overrideWithValue((code) => load())],
+    overrides: [
+      productLoaderProvider.overrideWithValue((code) => load()),
+      basketProvider.overrideWith(basket ?? _EmptyBasket.new),
+      favoriteIdsProvider.overrideWith(_EmptyFavorites.new),
+    ],
     child: MaterialApp.router(theme: ThemeData(), routerConfig: router),
   );
+}
+
+class _EmptyBasket extends BasketController {
+  @override
+  Future<BasketView> build() async => const BasketView(lines: [], sum: 0);
+}
+
+class _EmptyFavorites extends FavoriteController {
+  @override
+  Future<List<int>> build() async => const [];
+}
+
+class _StockedBasket extends BasketController {
+  @override
+  Future<BasketView> build() async => const BasketView(
+    lines: [
+      BasketLine(
+        basketId: 1,
+        productId: 11,
+        name: 'топ',
+        picture: '',
+        price: 1000,
+        basePrice: 1000,
+        quantity: 1,
+        canBuy: true,
+        article: '',
+        size: 'S',
+        color: '',
+        limit: null,
+      ),
+    ],
+    sum: 1000,
+  );
+}
+
+class _RecordingBasket extends BasketController {
+  _RecordingBasket(this.added);
+
+  final List<int> added;
+
+  @override
+  Future<BasketView> build() async => const BasketView(lines: [], sum: 0);
+
+  @override
+  Future<void> add(int productId) async {
+    added.add(productId);
+  }
 }

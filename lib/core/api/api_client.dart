@@ -21,12 +21,16 @@ class ApiSession {
   final FlutterSecureStorage? _storage;
   final Map<String, String> _memory = {};
 
-  int? locationId;
+  /// Moscow. The city picker will replace this.
+  int locationId = 216;
   String? locationFiasId;
 
   /// The spec has `refreshTokenExpire` and no refresh call.
   /// Set this when that call is known. A 401 invokes it once.
   Future<String?> Function()? refreshJwt;
+
+  /// Runs after a user token is stored, so the guest wishlist can be copied.
+  Future<void> Function()? onAuthorized;
 
   Future<void>? _fuserLoad;
 
@@ -58,7 +62,16 @@ class ApiSession {
 
   Future<String?> readJwt() => _read(jwtKey);
 
-  Future<void> writeJwt(String token) => _write(jwtKey, token);
+  Future<void> writeJwt(String token) async {
+    await _write(jwtKey, token);
+    final hook = onAuthorized;
+    if (hook == null) return;
+    try {
+      await hook();
+    } on Object {
+      // The token is saved even when the wishlist copy fails.
+    }
+  }
 
   Future<void> clearJwt() => _delete(jwtKey);
 
@@ -142,11 +155,16 @@ class _SessionInterceptor extends Interceptor {
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
+    options.headers.putIfAbsent(
+      'User-Location-Id',
+      () => '${session.locationId}',
+    );
     if (options.extra['skipSession'] == true) {
       handler.next(options);
       return;
     }
     await session.ensureFuser(dio);
+    // Sent once auth stores a user token.
     final jwt = await session.readJwt();
     if (jwt != null && jwt.isNotEmpty) {
       options.headers.putIfAbsent('Authorization', () => 'Bearer $jwt');
@@ -154,10 +172,6 @@ class _SessionInterceptor extends Interceptor {
     final fuser = await session.readFuser();
     if (fuser != null && fuser.isNotEmpty) {
       options.headers.putIfAbsent('Fuser-Token', () => fuser);
-    }
-    final locationId = session.locationId;
-    if (locationId != null) {
-      options.headers.putIfAbsent('User-Location-Id', () => '$locationId');
     }
     final fias = session.locationFiasId;
     if (fias != null && fias.isNotEmpty) {

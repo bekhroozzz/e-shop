@@ -176,9 +176,7 @@ class _Branch extends StatelessWidget {
     final children = item.menuItems ?? const <MenuItem2>[];
     final bottom = MediaQuery.paddingOf(context).bottom;
     return ListView(
-      padding: EdgeInsets.only(
-        bottom: AppSpacing.tabBarHeight + AppSpacing.tabBarBottom + bottom,
-      ),
+      padding: EdgeInsets.only(bottom: AppSpacing.tabBarHeight + bottom),
       children: [
         if (banners.isNotEmpty)
           SizedBox(
