@@ -22,6 +22,14 @@ class AppText {
   static const favorites = 'Избранное';
   static const profile = 'Профиль';
   static const search = 'Поиск';
+  static const searchHint = 'Поиск по каталогу';
+  static const youSearched = 'Вы искали';
+  static const clearHistory = 'Очистить историю';
+  static const interesting = 'Вам будет интересно';
+  static const filterTitle = 'Фильтр';
+  static const reset = 'Сбросить';
+  static const showMore = 'Показать ещё';
+  static const sort = 'Сортировка';
   static const menu = 'Меню';
   static const stories = 'Истории';
   static const filters = 'Фильтры';

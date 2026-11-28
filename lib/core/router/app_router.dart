@@ -6,6 +6,10 @@ import '../../webview_screen.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_tab_bar.dart';
 import '../widgets/widget_catalog.dart';
+import '../../features/catalog/catalog_query.dart';
+import '../../features/catalog/catalog_screen.dart';
+import '../../features/catalog/filters_screen.dart';
+import '../../features/catalog/search_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 
 final appRouter = GoRouter(
@@ -22,7 +26,28 @@ final appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/catalog',
-              builder: (context, state) => const _Stub(AppText.catalog),
+              builder: (context, state) => const CatalogScreen(),
+              routes: [
+                GoRoute(
+                  path: 'search',
+                  builder: (context, state) => const SearchScreen(),
+                ),
+                GoRoute(
+                  path: 'list',
+                  builder: (context, state) {
+                    final query = state.uri.queryParameters['q'];
+                    final path = state.uri.queryParameters['path'];
+                    final scope = query != null
+                        ? 'q:$query'
+                        : (path ?? womenDressesPath);
+                    return CatalogScreen(
+                      scope: scope,
+                      showBack: true,
+                      showSearch: query != null,
+                    );
+                  },
+                ),
+              ],
             ),
           ],
         ),
@@ -52,10 +77,7 @@ final appRouter = GoRouter(
         ),
       ],
     ),
-    GoRoute(
-      path: '/search',
-      builder: (context, state) => const _Stub(AppText.search),
-    ),
+    GoRoute(path: '/search', redirect: (context, state) => '/catalog/search'),
     GoRoute(
       path: '/menu',
       builder: (context, state) => const _Stub(AppText.menu),
@@ -66,7 +88,9 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/filters',
-      builder: (context, state) => const _Stub(AppText.filters),
+      builder: (context, state) => FiltersScreen(
+        scope: state.uri.queryParameters['scope'] ?? womenDressesPath,
+      ),
     ),
     GoRoute(
       path: '/quick-add',

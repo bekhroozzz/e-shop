@@ -12,6 +12,7 @@ import '../../../core/api/generated/pages/models/two_photos_block_view_orientati
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_empty_state.dart';
+import '../../../core/format.dart';
 import '../../../core/widgets/app_error_state.dart';
 import '../../../core/widgets/app_loader.dart';
 import '../../../core/widgets/home_header.dart';
@@ -275,16 +276,6 @@ class _RemoteImage extends StatelessWidget {
           );
     return GestureDetector(onTap: onTap, child: image);
   }
-}
-
-String formatRubles(int value) {
-  final digits = value.toString();
-  final buffer = StringBuffer();
-  for (var i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(' ');
-    buffer.write(digits[i]);
-  }
-  return '$buffer ₽';
 }
 
 String? _pairUrl(Object? media) {

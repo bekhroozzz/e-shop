@@ -11,6 +11,7 @@ class ProductCard extends StatelessWidget {
     required this.price,
     this.oldPrice,
     this.badges = const [],
+    this.caption,
     this.image,
   });
 
@@ -18,6 +19,7 @@ class ProductCard extends StatelessWidget {
   final String price;
   final String? oldPrice;
   final List<String> badges;
+  final String? caption;
   final Widget? image;
 
   @override
@@ -69,6 +71,10 @@ class ProductCard extends StatelessWidget {
                     ],
                   ],
                 ),
+                if (caption != null) ...[
+                  const SizedBox(height: AppSpacing.s4),
+                  Text(caption!, style: AppTextStyles.caption),
+                ],
               ],
             ),
           ),

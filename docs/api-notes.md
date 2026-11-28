@@ -194,6 +194,20 @@ On that page, `Product2` also disagrees with the spec, and the same script overr
 
 Also on this body, not compared field by field with the generated models: `sort` items `{ name, sort, order, selected }`, `filter` items `{ code, name, type, items[] }`, `tags` `{ selected, title, url, count }`, `templates` `{ view, productsAmount }`, `breadcrumbs` `{ title, link }`, `seo` `{ h1, title, description, keywords, canonical, url, seoText, noindex }`.
 
+## Search and catalog filters
+
+2026-11-28, staging, no `Authorization`.
+
+`GET /api/catalog/popular/` returned 200. Top-level keys are `categories` and `products`. `categories` is `{ title, items[] }` with item keys `name` and `link`. `title` was `Популярные`. `products` has `size`, `from`, `total`, `pagination`, and `items`. Each item is a `LinkedProducts` card (`linkedProducts`, `linkedColors`, `moreColors`), not the `Map<string, string>` on `ProductSearchResult.items`. On these cards `dimensionGrid` and `templateLayout` are JSON lists, not the object shape from the dresses page. The client drops those two lists before parsing.
+
+`GET /api/search/?q=платье` returned 200 with keys `elements`, `sections`, `count`. `elements` are the same `LinkedProducts` cards, not `Product`. `sections[]` has `name` and `sectionPageUrl` (and other Bitrix fields). `q=zzzzqq` returned `{ elements: [], sections: [], count: 0 }`.
+
+`POST /api/catalog/` with `{ sort, order, page, filter: { color_group: ["1"] } }` returned 200 for the root catalog (`seo.h1` `Каталог`, `seo.url` `/catalog/?color_group[]=1&sort=new&order=desc`). The same body with query `path=/catalog/woman/odezhda/platya/` still returned the root catalog. A section stays in place only on `GET /api/catalog/?path=` when the path string itself contains the query: `/catalog/woman/odezhda/platya/?color_group[]=1&sort=new&order=desc` answered `Женские платья красного цвета`. A price object `{ from, to }` is not in the spec's filter oneOf, but `GET` with `price[from]=10000&price[to]=20000` inside `path` returned 200 and echoed `from` / `to` on the range filter.
+
+`GET` with `page=2` or `PAGEN_1=2` inside that path returned `pagination.current` 1. `/page/2/` returned 404. The next-page parameter is still unknown.
+
+`FilterTagItem` on the dresses page also has `selected` (boolean). A range filter carries `min`, `max`, `from`, `to` on the object, not in `items`. List items carry `title`, `value`, `checked`, and for color `hexCode`. Those keys are outside the generated `AbstractFilterView` and `FilterTagItem` fields; the client reads them from the leftover map.
+
 ## Home page
 
 2026-11-28, `GET /api/main/page` with no query and no `Authorization`. Status 200. Top-level keys match `MainPageSlide`: `page`, `name`, `blocks`, `next`, `previous`. `page` was 1, `name` was `IDOL 1`. `next` and `previous` are `{ page, name }`.

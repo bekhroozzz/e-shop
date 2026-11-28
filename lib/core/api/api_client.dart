@@ -109,8 +109,12 @@ bool _fuserUsable(String token) {
 
 final apiSessionProvider = Provider<ApiSession>((ref) => ApiSession());
 
+final dioProvider = Provider<Dio>((ref) {
+  return buildDio(ref.watch(apiSessionProvider));
+});
+
 final idolApiProvider = Provider<IdolApi>((ref) {
-  return buildIdolApi(ref.watch(apiSessionProvider));
+  return IdolApi(ref.watch(dioProvider));
 });
 
 Dio buildDio(ApiSession session, {String? baseUrl}) {
@@ -126,8 +130,6 @@ Dio buildDio(ApiSession session, {String? baseUrl}) {
   dio.interceptors.add(_SessionInterceptor(session, dio));
   return dio;
 }
-
-IdolApi buildIdolApi(ApiSession session) => IdolApi(buildDio(session));
 
 class _SessionInterceptor extends Interceptor {
   _SessionInterceptor(this.session, this.dio);

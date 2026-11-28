@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:idol/core/api/api_error.dart';
 import 'package:idol/core/api/generated/pages/models/main_page_adjacent_slide.dart';
 import 'package:idol/core/api/generated/pages/models/main_page_slide.dart';
+import 'package:idol/core/format.dart';
 import 'package:idol/core/widgets/app_loader.dart';
 import 'package:idol/features/home/presentation/home_controller.dart';
 import 'package:idol/features/home/presentation/home_screen.dart';
