@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../app_config.dart';
@@ -24,6 +27,34 @@ class ApiSession {
   /// The spec has `refreshTokenExpire` and no refresh call.
   /// Set this when that call is known. A 401 invokes it once.
   Future<String?> Function()? refreshJwt;
+
+  Future<void>? _fuserLoad;
+
+  /// Anonymous `POST /api/fuser` token. Login must not clear it.
+  Future<void> ensureFuser(Dio dio) {
+    return _fuserLoad ??= _loadFuser(dio);
+  }
+
+  Future<void> _loadFuser(Dio dio) async {
+    try {
+      final current = await readFuser();
+      if (current != null && current.isNotEmpty && _fuserUsable(current)) {
+        return;
+      }
+      final response = await dio.post<Object>(
+        '/api/fuser',
+        options: Options(extra: const {'skipSession': true}),
+      );
+      final data = response.data;
+      final token = data is Map ? data['token'] : null;
+      if (token is! String || token.isEmpty) {
+        throw ApiException(AppText.requestFailed);
+      }
+      await writeFuser(token);
+    } finally {
+      _fuserLoad = null;
+    }
+  }
 
   Future<String?> readJwt() => _read(jwtKey);
 
@@ -60,10 +91,32 @@ class ApiSession {
   }
 }
 
-Dio buildDio(ApiSession session) {
+bool _fuserUsable(String token) {
+  final parts = token.split('.');
+  if (parts.length < 2) return true;
+  try {
+    final payload = utf8.decode(
+      base64Url.decode(base64Url.normalize(parts[1])),
+    );
+    final exp = jsonDecode(payload)['exp'];
+    if (exp is! int) return true;
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    return exp > now;
+  } on FormatException {
+    return true;
+  }
+}
+
+final apiSessionProvider = Provider<ApiSession>((ref) => ApiSession());
+
+final idolApiProvider = Provider<IdolApi>((ref) {
+  return buildIdolApi(ref.watch(apiSessionProvider));
+});
+
+Dio buildDio(ApiSession session, {String? baseUrl}) {
   final dio = Dio(
     BaseOptions(
-      baseUrl: AppConfig.apiBaseUrl,
+      baseUrl: baseUrl ?? AppConfig.apiBaseUrl,
       headers: const {
         'Accept': 'application/json',
         'Content-Type': 'application/json',
@@ -87,6 +140,11 @@ class _SessionInterceptor extends Interceptor {
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
+    if (options.extra['skipSession'] == true) {
+      handler.next(options);
+      return;
+    }
+    await session.ensureFuser(dio);
     final jwt = await session.readJwt();
     if (jwt != null && jwt.isNotEmpty) {
       options.headers.putIfAbsent('Authorization', () => 'Bearer $jwt');

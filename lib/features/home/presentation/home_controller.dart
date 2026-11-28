@@ -7,9 +7,10 @@ import '../../../core/api/generated/idol_api.dart';
 import '../../../web_pages.dart';
 
 final homeLoaderProvider = Provider<Future<MainPageSlide> Function()>((ref) {
+  final api = ref.watch(idolApiProvider);
   return () async {
     try {
-      return await IdolApi(buildDio(ApiSession())).pages.getMainPageData();
+      return await api.pages.getMainPageData();
     } on DioException catch (error) {
       final parsed = error.error;
       if (parsed is ApiException) throw parsed;

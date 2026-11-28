@@ -177,7 +177,7 @@ Gift cards (`/api/giftcard/...`), virtual fitting (`/api/fitting/...` and `/api/
 
 2026-11-27, staging, no `Authorization` header. Token values are not stored here.
 
-`POST /api/fuser` returned 200. Body keys are `token` and `success`. `FuserTokenResponse` parses. The documented response header `Fuser-Token` was not present. The token is only in the body.
+`POST /api/fuser` returned 200. Body keys are `token` and `success`. `FuserTokenResponse` parses. The documented response header `Fuser-Token` was not present, and neither was `Set-Cookie`. The token is a JWT (`exp`, `fuser`, `iat`) and is only in the body. `GET /api/basket` without it returned 400; the same call with header `Fuser-Token` returned 200 and keys `basket`, `success`. The client stores that body token and sends it on later calls. Setting or clearing the bearer JWT does not remove it. The spec's logged-in scheme stays HTTP bearer (`Authorization`). This response did not set an HttpOnly cookie.
 
 `GET /api/catalog/?path=/catalog/woman/odezhda/platya/` returned 200. Top-level keys match the schema: `catalogBody`, `seo`, `breadcrumbs`, `banners`. `banners` and `catalogBody.menu` were empty lists.
 
