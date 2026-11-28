@@ -237,6 +237,16 @@ Checked on `/catalog/woman/odezhda/platya/` (baseline `total` 218, 25 cards, sor
 Saved as `test/fixtures/main_page.json`. Image URLs are the public CDN links from that response.
 
 
+## Product page
+
+2026-11-28, `GET /api/catalog/product/top-kroshe-iz-100-hlopka-id6261433100-50/` with `Fuser-Token`, no `Authorization`. Status 200. The operation in the spec has an empty `default` response and no schema, so none of these fields are generated.
+
+Top-level keys: `name`, `article`, `productSeo`, `breadcrumbs`, `labels`, `media`, `price`, `oldPrice`, `colors`, `sizes`, `city`, `description`, `preview`, `available`, `careAndConsist`, `availableShops`, `deliveries`, `productSizeMeasures`, `rating`, `dimensionGrid`, `saleSoon`, `unavailableText`, `gender`, `points`, `fit`, `active`, `sketchImage`, `etchingsImages`, `fitting`, `certificates`.
+
+On this item: `price` and `oldPrice` both 8990, `available` true, `saleSoon` false, `rating` 5, `labels` `["НОВИНКА"]`. `media` is `{ images[], video }`, not a list. A size is `{ id, name, available, country, types, choose, intSizeName, availableText }`. `careAndConsist` is `{ consist, care, careDetailed }`. `deliveries[]` is `{ name, dateFrom, dateTo, priceFrom, priceTo, code, icon, type }`. `colors[]` is `{ productId, name, hex, selected, available, url, image, availableText }`. `breadcrumbs[]` is `{ title, link }`. `unavailableText` is a sentence about subscribing when the item is gone.
+
+The same call was not compared with a rendered screen: the original app opens a blank page titled «Товар». See `docs/screens/product.md`.
+
 ## Generator input
 
 `swagger_parser` 2.4.0 does not accept `docs/api/openapi.json` as written. `tool/prepare_openapi.py` writes `build/openapi.web.json` for the generator. The source file is not edited. The generated client is the web store only: `/api/mobile`, admin, import, ESB, and market exports are not included.

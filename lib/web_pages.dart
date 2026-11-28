@@ -38,6 +38,12 @@ class AppText {
   static const sizeUnavailable = 'Размера нет';
   static const product = 'Товар';
   static const reviews = 'Отзывы';
+  static const addToCart = 'Добавить в корзину';
+  static const payAndDelivery = 'Оплата и доставка';
+  static const productSizes = 'Размеры изделия';
+  static const composition = 'Состав и уход';
+  static const article = 'Арт.';
+  static const wholeLook = 'Весь образ';
   static const checkout = 'Оформление';
   static const payment = 'Оплата';
   static const orders = 'Заказы';

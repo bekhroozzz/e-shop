@@ -1,0 +1,52 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/api/api_client.dart';
+import '../../core/api/api_error.dart';
+import '../../web_pages.dart';
+import 'product_page.dart';
+
+final productLoaderProvider =
+    Provider<Future<ProductPage> Function(String code)>((ref) {
+      final dio = ref.watch(dioProvider);
+      return (code) => loadProduct(dio, code);
+    });
+
+final productProvider =
+    AsyncNotifierProvider.family<ProductController, ProductPage, String>(
+      ProductController.new,
+      retry: (count, error) => null,
+    );
+
+class ProductController extends AsyncNotifier<ProductPage> {
+  ProductController(this.code);
+
+  final String code;
+
+  @override
+  Future<ProductPage> build() => ref.read(productLoaderProvider)(code);
+}
+
+Future<ProductPage> loadProduct(Dio dio, String code) async {
+  final path = Uri.encodeComponent(code);
+  try {
+    final response = await dio.get<Object>('/api/catalog/product/$path/');
+    final rails = await _rails(dio, path);
+    return ProductPage(details: readProduct(response.data), rails: rails);
+  } on DioException catch (error) {
+    final parsed = error.error;
+    if (parsed is ApiException) throw parsed;
+    throw ApiException(AppText.requestFailed);
+  }
+}
+
+Future<List<ProductRail>> _rails(Dio dio, String path) async {
+  try {
+    final response = await dio.get<Object>(
+      '/api/catalog/product/$path/blocks/',
+    );
+    return readRails(response.data);
+  } on DioException {
+    return const [];
+  }
+}

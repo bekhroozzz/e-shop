@@ -12,6 +12,7 @@ import '../../features/catalog/catalog_tree.dart';
 import '../../features/catalog/filters_screen.dart';
 import '../../features/catalog/search_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
+import '../../features/product/product_screen.dart';
 
 final appRouter = GoRouter(
   routes: [
@@ -107,7 +108,8 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/product/:code',
-      builder: (context, state) => const _Stub(AppText.product),
+      builder: (context, state) =>
+          ProductScreen(code: state.pathParameters['code']!),
       routes: [
         GoRoute(
           path: 'reviews',
