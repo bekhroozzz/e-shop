@@ -247,6 +247,14 @@ On this item: `price` and `oldPrice` both 8990, `available` true, `saleSoon` fal
 
 The same call was not compared with a rendered screen: the original app opens a blank page titled «Товар». See `docs/screens/product.md`.
 
+## Basket and favorites
+
+2026-11-28. `GET /api/location/detect/` without a token returns the city `{ id, fias, name }`. `POST /api/basket/add` without `User-Location-Id` answers 400 «Необходимо указать местоположение». With the detected city, adding offer `42730` returns `{ success, basket: { products, sum } }`. A line carries `basketId`, `productId`, `price`, `basePrice`, `quantity`, `name`, `picture`, `canBuy`, `additionalInfo.artnumber`, `size`, `color`, `limit`. `FullBasketDTO` also requires `recalculated`, `allProductCount` and `chosenProductCount`; those keys were absent, so the generated model is not used.
+
+`POST /api/basket/change` with `{ basketId, quantity }` raised the quantity of size M from 1 to 2. The same call for size S, whose `availableText` was «Последний», answered 400 «Нельзя изменить количество товара». `promoCode` on that call returned `promoApplied: false` and `promoError: «Промокод не действителен»`.
+
+`GET` and `POST /api/catalog/favorite-products` for a guest answered 403 `Access Denied`. The filled wishlist body was not seen.
+
 ## Generator input
 
 `swagger_parser` 2.4.0 does not accept `docs/api/openapi.json` as written. `tool/prepare_openapi.py` writes `build/openapi.web.json` for the generator. The source file is not edited. The generated client is the web store only: `/api/mobile`, admin, import, ESB, and market exports are not included.

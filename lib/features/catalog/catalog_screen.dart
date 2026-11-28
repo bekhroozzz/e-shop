@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,6 +11,7 @@ import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_loader.dart';
 import '../../core/widgets/product_card.dart';
 import '../../web_pages.dart';
+import '../cart/basket_controller.dart';
 import 'catalog_controller.dart';
 import 'catalog_query.dart';
 
@@ -368,31 +370,54 @@ Widget _pairs(List<LinkedProducts> products) {
   return Column(children: rows);
 }
 
-class _Card extends StatelessWidget {
+class _Card extends ConsumerWidget {
   const _Card({required this.product});
 
   final LinkedProducts product;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final item = product.linkedProducts.firstOrNull;
     if (item == null) return const SizedBox.shrink();
-    return GestureDetector(
-      onTap: item.code == null
-          ? null
-          : () => context.push('/product/${item.code}'),
-      child: ProductCard(
-        name: item.name,
-        price: item.price == null ? '' : formatRubles(item.price!),
-        oldPrice: item.oldPrice == null || item.oldPrice == item.price
-            ? null
-            : formatRubles(item.oldPrice!),
-        badges: [for (final label in item.labels) label.name],
-        caption: product.moreColors > 0
-            ? counted(product.moreColors, 'цвет', 'цвета', 'цветов')
-            : null,
-        image: _Photo(url: productImage(item)),
-      ),
+    final size = item.sizes.where((entry) => entry.available).firstOrNull;
+    return Stack(
+      children: [
+        GestureDetector(
+          onTap: item.code == null
+              ? null
+              : () => context.push('/product/${item.code}'),
+          child: ProductCard(
+            name: item.name,
+            price: item.price == null ? '' : formatRubles(item.price!),
+            oldPrice: item.oldPrice == null || item.oldPrice == item.price
+                ? null
+                : formatRubles(item.oldPrice!),
+            badges: [for (final label in item.labels) label.name],
+            caption: product.moreColors > 0
+                ? counted(product.moreColors, 'цвет', 'цвета', 'цветов')
+                : null,
+            image: _Photo(url: productImage(item)),
+          ),
+        ),
+        if (size != null)
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: IconButton(
+                onPressed: () => ref.read(basketProvider.notifier).add(size.id),
+                padding: EdgeInsets.zero,
+                icon: SvgPicture.asset(
+                  'assets/icons/product_plus.svg',
+                  width: 16,
+                  height: 16,
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

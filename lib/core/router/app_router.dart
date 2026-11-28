@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,6 +12,8 @@ import '../../features/catalog/catalog_screen.dart';
 import '../../features/catalog/catalog_tree.dart';
 import '../../features/catalog/filters_screen.dart';
 import '../../features/catalog/search_screen.dart';
+import '../../features/cart/basket_controller.dart';
+import '../../features/cart/cart_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/product/product_screen.dart';
 
@@ -57,7 +60,7 @@ final appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/cart',
-              builder: (context, state) => const _Stub(AppText.cart),
+              builder: (context, state) => const CartScreen(),
             ),
           ],
         ),
@@ -65,7 +68,7 @@ final appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/favorites',
-              builder: (context, state) => const _Stub(AppText.favorites),
+              builder: (context, state) => const CartScreen(wishlist: true),
             ),
           ],
         ),
@@ -197,20 +200,25 @@ final appRouter = GoRouter(
   ],
 );
 
-class AppShell extends StatelessWidget {
+class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.shell});
 
   final StatefulNavigationShell shell;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = ref.watch(basketCountProvider);
     return Scaffold(
       body: shell,
       extendBody: true,
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.only(bottom: AppSpacing.s8),
-          child: AppTabBar(index: shell.currentIndex, onTap: shell.goBranch),
+          child: AppTabBar(
+            index: shell.currentIndex,
+            cartCount: count,
+            onTap: shell.goBranch,
+          ),
         ),
       ),
     );

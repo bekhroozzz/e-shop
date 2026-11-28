@@ -44,6 +44,16 @@ class AppText {
   static const composition = 'Состав и уход';
   static const article = 'Арт.';
   static const wholeLook = 'Весь образ';
+  static const cartEmpty = 'Вы ещё не добавили\nтовары в корзину';
+  static const wishlistEmpty = 'В вашем вишлисте\nеще нет товаров';
+  static const goCatalog = 'Перейти в каталог';
+  static const novelties = 'Новинки';
+  static const wishlist = 'Вишлист';
+  static const yourOrder = 'Ваш заказ';
+  static const total = 'Итого';
+  static const enterPromo = 'Введите промокод';
+  static const goCheckout = 'Перейти к оформлению';
+  static const unavailable = 'Нет в наличии';
   static const checkout = 'Оформление';
   static const payment = 'Оплата';
   static const orders = 'Заказы';

@@ -1,8 +1,10 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
@@ -10,6 +12,7 @@ import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_loader.dart';
 import '../../core/widgets/product_card.dart';
 import '../../web_pages.dart';
+import '../cart/basket_controller.dart';
 import 'product_controller.dart';
 import 'product_page.dart';
 
@@ -40,18 +43,29 @@ class ProductScreen extends ConsumerWidget {
   }
 }
 
-class _ProductBody extends StatefulWidget {
+class _ProductBody extends ConsumerStatefulWidget {
   const _ProductBody({required this.page});
 
   final ProductPage page;
 
   @override
-  State<_ProductBody> createState() => _ProductBodyState();
+  ConsumerState<_ProductBody> createState() => _ProductBodyState();
 }
 
-class _ProductBodyState extends State<_ProductBody> {
+class _ProductBodyState extends ConsumerState<_ProductBody> {
   final _rails = <String, GlobalKey>{};
   final _open = <String>{};
+  int? _sizeId;
+  String? _notice;
+
+  @override
+  void initState() {
+    super.initState();
+    _sizeId = widget.page.details.sizes
+        .where((size) => size.available && size.id != null)
+        .firstOrNull
+        ?.id;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -99,7 +113,14 @@ class _ProductBodyState extends State<_ProductBody> {
               ],
             ),
           ),
-          _ActionBar(details: details),
+          _ActionBar(
+            details: details,
+            notice: _notice,
+            onAdd: _sizeId == null
+                ? null
+                : () => ref.read(basketProvider.notifier).add(_sizeId!),
+            onFavorite: _favorite,
+          ),
         ],
       ),
     );
@@ -110,6 +131,30 @@ class _ProductBodyState extends State<_ProductBody> {
       if (rail.title == AppText.wholeLook) return rail.title;
     }
     return null;
+  }
+
+  Future<void> _favorite() async {
+    final color = widget.page.details.colors
+        .where((item) => item.selected && item.productId != null)
+        .firstOrNull;
+    final id = color?.productId;
+    if (id == null) return;
+    try {
+      await ref
+          .read(dioProvider)
+          .post<Object>(
+            '/api/catalog/favorite-products',
+            queryParameters: {'ids[]': id},
+          );
+    } on DioException catch (error) {
+      final parsed = error.error;
+      if (!mounted) return;
+      setState(() {
+        _notice = parsed is ApiException
+            ? parsed.message
+            : AppText.requestFailed;
+      });
+    }
   }
 
   void _scrollToLook() {
@@ -455,9 +500,17 @@ class _Rail extends StatelessWidget {
 }
 
 class _ActionBar extends StatelessWidget {
-  const _ActionBar({required this.details});
+  const _ActionBar({
+    required this.details,
+    required this.notice,
+    required this.onAdd,
+    required this.onFavorite,
+  });
 
   final ProductDetails details;
+  final String? notice;
+  final VoidCallback? onAdd;
+  final VoidCallback onFavorite;
 
   @override
   Widget build(BuildContext context) {
@@ -551,20 +604,22 @@ class _ActionBar extends StatelessWidget {
               const SizedBox(height: AppSpacing.s8),
               Text(details.unavailableText, style: AppTextStyles.textS),
             ],
+            if (notice != null) ...[
+              const SizedBox(height: AppSpacing.s8),
+              Text(notice!, style: AppTextStyles.textS),
+            ],
             const SizedBox(height: AppSpacing.s12),
             Row(
               children: [
                 Expanded(
                   child: _BarButton(
                     label: AppText.addToCart,
-                    // The original product screen stayed blank, so this tap
-                    // is not sent anywhere yet.
-                    onPressed: details.canBuy ? () {} : null,
+                    onPressed: details.canBuy ? onAdd : null,
                   ),
                 ),
                 const SizedBox(width: AppSpacing.s4),
                 _IconHit(
-                  onPressed: () {},
+                  onPressed: onFavorite,
                   filled: true,
                   child: SvgPicture.asset(
                     'assets/icons/product_heart.svg',

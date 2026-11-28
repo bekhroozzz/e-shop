@@ -62,11 +62,13 @@ class ProductDetails {
 
 class ProductColor {
   const ProductColor({
+    required this.productId,
     required this.name,
     required this.hex,
     required this.selected,
   });
 
+  final int? productId;
   final String name;
   final String? hex;
   final bool selected;
@@ -74,11 +76,13 @@ class ProductColor {
 
 class ProductSize {
   const ProductSize({
+    required this.id,
     required this.name,
     required this.available,
     required this.note,
   });
 
+  final int? id;
   final String name;
   final bool available;
   final String note;
@@ -189,6 +193,7 @@ List<ProductColor> _colors(Object? value) {
     for (final item in value)
       if (item is Map)
         ProductColor(
+          productId: _int(item['productId']),
           name: _string(item['name']),
           hex: item['hex'] is String ? item['hex'] as String : null,
           selected: item['selected'] == true,
@@ -202,6 +207,7 @@ List<ProductSize> _sizes(Object? value) {
     for (final item in value)
       if (item is Map && _string(item['name']).isNotEmpty)
         ProductSize(
+          id: _int(item['id']),
           name: _string(item['name']),
           available: item['available'] != false,
           note: _string(item['availableText']),
