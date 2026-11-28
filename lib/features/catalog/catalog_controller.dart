@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
@@ -161,25 +164,50 @@ class SearchClient {
   }
 }
 
-final searchHistoryProvider = NotifierProvider<SearchHistory, List<String>>(
-  SearchHistory.new,
-);
+final searchHistoryProvider =
+    AsyncNotifierProvider<SearchHistory, List<String>>(SearchHistory.new);
 
-class SearchHistory extends Notifier<List<String>> {
+/// The original keeps "ВЫ ИСКАЛИ" after the process is killed.
+class SearchHistory extends AsyncNotifier<List<String>> {
+  static const _key = 'search_history';
+  final _storage = const FlutterSecureStorage();
+
   @override
-  List<String> build() => const [];
-
-  void add(String query) {
-    final text = query.trim();
-    if (text.isEmpty) return;
-    state = [
-      text,
-      for (final item in state)
-        if (item.toLowerCase() != text.toLowerCase()) item,
-    ].take(8).toList();
+  Future<List<String>> build() async {
+    final raw = await _storage.read(key: _key);
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      return [
+        for (final item in decoded)
+          if (item is String && item.trim().isNotEmpty) item,
+      ];
+    } on FormatException {
+      return const [];
+    }
   }
 
-  void clear() => state = const [];
+  Future<void> add(String query) async {
+    final next = rememberQuery(state.value ?? const [], query);
+    state = AsyncData(next);
+    await _storage.write(key: _key, value: jsonEncode(next));
+  }
+
+  Future<void> clear() async {
+    state = const AsyncData([]);
+    await _storage.delete(key: _key);
+  }
+}
+
+List<String> rememberQuery(List<String> history, String query) {
+  final text = query.trim();
+  if (text.isEmpty) return history;
+  return [
+    text,
+    for (final item in history)
+      if (item.toLowerCase() != text.toLowerCase()) item,
+  ].take(8).toList();
 }
 
 final popularProvider = FutureProvider<List<LinkedProducts>>((ref) {

@@ -8,6 +8,7 @@ import '../widgets/app_tab_bar.dart';
 import '../widgets/widget_catalog.dart';
 import '../../features/catalog/catalog_query.dart';
 import '../../features/catalog/catalog_screen.dart';
+import '../../features/catalog/catalog_tree.dart';
 import '../../features/catalog/filters_screen.dart';
 import '../../features/catalog/search_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
@@ -26,7 +27,7 @@ final appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/catalog',
-              builder: (context, state) => const CatalogScreen(),
+              builder: (context, state) => const CatalogTreeScreen(),
               routes: [
                 GoRoute(
                   path: 'search',

@@ -10,6 +10,8 @@ class AppTabBar extends StatelessWidget {
   final int index;
   final ValueChanged<int> onTap;
 
+  static const pillKey = Key('tab-bar-pill');
+
   static const _items = [
     (AppText.home, 'assets/icons/tab_home.svg'),
     (AppText.catalog, 'assets/icons/tab_catalog.svg'),
@@ -20,46 +22,74 @@ class AppTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      heightFactor: 1,
-      child: Container(
-        width: AppSpacing.tabBarWidth,
-        padding: const EdgeInsets.all(AppSpacing.s4),
-        decoration: BoxDecoration(
-          color: AppColors.tabBar,
-          borderRadius: BorderRadius.circular(AppRadius.tabBar),
-        ),
-        child: Row(
-          children: [
-            for (var i = 0; i < _items.length; i++)
-              Expanded(
-                child: Semantics(
-                  button: true,
-                  selected: i == index,
-                  label: _items[i].$1,
-                  child: GestureDetector(
-                    onTap: () => onTap(i),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppSpacing.s8,
+    final safe = MediaQuery.paddingOf(context).bottom;
+    final bottom = safe > AppSpacing.tabBarBottom
+        ? safe
+        : AppSpacing.tabBarBottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottom),
+      child: Center(
+        heightFactor: 1,
+        child: Container(
+          key: pillKey,
+          width: AppSpacing.tabBarWidth,
+          height: AppSpacing.tabBarHeight,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
+          decoration: BoxDecoration(
+            color: AppColors.tabBar,
+            borderRadius: BorderRadius.circular(AppRadius.tabBar),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < _items.length; i++)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: i == index,
+                    label: _items[i].$1,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onTap(i),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.s4,
+                        ),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: i == index ? AppColors.tabSelected : null,
+                            borderRadius: BorderRadius.circular(
+                              AppRadius.tabItem,
+                            ),
+                            border: i == index
+                                ? Border.all(color: AppColors.tabSelectedBorder)
+                                : null,
+                          ),
+                          child: Center(
+                            child: SizedBox(
+                              width: AppSpacing.tabIcon,
+                              height: AppSpacing.tabIcon,
+                              child: Center(
+                                // Loose constraints: a tight width scales the SVG up to the cell.
+                                child: SvgPicture.asset(
+                                  _items[i].$2,
+                                  colorFilter: ColorFilter.mode(
+                                    i == index
+                                        ? AppColors.textPrimary
+                                        : AppColors.textInversion,
+                                    BlendMode.srcIn,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                      decoration: i == index
-                          ? BoxDecoration(
-                              color: AppColors.tabSelected,
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.tabItem,
-                              ),
-                              border: Border.all(
-                                color: AppColors.tabSelectedBorder,
-                              ),
-                            )
-                          : null,
-                      child: SvgPicture.asset(_items[i].$2),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

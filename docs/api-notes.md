@@ -204,7 +204,25 @@ Also on this body, not compared field by field with the generated models: `sort`
 
 `POST /api/catalog/` with `{ sort, order, page, filter: { color_group: ["1"] } }` returned 200 for the root catalog (`seo.h1` `Каталог`, `seo.url` `/catalog/?color_group[]=1&sort=new&order=desc`). The same body with query `path=/catalog/woman/odezhda/platya/` still returned the root catalog. A section stays in place only on `GET /api/catalog/?path=` when the path string itself contains the query: `/catalog/woman/odezhda/platya/?color_group[]=1&sort=new&order=desc` answered `Женские платья красного цвета`. A price object `{ from, to }` is not in the spec's filter oneOf, but `GET` with `price[from]=10000&price[to]=20000` inside `path` returned 200 and echoed `from` / `to` on the range filter.
 
-`GET` with `page=2` or `PAGEN_1=2` inside that path returned `pagination.current` 1. `/page/2/` returned 404. The next-page parameter is still unknown.
+`GET` with `page=2` or `PAGEN_1=2` inside that path returned `pagination.current` 1 and the same first product as page 1. `showAllPages=Y` as a sibling query also left `current` at 1 and `n` at 25. `POST` body `{ "page": 2 }` with `path=/catalog/woman/odezhda/platya/` stayed on page 1 of the dresses. `/page/2/` returned 404. The site HTML for that section has no `page` query, no `PAGEN`, and no next-page href. How to request page 2 is not in the spec or in these responses.
+
+Checked on `/catalog/woman/odezhda/platya/` (baseline `total` 218, 25 cards, sort `default/desc`), 2026-11-28:
+
+| Request inside `path` | `total` | What came back |
+| --- | --- | --- |
+| `size_group[]=s` | 178 | `checked` on S. URL keeps the query. |
+| `collection[]=10777` (Распродажа) | 218 | Not checked. URL drops the query. |
+| `constituents_group[]=alpaka` | 1 | `checked` on альпака. |
+| `color_group[]=1` | 14 | `checked` on Красный. URL becomes `/krasnyy/`. |
+| `price[from]=10000&price[to]=20000` | 104 | Range `from`/`to` echo 10000 and 20000. |
+| `sort=new&order=desc` | 218 | Selected sort stays `default/desc`. URL drops the query. |
+| `available[]=delivery` | 198 | `checked` on «Доступны для доставки». This list value is how delivery availability turns on. There is no switch field. |
+| `available[]=pickup` | 176 | `checked` on «Доступны для самовывоза». |
+| `/catalog/?q=idol` and `/catalog/woman/?q=idol` | 3390 and 2722 | `q` is dropped. `h1` is the unfiltered section. `GET /api/search/?q=idol` returns `count` 3, `sections` empty, three `LinkedProducts`. That call has no gender parameter. |
+
+`POST` body `{ "sort": "price", "order": "asc" }` does select that sort, and the response URL is `/catalog/?sort=price&order=asc` for the whole catalog. The section `path` on that POST is not kept.
+
+`GET /api/menu` returned 200 with keys `left`, `right`, `banners`, matching `MainMenuResponse`. `left` roots with `code` `woman` and `man`, plus `Лукбуки` at `/lookbooks/`. Children use `title`, `detailPageUrl`, `depthLevel`, `menuItems`. Woman banners are `{ type, mobileImage, desktopImage, url }` with no title.
 
 `FilterTagItem` on the dresses page also has `selected` (boolean). A range filter carries `min`, `max`, `from`, `to` on the object, not in `items`. List items carry `title`, `value`, `checked`, and for color `hexCode`. Those keys are outside the generated `AbstractFilterView` and `FilterTagItem` fields; the client reads them from the leftover map.
 

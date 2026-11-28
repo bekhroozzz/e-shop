@@ -67,8 +67,14 @@ abstract final class AppSpacing {
   static const s32 = 32.0;
   static const s40 = 40.0;
 
-  /// Width of the floating tab bar component.
+  /// Floating tab bar from the redesign frame (pill 280×48, icons 24).
   static const tabBarWidth = 280.0;
+  static const tabBarHeight = 48.0;
+  static const tabIcon = 24.0;
+
+  /// Pill-to-screen-edge gap on the 402×874 frame. The home indicator
+  /// sits inside this gap, so use the larger of this and the safe area.
+  static const tabBarBottom = 31.0;
 
   /// Home frame sizes that are not spacing variables.
   static const navBarHeight = 54.0;
@@ -77,6 +83,11 @@ abstract final class AppSpacing {
   static const bannerHeight = 480.0;
   static const heroAspect = 402 / 874;
   static const productCardWidth = 194.0;
+
+  /// Catalog-tab cards on the 1080-wide original (429×519 px).
+  static const menuCardWidth = 155.0;
+  static const menuCardHeight = 187.0;
+  static const menuLabelWidth = 140.0;
 }
 
 abstract final class AppRadius {

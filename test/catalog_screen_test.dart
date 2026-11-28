@@ -7,9 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:idol/core/api/api_error.dart';
 import 'package:idol/core/api/generated/catalog/models/catalog_page_response.dart';
 import 'package:idol/core/widgets/app_loader.dart';
+import 'package:idol/core/api/generated/menu/models/main_menu_response.dart';
 import 'package:idol/features/catalog/catalog_controller.dart';
 import 'package:idol/features/catalog/catalog_query.dart';
 import 'package:idol/features/catalog/catalog_screen.dart';
+import 'package:idol/features/catalog/catalog_tree.dart';
 import 'package:idol/web_pages.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -69,6 +71,47 @@ void main() {
       readFacets(body).where((item) => item.code == 'price'),
       hasLength(1),
     );
+  });
+
+  test('a repeated search query stays first and is capped', () {
+    final once = rememberQuery(const ['платье'], 'idol');
+    expect(once, ['idol', 'платье']);
+    expect(rememberQuery(once, 'IDOL'), ['IDOL', 'платье']);
+    expect(rememberQuery(const [], '  '), isEmpty);
+  });
+
+  test('catalog tabs are women, men, and lookbooks', () {
+    final menu = MainMenuResponse.fromJson({
+      'left': [
+        {
+          'title': 'Женщинам',
+          'code': 'woman',
+          'detailPageUrl': '/catalog/woman/',
+          'depthLevel': 1,
+          'menuItems': [
+            {
+              'title': 'Одежда',
+              'detailPageUrl': '/catalog/woman/odezhda/',
+              'depthLevel': 2,
+            },
+          ],
+        },
+        {
+          'title': 'Мужчинам',
+          'code': 'man',
+          'detailPageUrl': '/catalog/man/',
+          'depthLevel': 1,
+        },
+        {'title': 'Лукбуки', 'detailPageUrl': '/lookbooks/', 'depthLevel': 1},
+        {'title': 'Новинки', 'detailPageUrl': '/catalog/new/', 'depthLevel': 1},
+      ],
+      'right': [],
+    });
+    expect(catalogTabs(menu).map((item) => item.title).toList(), [
+      'Женщинам',
+      'Мужчинам',
+      'Лукбуки',
+    ]);
   });
 
   test('search elements are linked product cards', () {
@@ -140,5 +183,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ЖЕНСКИЕ ПЛАТЬЯ'), findsOneWidget);
     expect(find.text('ПЛАТЬЕ'), findsNothing);
+  });
+
+  testWidgets('catalog tab lists sections from the menu', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          menuProvider.overrideWith((ref) async {
+            return MainMenuResponse.fromJson({
+              'left': [
+                {
+                  'title': 'Женщинам',
+                  'code': 'woman',
+                  'detailPageUrl': '/catalog/woman/',
+                  'depthLevel': 1,
+                  'menuItems': [
+                    {
+                      'title': 'Новинки',
+                      'detailPageUrl': '/catalog/new/woman/',
+                      'depthLevel': 2,
+                    },
+                    {
+                      'title': 'Одежда',
+                      'detailPageUrl': '/catalog/woman/odezhda/',
+                      'depthLevel': 2,
+                      'menuItems': [
+                        {
+                          'title': 'Платья',
+                          'detailPageUrl': '/catalog/woman/odezhda/platya/',
+                          'depthLevel': 3,
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+              'right': [],
+            });
+          }),
+        ],
+        child: const MaterialApp(home: Scaffold(body: CatalogTreeScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('ЖЕНЩИНАМ'), findsOneWidget);
+    expect(find.text('НОВИНКИ'), findsOneWidget);
+    expect(find.text('ПЛАТЬЯ'), findsOneWidget);
   });
 }

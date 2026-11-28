@@ -37,7 +37,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final history = ref.watch(searchHistoryProvider);
+    final history = ref.watch(searchHistoryProvider).value ?? const <String>[];
     return ColoredBox(
       color: AppColors.backgroundBase,
       child: Column(
