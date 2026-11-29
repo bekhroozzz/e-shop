@@ -18,6 +18,7 @@ import '../../features/cart/wishlist_controller.dart';
 import '../../features/cart/cart_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/product/product_screen.dart';
+import '../../features/profile/profile_screen.dart';
 
 final appRouter = GoRouter(
   routes: [
@@ -78,7 +79,7 @@ final appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/profile',
-              builder: (context, state) => const _ProfileStub(),
+              builder: (context, state) => const ProfileScreen(),
             ),
           ],
         ),
@@ -193,6 +194,7 @@ final appRouter = GoRouter(
       builder: (context, state) => WebViewScreen(
         title: state.uri.queryParameters['title'] ?? '',
         path: state.uri.queryParameters['path'] ?? '/',
+        short: state.uri.queryParameters['short'] == 'true',
       ),
     ),
     GoRoute(
@@ -282,39 +284,6 @@ class _Stub extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.s16),
           child: Text(title, style: AppTextStyles.h1),
-        ),
-      ),
-    );
-  }
-}
-
-class _ProfileStub extends StatelessWidget {
-  const _ProfileStub();
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: AppColors.backgroundBase,
-      child: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.s16),
-          children: [
-            const Text(AppText.profile, style: AppTextStyles.h1),
-            const SizedBox(height: AppSpacing.s16),
-            for (final page in webPages)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(page.title, style: AppTextStyles.textM),
-                onTap: () {
-                  context.push(
-                    Uri(
-                      path: '/webview',
-                      queryParameters: {'title': page.title, 'path': page.path},
-                    ).toString(),
-                  );
-                },
-              ),
-          ],
         ),
       ),
     );

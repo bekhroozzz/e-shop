@@ -6,10 +6,16 @@ import 'app_config.dart';
 import 'web_pages.dart';
 
 class WebViewScreen extends StatefulWidget {
-  const WebViewScreen({super.key, required this.title, required this.path});
+  const WebViewScreen({
+    super.key,
+    required this.title,
+    required this.path,
+    this.short = false,
+  });
 
   final String title;
   final String path;
+  final bool short;
 
   @override
   State<WebViewScreen> createState() => _WebViewScreenState();
@@ -50,7 +56,11 @@ class _WebViewScreenState extends State<WebViewScreen> {
         ),
       );
 
-    final initial = pageUrl(AppConfig.apiBaseUrl, widget.path);
+    final initial = pageUrl(
+      AppConfig.apiBaseUrl,
+      widget.path,
+      short: widget.short,
+    );
     if (opensInWebView(_base, initial)) {
       _controller.loadRequest(initial);
     } else {

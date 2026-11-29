@@ -200,6 +200,24 @@ String? productImage(Product2 product) {
   return set.first.src;
 }
 
+/// Live cards put `[]` in `templateLayout.vert_image`. The generated union
+/// then matches nothing and the whole page fails.
+Map<String, Object?> catalogJson(Map data) {
+  final json = data.map((key, value) => MapEntry('$key', value));
+  final body = json['catalogBody'];
+  if (body is! Map) return json;
+  final mapped = body.map((key, value) => MapEntry('$key', value));
+  final products = mapped['products'];
+  if (products is List) {
+    mapped['products'] = [
+      for (final card in products)
+        if (card is Map) _linkedMap(card),
+    ];
+  }
+  json['catalogBody'] = mapped;
+  return json;
+}
+
 /// Suggest `elements` are `LinkedProducts`, not the spec's `Product`.
 List<LinkedProducts> readLinkedList(Object? value) {
   if (value is! List) return const [];

@@ -16,16 +16,23 @@ class CatalogView {
   const CatalogView({
     required this.selection,
     required this.page,
+    required this.sectionTitle,
     this.refreshing = false,
   });
 
   final CatalogSelection selection;
   final CatalogPageResponse page;
+
+  /// Title of the section the user opened. Tag filters do not replace it.
+  /// Nullable so a hot reload of an older instance does not crash the list.
+  final String? sectionTitle;
   final bool refreshing;
 
   List<LinkedProducts> get products => page.catalogBody.products ?? const [];
 
   String get title {
+    final kept = sectionTitle;
+    if (kept != null && kept.isNotEmpty) return kept;
     final seo = page.seo;
     return seo is SeoData2 ? seo.h1 ?? '' : '';
   }
@@ -33,10 +40,16 @@ class CatalogView {
 
 final catalogLoaderProvider =
     Provider<Future<CatalogPageResponse> Function(String path)>((ref) {
-      final api = ref.watch(idolApiProvider);
+      final dio = ref.watch(dioProvider);
       return (path) async {
         try {
-          return await api.catalog.getCatalogPath(path: path);
+          final response = await dio.get<Object>(
+            '/api/catalog/',
+            queryParameters: {'path': path},
+          );
+          final data = response.data;
+          if (data is! Map) throw ApiException(AppText.requestFailed);
+          return CatalogPageResponse.fromJson(catalogJson(data));
         } on DioException catch (error) {
           final parsed = error.error;
           if (parsed is ApiException) throw parsed;
@@ -65,10 +78,16 @@ class CatalogController extends AsyncNotifier<CatalogView> {
     final current = state.value;
     if (current != null) {
       state = AsyncData(
-        CatalogView(selection: selection, page: current.page, refreshing: true),
+        CatalogView(
+          selection: selection,
+          page: current.page,
+          sectionTitle: current.sectionTitle,
+          refreshing: true,
+        ),
       );
     }
-    state = await AsyncValue.guard(() => _load(selection));
+    final kept = current?.sectionTitle;
+    state = await AsyncValue.guard(() => _load(selection, sectionTitle: kept));
   }
 
   Future<void> openSection(String url) {
@@ -80,11 +99,22 @@ class CatalogController extends AsyncNotifier<CatalogView> {
     return apply(CatalogSelection(path: path, q: state.value?.selection.q));
   }
 
-  Future<CatalogView> _load(CatalogSelection selection) async {
+  Future<CatalogView> _load(
+    CatalogSelection selection, {
+    String? sectionTitle,
+  }) async {
     final page = await ref.read(catalogLoaderProvider)(
       catalogRequestPath(selection),
     );
-    return CatalogView(selection: selection, page: page);
+    final seo = page.seo;
+    final h1 = seo is SeoData2 ? seo.h1 ?? '' : '';
+    return CatalogView(
+      selection: selection,
+      page: page,
+      sectionTitle: sectionTitle != null && sectionTitle.isNotEmpty
+          ? sectionTitle
+          : h1,
+    );
   }
 }
 

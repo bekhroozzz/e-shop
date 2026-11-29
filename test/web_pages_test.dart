@@ -11,6 +11,10 @@ void main() {
       pageUrl(base, '/shops/').toString(),
       'https://test01.idol.ru/shops/',
     );
+    expect(
+      pageUrl(base, '/shops/', short: true).toString(),
+      'https://test01.idol.ru/shops/?short=true',
+    );
   });
 
   test('only the base host stays in the webview', () {

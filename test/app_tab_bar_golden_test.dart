@@ -32,6 +32,40 @@ void main() {
     );
   });
 
+  testWidgets('the active circle rolls toward the new tab', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(402, 800);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final index = ValueNotifier(0);
+    addTearDown(index.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: const SizedBox.shrink(),
+          bottomNavigationBar: ValueListenableBuilder<int>(
+            valueListenable: index,
+            builder: (context, value, _) =>
+                AppTabBar(index: value, onTap: (_) {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final start = tester.getTopLeft(find.byKey(AppTabBar.indicatorKey)).dx;
+
+    index.value = 4;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 160));
+    final mid = tester.getTopLeft(find.byKey(AppTabBar.indicatorKey)).dx;
+    expect(mid, greaterThan(start + 20));
+
+    await tester.pumpAndSettle();
+    final end = tester.getTopLeft(find.byKey(AppTabBar.indicatorKey)).dx;
+    expect(end, greaterThan(mid));
+  });
+
   testWidgets('a taller system bar lifts the pill above the design gap', (
     tester,
   ) async {
@@ -45,7 +79,12 @@ void main() {
 double _viewHeight(WidgetTester tester) =>
     tester.view.physicalSize.height / tester.view.devicePixelRatio;
 
-Future<void> _pump(WidgetTester tester, {required double bottom}) async {
+Future<void> _pump(
+  WidgetTester tester, {
+  required double bottom,
+  int index = 0,
+  bool settle = true,
+}) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(402, 800);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -62,9 +101,9 @@ Future<void> _pump(WidgetTester tester, {required double bottom}) async {
       },
       home: Scaffold(
         body: const SizedBox.shrink(),
-        bottomNavigationBar: AppTabBar(index: 0, onTap: (_) {}),
+        bottomNavigationBar: AppTabBar(index: index, onTap: (_) {}),
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) await tester.pumpAndSettle();
 }

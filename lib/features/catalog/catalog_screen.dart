@@ -7,14 +7,19 @@ import '../../core/api/api_error.dart';
 import '../../core/api/generated/catalog/models/linked_products.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_badge.dart';
 import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_loader.dart';
-import '../../core/widgets/product_card.dart';
 import '../../web_pages.dart';
 import '../cart/basket_controller.dart';
 import '../cart/size_sheet.dart';
 import 'catalog_controller.dart';
 import 'catalog_query.dart';
+
+/// Photo frame from the catalog grid (165×216).
+const _photoAspect = 165 / 216;
+
+enum _CatalogLayout { mosaic, large, compact }
 
 class CatalogScreen extends ConsumerWidget {
   const CatalogScreen({
@@ -73,7 +78,7 @@ class _CatalogBody extends ConsumerStatefulWidget {
 }
 
 class _CatalogBodyState extends ConsumerState<_CatalogBody> {
-  var _oneColumn = false;
+  var _layout = _CatalogLayout.mosaic;
 
   @override
   Widget build(BuildContext context) {
@@ -89,9 +94,15 @@ class _CatalogBodyState extends ConsumerState<_CatalogBody> {
           _Bar(
             title: view.title,
             showBack: widget.showBack,
-            oneColumn: _oneColumn,
+            layout: _layout,
             onBack: () => context.pop(),
-            onLayout: () => setState(() => _oneColumn = !_oneColumn),
+            onLayout: () => setState(() {
+              _layout = switch (_layout) {
+                _CatalogLayout.mosaic => _CatalogLayout.large,
+                _CatalogLayout.large => _CatalogLayout.compact,
+                _CatalogLayout.compact => _CatalogLayout.mosaic,
+              };
+            }),
             onFilters: () {
               context.push(
                 Uri(
@@ -103,24 +114,27 @@ class _CatalogBodyState extends ConsumerState<_CatalogBody> {
           ),
           _Tags(scope: widget.scope, view: view),
           Expanded(
-            child: Stack(
-              children: [
-                ListView(
-                  padding: EdgeInsets.only(
-                    bottom: AppSpacing.tabBarHeight + bottom,
-                  ),
-                  children: _blocks(view, _oneColumn),
-                ),
-                if (view.refreshing)
-                  const Align(
-                    alignment: Alignment.topCenter,
-                    child: LinearProgressIndicator(
-                      minHeight: 2,
-                      color: AppColors.controlPrimary,
-                      backgroundColor: AppColors.controlTertiary,
+            child: ClipRect(
+              child: Stack(
+                children: [
+                  ListView(
+                    clipBehavior: Clip.hardEdge,
+                    padding: EdgeInsets.only(
+                      bottom: AppSpacing.tabBarHeight + bottom,
                     ),
+                    children: _blocks(view, _layout),
                   ),
-              ],
+                  if (view.refreshing)
+                    const Align(
+                      alignment: Alignment.topCenter,
+                      child: LinearProgressIndicator(
+                        minHeight: 2,
+                        color: AppColors.controlPrimary,
+                        backgroundColor: AppColors.controlTertiary,
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ],
@@ -179,7 +193,7 @@ class _Bar extends StatelessWidget {
   const _Bar({
     required this.title,
     required this.showBack,
-    required this.oneColumn,
+    required this.layout,
     required this.onBack,
     required this.onLayout,
     required this.onFilters,
@@ -187,7 +201,7 @@ class _Bar extends StatelessWidget {
 
   final String title;
   final bool showBack;
-  final bool oneColumn;
+  final _CatalogLayout layout;
   final VoidCallback onBack;
   final VoidCallback onLayout;
   final VoidCallback onFilters;
@@ -196,45 +210,86 @@ class _Bar extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: AppSpacing.navBarHeight,
-      child: Row(
-        children: [
-          _IconTap(icon: Icons.arrow_back, onTap: showBack ? onBack : null),
-          Expanded(
-            child: Text(
-              title.toUpperCase(),
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.h3,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Row(
+              children: [
+                if (showBack)
+                  _NavIcon(
+                    asset: 'assets/icons/product_back.svg',
+                    onTap: onBack,
+                    label: 'Назад',
+                  )
+                else
+                  const SizedBox(width: AppSpacing.tabIcon),
+                const Spacer(),
+                _NavIcon(
+                  key: ValueKey('catalog-layout-${layout.name}'),
+                  asset: _layoutAsset(layout),
+                  onTap: onLayout,
+                  label: 'Вид',
+                ),
+                const SizedBox(width: AppSpacing.s20),
+                _NavIcon(
+                  asset: 'assets/icons/catalog_filter.svg',
+                  onTap: onFilters,
+                  label: AppText.filterTitle,
+                ),
+              ],
             ),
-          ),
-          _IconTap(
-            icon: oneColumn ? Icons.crop_square : Icons.grid_view,
-            onTap: onLayout,
-          ),
-          _IconTap(icon: Icons.tune, onTap: onFilters),
-        ],
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 68),
+              child: Text(
+                title.toUpperCase(),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.textM.copyWith(
+                  height: 16 / 12,
+                  fontVariations: const [FontVariation.weight(500)],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _IconTap extends StatelessWidget {
-  const _IconTap({required this.icon, required this.onTap});
+String _layoutAsset(_CatalogLayout layout) {
+  return switch (layout) {
+    _CatalogLayout.mosaic => 'assets/icons/catalog_view_mosaic.svg',
+    _CatalogLayout.large => 'assets/icons/catalog_view_large.svg',
+    _CatalogLayout.compact => 'assets/icons/catalog_view_compact.svg',
+  };
+}
 
-  final IconData icon;
-  final VoidCallback? onTap;
+class _NavIcon extends StatelessWidget {
+  const _NavIcon({
+    super.key,
+    required this.asset,
+    required this.onTap,
+    required this.label,
+  });
+
+  final String asset;
+  final VoidCallback onTap;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      onPressed: onTap,
-      constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-      padding: EdgeInsets.zero,
-      icon: Icon(
-        icon,
-        size: AppSpacing.tabIcon,
-        color: onTap == null ? AppColors.backgroundBase : AppColors.textPrimary,
+    return Semantics(
+      button: true,
+      label: label,
+      child: IconButton(
+        onPressed: onTap,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 24, height: 44),
+        icon: SvgPicture.asset(asset, width: 24, height: 24, fit: BoxFit.fill),
       ),
     );
   }
@@ -250,47 +305,49 @@ class _Tags extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tags = readTags(view.page.catalogBody);
     if (tags.isEmpty) return const SizedBox.shrink();
-    return SizedBox(
-      height: 44,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
-        itemCount: tags.length,
-        separatorBuilder: (context, index) =>
-            const SizedBox(width: AppSpacing.s16),
-        itemBuilder: (context, index) {
-          final tag = tags[index];
-          return InkWell(
-            onTap: view.refreshing
-                ? null
-                : () => ref
-                      .read(catalogProvider(scope).notifier)
-                      .openSection(tag.url),
-            child: Center(
-              child: Text(
-                tag.title.toUpperCase(),
-                style:
-                    (tag.selected
-                            ? AppTextStyles.textMSemibold
-                            : AppTextStyles.textM)
-                        .copyWith(
-                          color: tag.selected
-                              ? AppColors.textPrimary
-                              : AppColors.textSecondary,
-                        ),
+    return Padding(
+      padding: const EdgeInsets.only(
+        top: AppSpacing.s8,
+        bottom: AppSpacing.s16,
+      ),
+      child: SizedBox(
+        height: 24,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
+          itemCount: tags.length,
+          separatorBuilder: (context, index) =>
+              const SizedBox(width: AppSpacing.s20),
+          itemBuilder: (context, index) {
+            final tag = tags[index];
+            return InkWell(
+              onTap: view.refreshing
+                  ? null
+                  : () => ref
+                        .read(catalogProvider(scope).notifier)
+                        .openSection(tag.url),
+              child: Center(
+                child: Text(
+                  tag.title.toUpperCase(),
+                  style: tag.selected
+                      ? AppTextStyles.textS.copyWith(
+                          fontVariations: const [FontVariation.weight(600)],
+                        )
+                      : AppTextStyles.textS,
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
 }
 
-List<Widget> _blocks(CatalogView view, bool oneColumn) {
+List<Widget> _blocks(CatalogView view, _CatalogLayout layout) {
   final products = view.products;
   if (products.isEmpty) return const [SizedBox(height: AppSpacing.s40)];
-  if (oneColumn) {
+  if (layout == _CatalogLayout.large) {
     return [
       for (final product in products)
         Padding(
@@ -298,12 +355,13 @@ List<Widget> _blocks(CatalogView view, bool oneColumn) {
             AppSpacing.s20,
             0,
             AppSpacing.s20,
-            AppSpacing.s20,
+            AppSpacing.s8,
           ),
           child: _Card(product: product),
         ),
     ];
   }
+  if (layout == _CatalogLayout.compact) return _compactRows(products);
   final templates = view.page.catalogBody.templates;
   final pattern = templates == null || templates.isEmpty
       ? const [(view: 'eight', amount: 4)]
@@ -324,12 +382,7 @@ List<Widget> _blocks(CatalogView view, bool oneColumn) {
       for (final product in chunk) {
         blocks.add(
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.s20,
-              0,
-              AppSpacing.s20,
-              AppSpacing.s20,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
             child: _Card(product: product),
           ),
         );
@@ -341,17 +394,39 @@ List<Widget> _blocks(CatalogView view, bool oneColumn) {
   return blocks;
 }
 
+List<Widget> _compactRows(List<LinkedProducts> products) {
+  final rows = <Widget>[];
+  for (var i = 0; i < products.length; i += 3) {
+    Widget cell(int index) {
+      if (index >= products.length) return const SizedBox.shrink();
+      return _Card(product: products[index], compact: true);
+    }
+
+    rows.add(
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: cell(i)),
+            const SizedBox(width: AppSpacing.s8),
+            Expanded(child: cell(i + 1)),
+            const SizedBox(width: AppSpacing.s8),
+            Expanded(child: cell(i + 2)),
+          ],
+        ),
+      ),
+    );
+  }
+  return rows;
+}
+
 Widget _pairs(List<LinkedProducts> products) {
   final rows = <Widget>[];
   for (var i = 0; i < products.length; i += 2) {
     rows.add(
       Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.s20,
-          0,
-          AppSpacing.s20,
-          AppSpacing.s20,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -371,54 +446,41 @@ Widget _pairs(List<LinkedProducts> products) {
 }
 
 class _Card extends ConsumerWidget {
-  const _Card({required this.product});
+  const _Card({required this.product, this.compact = false});
 
   final LinkedProducts product;
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final item = product.linkedProducts.firstOrNull;
     if (item == null) return const SizedBox.shrink();
-    final card = ProductCard(
-      name: item.name,
-      price: item.price == null ? '' : formatRubles(item.price!),
-      oldPrice: item.oldPrice == null || item.oldPrice == item.price
-          ? null
-          : formatRubles(item.oldPrice!),
-      badges: [for (final label in item.labels) label.name],
-      caption: product.moreColors > 0
-          ? counted(product.moreColors, 'цвет', 'цвета', 'цветов')
-          : null,
-      image: _Photo(url: productImage(item)),
-    );
     final canAdd = item.sizes.any((size) => size.available);
-    return Stack(
-      children: [
-        GestureDetector(
-          onTap: item.code == null
-              ? null
-              : () => context.push('/product/${item.code}'),
-          child: card,
-        ),
-        if (canAdd)
-          Positioned(
-            right: 0,
-            bottom: 0,
-            child: SizedBox(
-              width: 44,
-              height: 44,
-              child: IconButton(
-                onPressed: () => _pickSize(context, ref),
-                padding: EdgeInsets.zero,
-                icon: SvgPicture.asset(
-                  'assets/icons/product_plus.svg',
-                  width: 16,
-                  height: 16,
-                ),
-              ),
+    final photo = _Photo(url: productImage(item));
+    return GestureDetector(
+      onTap: item.code == null
+          ? null
+          : () => context.push('/product/${item.code}'),
+      child: compact
+          ? _CompactPhoto(
+              photo: photo,
+              canAdd: canAdd,
+              onAdd: () => _pickSize(context, ref),
+            )
+          : _DetailedCard(
+              name: item.name,
+              price: item.price == null ? '' : formatRubles(item.price!),
+              oldPrice: item.oldPrice == null || item.oldPrice == item.price
+                  ? null
+                  : formatRubles(item.oldPrice!),
+              badges: [for (final label in item.labels) label.name],
+              caption: product.moreColors > 0
+                  ? counted(product.moreColors, 'цвет', 'цвета', 'цветов')
+                  : null,
+              photo: photo,
+              canAdd: canAdd,
+              onAdd: () => _pickSize(context, ref),
             ),
-          ),
-      ],
     );
   }
 
@@ -437,6 +499,197 @@ class _Card extends ConsumerWidget {
     if (!context.mounted || id == null) return;
     await ref.read(basketProvider.notifier).add(id);
   }
+}
+
+class _DetailedCard extends StatelessWidget {
+  const _DetailedCard({
+    required this.name,
+    required this.price,
+    required this.badges,
+    required this.photo,
+    required this.canAdd,
+    required this.onAdd,
+    this.oldPrice,
+    this.caption,
+  });
+
+  final String name;
+  final String price;
+  final String? oldPrice;
+  final List<String> badges;
+  final String? caption;
+  final Widget photo;
+  final bool canAdd;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.s16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AspectRatio(
+            aspectRatio: _photoAspect,
+            child: ColoredBox(
+              color: AppColors.backgroundSecondary,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  photo,
+                  if (badges.isNotEmpty)
+                    Positioned(
+                      left: AppSpacing.s12,
+                      top: AppSpacing.s12,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [for (final badge in badges) AppBadge(badge)],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.s8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name.toUpperCase(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.cardNameXs,
+                    ),
+                    const SizedBox(height: AppSpacing.s2),
+                    Row(
+                      children: [
+                        Text(price, style: AppTextStyles.cardNameXs),
+                        if (oldPrice != null) ...[
+                          const SizedBox(width: AppSpacing.s4),
+                          Text(
+                            oldPrice!,
+                            style: AppTextStyles.cardNameXs.copyWith(
+                              color: AppColors.textPrimaryDisabled,
+                              decoration: TextDecoration.lineThrough,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (caption != null) ...[
+                      const SizedBox(height: AppSpacing.s2),
+                      Text(
+                        caption!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.cardNameXs.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (canAdd)
+                SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: IconButton(
+                    onPressed: onAdd,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 20,
+                      height: 20,
+                    ),
+                    icon: SvgPicture.asset(
+                      'assets/icons/product_plus.svg',
+                      width: 16,
+                      height: 16,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CompactPhoto extends StatelessWidget {
+  const _CompactPhoto({
+    required this.photo,
+    required this.canAdd,
+    required this.onAdd,
+  });
+
+  final Widget photo;
+  final bool canAdd;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.s8),
+      child: AspectRatio(
+        aspectRatio: _photoAspect,
+        child: ColoredBox(
+          color: AppColors.backgroundSecondary,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              photo,
+              if (canAdd)
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: GestureDetector(
+                    onTap: onAdd,
+                    behavior: HitTestBehavior.opaque,
+                    child: const Padding(
+                      padding: EdgeInsets.all(AppSpacing.s4),
+                      child: ClipRect(
+                        child: RepaintBoundary(
+                          child: CustomPaint(
+                            size: Size(16, 16),
+                            painter: _ContrastPlusPainter(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// White plus composited with difference, so it flips against the photo.
+class _ContrastPlusPainter extends CustomPainter {
+  const _ContrastPlusPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.saveLayer(
+      Offset.zero & size,
+      Paint()..blendMode = BlendMode.difference,
+    );
+    canvas.scale(size.width / 16, size.height / 16);
+    final bar = Paint()..color = const Color(0xFFFFFFFF);
+    canvas.drawRect(const Rect.fromLTRB(7.66667, 4, 8.33333, 12), bar);
+    canvas.drawRect(const Rect.fromLTRB(4, 7.66667, 12, 8.33333), bar);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _Photo extends StatelessWidget {

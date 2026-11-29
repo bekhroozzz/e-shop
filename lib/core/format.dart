@@ -8,6 +8,16 @@ String formatRubles(int value) {
   return '$buffer ₽';
 }
 
+String formatPoints(num value) {
+  final digits = value.round().toString();
+  final buffer = StringBuffer();
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(' ');
+    buffer.write(digits[i]);
+  }
+  return '$buffer Б';
+}
+
 /// Russian noun after a number: один товар, два товара, пять товаров.
 String counted(int value, String one, String few, String many) {
   final mod10 = value % 10;

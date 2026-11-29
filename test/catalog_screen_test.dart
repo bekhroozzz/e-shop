@@ -73,6 +73,46 @@ void main() {
     );
   });
 
+  test('a card with an empty template image still parses', () {
+    final page = CatalogPageResponse.fromJson(
+      catalogJson({
+        'catalogBody': {
+          'products': [
+            {
+              'linkedProducts': [
+                {
+                  'id': 1,
+                  'name': 'юбка',
+                  'article': 'a',
+                  'images': <String, Object?>{},
+                  'url': '/product/a/',
+                  'price': 16990,
+                  'labels': <Object?>[],
+                  'color': {
+                    'id': 1,
+                    'name': 'черный',
+                    'hex': '#000',
+                    'sort': 1,
+                  },
+                  'videoFirst': false,
+                  'sizes': <Object?>[],
+                  'selected': true,
+                  'templateLayout': {'vert_image': <Object?>[]},
+                },
+              ],
+              'linkedColors': <Object?>[],
+              'moreColors': 0,
+            },
+          ],
+        },
+      }),
+    );
+    expect(
+      page.catalogBody.products!.single.linkedProducts.single.name,
+      'юбка',
+    );
+  });
+
   test('a repeated search query stays first and is capped', () {
     final once = rememberQuery(const ['платье'], 'idol');
     expect(once, ['idol', 'платье']);
@@ -230,4 +270,111 @@ void main() {
     expect(find.text('НОВИНКИ'), findsOneWidget);
     expect(find.text('ПЛАТЬЯ'), findsOneWidget);
   });
+
+  testWidgets('a category tag filters in place and the layout cycles', (
+    tester,
+  ) async {
+    final paths = <String>[];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          catalogLoaderProvider.overrideWith((ref) {
+            return (path) async {
+              paths.add(path);
+              final blouse = path.contains('bluzy');
+              return CatalogPageResponse.fromJson(
+                jsonDecode(
+                  jsonEncode(
+                    _page(
+                      h1: blouse ? 'Блузы' : 'Одежда',
+                      product: blouse ? 'блуза из вискозы' : 'юбка',
+                      blouseSelected: blouse,
+                    ),
+                  ),
+                ) as Map<String, Object?>,
+              );
+            };
+          }),
+        ],
+        child: const MaterialApp(home: Scaffold(body: CatalogScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('ОДЕЖДА'), findsOneWidget);
+    expect(find.text('ЮБКА'), findsOneWidget);
+
+    await tester.tap(find.text('БЛУЗЫ'));
+    await tester.pumpAndSettle();
+    expect(paths.last, '/catalog/woman/odezhda/bluzy/');
+    expect(find.text('ОДЕЖДА'), findsOneWidget);
+    expect(find.text('БЛУЗА ИЗ ВИСКОЗЫ'), findsOneWidget);
+
+    expect(find.byKey(const ValueKey('catalog-layout-mosaic')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('catalog-layout-mosaic')));
+    await tester.pump();
+    expect(find.text('БЛУЗА ИЗ ВИСКОЗЫ'), findsOneWidget);
+    expect(find.byKey(const ValueKey('catalog-layout-large')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('catalog-layout-large')));
+    await tester.pump();
+    expect(find.text('БЛУЗА ИЗ ВИСКОЗЫ'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('catalog-layout-compact')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('catalog-layout-compact')));
+    await tester.pump();
+    expect(find.text('БЛУЗА ИЗ ВИСКОЗЫ'), findsOneWidget);
+  });
+}
+
+Map<String, Object?> _page({
+  required String h1,
+  required String product,
+  required bool blouseSelected,
+}) {
+  return {
+    'catalogBody': {
+      'products': [
+        {
+          'linkedProducts': [
+            {
+              'id': 1,
+              'name': product,
+              'article': 'a',
+              'images': <String, Object?>{},
+              'url': '/product/a/',
+              'price': 16990,
+              'labels': <Object?>[],
+              'color': {'id': 1, 'name': 'черный', 'hex': '#000', 'sort': 1},
+              'videoFirst': false,
+              'sizes': [
+                {'id': 2, 'name': 'S', 'available': true, 'availableText': ''},
+              ],
+              'selected': true,
+              'code': 'a',
+            },
+          ],
+          'linkedColors': <Object?>[],
+          'moreColors': 0,
+        },
+      ],
+      'tags': [
+        {
+          'selected': !blouseSelected,
+          'title': 'Все',
+          'url': '/woman/odezhda/',
+          'count': 0,
+        },
+        {
+          'selected': blouseSelected,
+          'title': 'Блузы',
+          'url': '/woman/odezhda/bluzy/',
+          'count': 0,
+        },
+      ],
+    },
+    'seo': {'h1': h1},
+  };
 }

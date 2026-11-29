@@ -50,6 +50,9 @@ abstract final class AppColors {
   static const tabSelected = Color(0xB3FFFFFF);
   static const tabSelectedBorder = Color(0x66FFFFFF);
 
+  /// Loyalty card fill on the profile frame. Not on the Colors board.
+  static const loyaltyCard = Color(0xFFF3F3F3);
+
   /// Top scrim on the home hero. From the first-screen frame.
   static const heroScrim = Color(0xFF0D2F30);
   static const heroScrimClear = Color(0x000D2F30);
@@ -88,6 +91,11 @@ abstract final class AppSpacing {
   static const menuCardWidth = 155.0;
   static const menuCardHeight = 187.0;
   static const menuLabelWidth = 140.0;
+
+  /// Loyalty card on the profile frame.
+  static const loyaltyWidth = 300.0;
+  static const loyaltyHeight = 180.0;
+  static const loyaltyQr = 140.0;
 }
 
 abstract final class AppRadius {
@@ -95,6 +103,7 @@ abstract final class AppRadius {
   static const scroll = 4.0;
   static const tabBar = 40.0;
   static const tabItem = 30.0;
+  static const card = 16.0;
 }
 
 abstract final class AppShadows {
@@ -175,6 +184,14 @@ abstract final class AppTextStyles {
     color: AppColors.textPrimary,
   );
 
+  /// Figma Card/Name XS on the catalog grid.
+  static const cardNameXs = TextStyle(
+    fontFamily: family,
+    fontSize: 8,
+    height: 10 / 8,
+    fontVariations: [FontVariation.weight(400)],
+    color: AppColors.textPrimary,
+  );
   static const cardNameS = TextStyle(
     fontFamily: family,
     fontSize: 10,
@@ -223,6 +240,30 @@ abstract final class AppTextStyles {
     fontVariations: [FontVariation.weight(500)],
     color: AppColors.textPrimary,
   );
+  static const loyaltyPercent = TextStyle(
+    fontFamily: family,
+    fontSize: 30,
+    height: 24 / 30,
+    letterSpacing: 1.8,
+    fontVariations: [FontVariation.weight(300)],
+    color: AppColors.controlPrimary,
+  );
+  static const loyaltyPercentMark = TextStyle(
+    fontFamily: family,
+    fontSize: 12,
+    height: 18 / 12,
+    letterSpacing: 0.72,
+    fontVariations: [FontVariation.weight(600)],
+    color: AppColors.controlPrimary,
+  );
+  static const loyaltyPoints = TextStyle(
+    fontFamily: family,
+    fontSize: 16,
+    height: 24 / 16,
+    fontVariations: [FontVariation.weight(700)],
+    color: AppColors.textPrimary,
+  );
+
   static const buttonL = TextStyle(
     fontFamily: family,
     fontSize: 12,

@@ -13,12 +13,18 @@ class AppButton extends StatelessWidget {
     required this.onPressed,
     this.view = AppButtonView.primary,
     this.loading = false,
+    this.small = false,
+    this.expand = false,
+    this.icon,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final AppButtonView view;
   final bool loading;
+  final bool small;
+  final bool expand;
+  final Widget? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -36,13 +42,15 @@ class AppButton extends StatelessWidget {
           overlayColor: const WidgetStatePropertyAll(Color(0x00000000)),
           splashFactory: NoSplash.splashFactory,
           elevation: const WidgetStatePropertyAll(0),
-          padding: const WidgetStatePropertyAll(
+          padding: WidgetStatePropertyAll(
             EdgeInsets.symmetric(
-              horizontal: AppSpacing.s32,
-              vertical: AppSpacing.s8,
+              horizontal: small ? AppSpacing.s24 : AppSpacing.s32,
+              vertical: small ? AppSpacing.s12 : AppSpacing.s8,
             ),
           ),
-          minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
+          minimumSize: WidgetStatePropertyAll(
+            Size(expand ? double.infinity : 0, 40),
+          ),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(
@@ -53,11 +61,30 @@ class AppButton extends StatelessWidget {
         ),
         child: loading
             ? AppLoader(size: 16, color: foreground)
-            : Text(
-                label.toUpperCase(),
-                style: AppTextStyles.buttonL.copyWith(color: foreground),
-              ),
+            : _label(foreground),
       ),
+    );
+  }
+
+  Widget _label(Color foreground) {
+    final text = Text(
+      label.toUpperCase(),
+      style: (small ? AppTextStyles.buttonS : AppTextStyles.buttonL).copyWith(
+        color: foreground,
+      ),
+    );
+    final mark = icon;
+    if (mark == null) return text;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ColorFiltered(
+          colorFilter: ColorFilter.mode(foreground, BlendMode.srcIn),
+          child: SizedBox.square(dimension: AppSpacing.s12, child: mark),
+        ),
+        const SizedBox(width: AppSpacing.s8),
+        text,
+      ],
     );
   }
 

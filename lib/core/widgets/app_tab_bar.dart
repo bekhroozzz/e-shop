@@ -20,7 +20,7 @@ final chromeHiddenProvider = NotifierProvider<ChromeHidden, bool>(
   ChromeHidden.new,
 );
 
-class AppTabBar extends StatelessWidget {
+class AppTabBar extends StatefulWidget {
   const AppTabBar({
     super.key,
     required this.index,
@@ -33,6 +33,47 @@ class AppTabBar extends StatelessWidget {
   final int cartCount;
 
   static const pillKey = Key('tab-bar-pill');
+  static const indicatorKey = Key('tab-bar-indicator');
+
+  @override
+  State<AppTabBar> createState() => _AppTabBarState();
+}
+
+class _AppTabBarState extends State<AppTabBar>
+    with SingleTickerProviderStateMixin {
+  static const _duration = Duration(milliseconds: 320);
+
+  late final AnimationController _move;
+  late double _from;
+  late int _to;
+
+  @override
+  void initState() {
+    super.initState();
+    _from = widget.index.toDouble();
+    _to = widget.index;
+    _move = AnimationController(vsync: this, duration: _duration, value: 1);
+  }
+
+  @override
+  void didUpdateWidget(AppTabBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index == widget.index) return;
+    _from = _position;
+    _to = widget.index;
+    _move.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _move.dispose();
+    super.dispose();
+  }
+
+  double get _position {
+    final t = Curves.easeInOutCubic.transform(_move.value);
+    return _from + (_to - _from) * t;
+  }
 
   static const _items = [
     (AppText.home, 'assets/icons/tab_home.svg'),
@@ -53,7 +94,7 @@ class AppTabBar extends StatelessWidget {
       child: Center(
         heightFactor: 1,
         child: Container(
-          key: pillKey,
+          key: AppTabBar.pillKey,
           width: AppSpacing.tabBarWidth,
           height: AppSpacing.tabBarHeight,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
@@ -61,78 +102,94 @@ class AppTabBar extends StatelessWidget {
             color: AppColors.tabBar,
             borderRadius: BorderRadius.circular(AppRadius.tabBar),
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < _items.length; i++)
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: i == index,
-                    label: _items[i].$1,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => onTap(i),
-                      child: Center(
-                        child: Container(
-                          width: AppSpacing.tabBarHeight,
-                          height: AppSpacing.tabBarHeight,
-                          alignment: Alignment.center,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return AnimatedBuilder(
+                animation: _move,
+                builder: (context, _) {
+                  final pos = _position;
+                  final slot = constraints.maxWidth / _items.length;
+                  final left =
+                      slot * pos + (slot - AppSpacing.tabBarHeight) / 2;
+                  final active = pos.round().clamp(0, _items.length - 1);
+                  return Stack(
+                    children: [
+                      Positioned(
+                        key: AppTabBar.indicatorKey,
+                        left: left,
+                        top: 0,
+                        width: AppSpacing.tabBarHeight,
+                        height: AppSpacing.tabBarHeight,
+                        child: const DecoratedBox(
                           decoration: BoxDecoration(
-                            color: i == index ? AppColors.tabSelected : null,
+                            color: AppColors.tabSelected,
                             shape: BoxShape.circle,
-                            border: i == index
-                                ? Border.all(color: AppColors.tabSelectedBorder)
-                                : null,
-                          ),
-                          child: SizedBox(
-                            width: AppSpacing.tabIcon,
-                            height: AppSpacing.tabIcon,
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                SvgPicture.asset(
-                                  _items[i].$2,
-                                  colorFilter: ColorFilter.mode(
-                                    i == index
-                                        ? AppColors.textPrimary
-                                        : AppColors.textInversion,
-                                    BlendMode.srcIn,
-                                  ),
-                                ),
-                                if (i == 2 && cartCount > 0)
-                                  Positioned(
-                                    left: 5,
-                                    right: 5,
-                                    top: 9,
-                                    bottom: 6,
-                                    child: Center(
-                                      child: Text(
-                                        '$cartCount',
-                                        maxLines: 1,
-                                        style: TextStyle(
-                                          fontFamily: AppTextStyles.family,
-                                          fontSize: 7,
-                                          height: 8 / 7,
-                                          fontVariations: const [
-                                            FontVariation.weight(600),
-                                          ],
-                                          color: i == index
-                                              ? AppColors.textPrimary
-                                              : AppColors.textInversion,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                              ],
+                            border: Border.fromBorderSide(
+                              BorderSide(color: AppColors.tabSelectedBorder),
                             ),
                           ),
                         ),
                       ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var i = 0; i < _items.length; i++)
+                            Expanded(child: _tab(i, i == active)),
+                        ],
+                      ),
+                    ],
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tab(int index, bool selected) {
+    final color = selected ? AppColors.textPrimary : AppColors.textInversion;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: _items[index].$1,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => widget.onTap(index),
+        child: Center(
+          child: SizedBox(
+            width: AppSpacing.tabIcon,
+            height: AppSpacing.tabIcon,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                SvgPicture.asset(
+                  _items[index].$2,
+                  colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+                ),
+                if (index == 2 && widget.cartCount > 0)
+                  Positioned(
+                    left: 5,
+                    right: 5,
+                    top: 9,
+                    bottom: 6,
+                    child: Center(
+                      child: Text(
+                        '${widget.cartCount}',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontFamily: AppTextStyles.family,
+                          fontSize: 7,
+                          height: 8 / 7,
+                          fontVariations: const [FontVariation.weight(600)],
+                          color: color,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

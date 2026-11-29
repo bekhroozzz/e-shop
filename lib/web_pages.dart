@@ -21,6 +21,21 @@ class AppText {
   static const cart = 'Корзина';
   static const favorites = 'Избранное';
   static const profile = 'Профиль';
+  static const cabinet = 'Личный кабинет';
+  static const signIn = 'Войти / зарегистрироваться';
+  static const logout = 'Выйти';
+  static const helpSection = 'Помощь';
+  static const contactsSection = 'Контакты';
+  static const cityMoscow = 'Москва и область';
+  static const myOrders = 'Мои заказы';
+  static const deliveryAndPayment = 'Доставка и оплата';
+  static const aboutCompany = 'О компании';
+  static const loyaltyPrompt =
+      'Чтобы оплачивать покупки бонусами войдите или зарегистрируйтесь в программе лояльности';
+  static const telegram = 'Напишите в Telegram';
+  static const telegramShort = 'Написать в Telegram';
+  static const callPhone = 'Позвонить по телефону';
+  static const writeMail = 'Написать на почту Help@idol.ru';
   static const search = 'Поиск';
   static const searchHint = 'Поиск по каталогу';
   static const youSearched = 'Вы искали';
@@ -77,7 +92,7 @@ class AppText {
   static const auth = 'Вход';
   static const personalData = 'Личные данные';
   static const loyalty = 'Лояльность';
-  static const myCard = 'Моя карта';
+  static const myCard = 'My card';
   static const mailing = 'Рассылки';
   static const notifications = 'Уведомления';
   static const push = 'Пуш-уведомления';
@@ -123,8 +138,21 @@ const webPages = <WebPage>[
   WebPage(AppText.about, AppText.contacts, '/contacts/'),
 ];
 
-Uri pageUrl(String apiBaseUrl, String path) =>
-    Uri.parse(apiBaseUrl).resolve(path);
+Uri pageUrl(String apiBaseUrl, String path, {bool short = false}) {
+  final uri = Uri.parse(apiBaseUrl).resolve(path);
+  if (!short) return uri;
+  return uri.replace(
+    queryParameters: {...uri.queryParameters, 'short': 'true'},
+  );
+}
+
+/// Profile info pages open the site inside the app, with the short layout.
+String profileWebLocation(String title, String path) {
+  return Uri(
+    path: '/webview',
+    queryParameters: {'title': title, 'path': path, 'short': 'true'},
+  ).toString();
+}
 
 bool opensInWebView(Uri base, Uri target) {
   final scheme = target.scheme;

@@ -1,0 +1,77 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:idol/core/api/api_client.dart';
+import 'package:idol/core/api/generated/loyalty/models/customer_info_response.dart';
+import 'package:idol/core/theme/app_theme.dart';
+import 'package:idol/features/profile/profile_controller.dart';
+import 'package:idol/features/profile/profile_screen.dart';
+import 'package:idol/web_pages.dart';
+import 'package:material_ui/material_ui.dart';
+
+void main() {
+  test('no token is the guest cabinet', () async {
+    final container = ProviderContainer(
+      overrides: [apiSessionProvider.overrideWithValue(ApiSession.memory())],
+    );
+    addTearDown(container.dispose);
+    expect(await container.read(cabinetProvider.future), isNull);
+  });
+
+  test('profile pages keep the short query', () {
+    expect(profileWebLocation('Магазины', '/shops/'), contains('short=true'));
+  });
+
+  testWidgets('guest profile offers sign-in and a web page', (tester) async {
+    String? opened;
+    await tester.pumpWidget(
+      _app(
+        ProfileView(
+          cabinet: null,
+          onSignIn: () {},
+          onLogout: () {},
+          onWeb: (title, path) => opened = path,
+          onRoute: (_) {},
+          onExternal: (_) {},
+        ),
+      ),
+    );
+
+    expect(find.text('ЛИЧНЫЙ КАБИНЕТ'), findsOneWidget);
+    expect(find.text('ВОЙТИ / ЗАРЕГИСТРИРОВАТЬСЯ'), findsOneWidget);
+    await tester.tap(find.text('МАГАЗИНЫ'));
+    expect(opened, '/shops/');
+  });
+
+  testWidgets('signed-in profile shows the card and logout', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        ProfileView(
+          cabinet: const Cabinet(
+            name: 'Анна',
+            loyalty: CustomerInfoResponse(
+              charge: 5,
+              points: 14800,
+              cardNumber: '100',
+            ),
+          ),
+          onSignIn: () {},
+          onLogout: () {},
+          onWeb: (_, _) {},
+          onRoute: (_) {},
+          onExternal: (_) {},
+        ),
+      ),
+    );
+
+    expect(find.text('АННА'), findsOneWidget);
+    expect(find.text('5'), findsOneWidget);
+    expect(find.text('14 800 Б'), findsOneWidget);
+    expect(find.text('ВЫЙТИ'), findsOneWidget);
+    expect(find.text('ВОЙТИ / ЗАРЕГИСТРИРОВАТЬСЯ'), findsNothing);
+    expect(find.text('ЛИЧНЫЕ ДАННЫЕ'), findsOneWidget);
+  });
+}
+
+Widget _app(Widget home) {
+  return MaterialApp(theme: AppTheme.light, home: home);
+}
