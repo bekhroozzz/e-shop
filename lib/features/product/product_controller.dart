@@ -24,7 +24,10 @@ class ProductController extends AsyncNotifier<ProductPage> {
   final String code;
 
   @override
-  Future<ProductPage> build() => ref.read(productLoaderProvider)(code);
+  Future<ProductPage> build() {
+    ref.watch(cityProvider);
+    return ref.read(productLoaderProvider)(code);
+  }
 }
 
 Future<ProductPage> loadProduct(Dio dio, String code) async {
@@ -32,11 +35,77 @@ Future<ProductPage> loadProduct(Dio dio, String code) async {
   try {
     final response = await dio.get<Object>('/api/catalog/product/$path/');
     final rails = await _rails(dio, path);
-    return ProductPage(details: readProduct(response.data), rails: rails);
+    final details = readProduct(response.data);
+    final fit = await _fit(dio, path);
+    final deliveries = await _options(dio, path);
+    return ProductPage(
+      details: _withExtras(details, fit, deliveries),
+      rails: rails,
+    );
   } on DioException catch (error) {
     final parsed = error.error;
     if (parsed is ApiException) throw parsed;
     throw ApiException(AppText.requestFailed);
+  }
+}
+
+ProductDetails _withExtras(
+  ProductDetails details,
+  ProductFit? fit,
+  List<ProductDelivery>? deliveries,
+) {
+  final nextFit = fit == null || fit.isEmpty ? details.fit : fit;
+  final nextDeliveries = deliveries == null || deliveries.isEmpty
+      ? details.deliveries
+      : deliveries;
+  if (identical(nextFit, details.fit) &&
+      identical(nextDeliveries, details.deliveries)) {
+    return details;
+  }
+  return ProductDetails(
+    name: details.name,
+    article: details.article,
+    description: details.description,
+    labels: details.labels,
+    images: details.images,
+    price: details.price,
+    oldPrice: details.oldPrice,
+    colors: details.colors,
+    sizes: details.sizes,
+    available: details.available,
+    saleSoon: details.saleSoon,
+    unavailableText: details.unavailableText,
+    consist: details.consist,
+    care: details.care,
+    deliveries: nextDeliveries,
+    shops: details.shops,
+    rating: details.rating,
+    points: details.points,
+    cityName: details.cityName,
+    fit: nextFit,
+    careSteps: details.careSteps,
+  );
+}
+
+Future<ProductFit?> _fit(Dio dio, String path) async {
+  try {
+    final response = await dio.get<Object>(
+      '/api/catalog/product/$path/sketches-sizes',
+    );
+    return readFit(response.data);
+  } on DioException {
+    return null;
+  }
+}
+
+Future<List<ProductDelivery>?> _options(Dio dio, String path) async {
+  try {
+    final response = await dio.get<Object>(
+      '/api/catalog/product/$path/delivery/',
+    );
+    return readDeliveries(response.data);
+  } on DioException {
+    return null;
   }
 }
 

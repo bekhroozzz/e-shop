@@ -122,6 +122,45 @@ bool _fuserUsable(String token) {
 
 final apiSessionProvider = Provider<ApiSession>((ref) => ApiSession());
 
+class AppCity {
+  const AppCity({
+    required this.id,
+    required this.name,
+    this.fias,
+    this.chosen = false,
+  });
+
+  final int id;
+  final String name;
+  final String? fias;
+
+  /// True after the user picks a city. Until then the product response wins.
+  final bool chosen;
+}
+
+class CityController extends Notifier<AppCity> {
+  @override
+  AppCity build() {
+    final session = ref.read(apiSessionProvider);
+    return AppCity(
+      id: session.locationId,
+      name: 'Москва и область',
+      fias: session.locationFiasId,
+    );
+  }
+
+  void select({required int id, required String name, String? fias}) {
+    final session = ref.read(apiSessionProvider);
+    session.locationId = id;
+    session.locationFiasId = fias;
+    state = AppCity(id: id, name: name, fias: fias, chosen: true);
+  }
+}
+
+final cityProvider = NotifierProvider<CityController, AppCity>(
+  CityController.new,
+);
+
 final dioProvider = Provider<Dio>((ref) {
   return buildDio(ref.watch(apiSessionProvider));
 });

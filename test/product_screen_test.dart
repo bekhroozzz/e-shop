@@ -58,9 +58,56 @@ void main() {
     expect(details.discount, 31);
     expect(details.canBuy, isTrue);
     expect(details.sizes[1].available, isFalse);
-    expect(details.shops, ['МореМолл']);
+    expect(details.shops.single.name, 'МореМолл');
     expect(details.deliveries.single.price, 0);
     expect(details.rating, 5);
+  });
+
+  test('reads garment measures and the size chart', () {
+    final fit = readFit({
+      'sketchImage': 'https://example.test/sketch.jpg',
+      'productSizeMeasures': [
+        {
+          'sizeName': 'S',
+          'measures': [
+            {'name': 'Длина изделия', 'value': '103,4', 'sketchNumber': 1},
+          ],
+        },
+      ],
+      'dimensionGrid': {
+        'note': 'рост – 170 см.',
+        'grid': [
+          {
+            'sizeName': 'S',
+            'measures': [
+              {'name': 'RU', 'value': '44'},
+            ],
+          },
+        ],
+      },
+    });
+
+    expect(fit.sketch, 'https://example.test/sketch.jpg');
+    expect(fit.sizes.single.measures.single.value, '103,4');
+    expect(fit.chart.note, 'рост – 170 см.');
+    expect(fit.chart.columns, ['S']);
+    expect(fit.chart.rows.single.values, ['44']);
+  });
+
+  test('reads a delivery date and a free store pickup', () {
+    final deliveries = readDeliveries([
+      {
+        'name': 'Самовывоз из магазина',
+        'dateFrom': '2026-11-29T00:00:00+03:00',
+        'priceFrom': 0,
+        'type': 'omni',
+        'icon': 'https://example.test/self.svg',
+      },
+    ]);
+
+    expect(deliveries.single.store, isTrue);
+    expect(deliveries.single.price, 0);
+    expect(deliveries.single.date, isNotNull);
   });
 
   test('a sold-out or soon item cannot be bought', () {
@@ -116,7 +163,14 @@ void main() {
                   'sort': 0,
                 },
                 'videoFirst': false,
-                'sizes': [],
+                'sizes': [
+                  {
+                    'id': 9,
+                    'name': 'S',
+                    'available': true,
+                    'availableText': 'Последний',
+                  },
+                ],
                 'selected': true,
                 'templateLayout': {'vert_image': 'not-an-image-set'},
                 'code': 'jeans',
@@ -134,6 +188,8 @@ void main() {
     expect(rails.single.items.single.code, 'jeans');
     expect(rails.single.items.single.price, 4990);
     expect(rails.single.items.single.image, 'https://example.test/j.jpg');
+    expect(rails.single.items.single.sizes.single.name, 'S');
+    expect(rails.single.items.single.sizes.single.id, 9);
   });
 
   testWidgets('shows a loader', (tester) async {
@@ -247,6 +303,155 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('opened-cart'), findsOneWidget);
   });
+
+  testWidgets('header stays clear over the photo, then shows logo and cart', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        () async => ProductPage(
+          details: readProduct({
+            'name': 'топ',
+            'price': 1000,
+            'available': true,
+          }),
+          rails: [
+            for (var i = 0; i < 3; i++)
+              ProductRail(
+                title: 'ряд $i',
+                items: [
+                  RailItem(
+                    code: '$i',
+                    name: 'вещь',
+                    price: 1,
+                    oldPrice: null,
+                    image: null,
+                    badges: const [],
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.bySemanticsLabel(AppText.back), findsOneWidget);
+    expect(find.byKey(const Key('product-header-logo')), findsNothing);
+    expect(find.byKey(const Key('product-header')), findsNothing);
+
+    await tester.drag(find.byType(ListView).first, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+
+    expect(find.bySemanticsLabel(AppText.back), findsOneWidget);
+    expect(find.byKey(const Key('product-header-logo')), findsOneWidget);
+    expect(
+      tester.widget<ColoredBox>(find.byKey(const Key('product-header'))).color,
+      const Color(0xFFFFFFFF),
+    );
+
+    await tester.tap(find.bySemanticsLabel(AppText.cart));
+    await tester.pumpAndSettle();
+    expect(find.text('opened-cart'), findsOneWidget);
+  });
+
+  testWidgets('a recommendation plus picks a size, a tap opens the product', (
+    tester,
+  ) async {
+    final added = <int>[];
+    await tester.pumpWidget(
+      _app(
+        () async => ProductPage(
+          details: readProduct({
+            'name': 'топ',
+            'price': 1000,
+            'available': true,
+          }),
+          rails: [
+            ProductRail(
+              title: 'Рекомендуем',
+              items: [
+                RailItem(
+                  code: 'jeans',
+                  name: 'джинсы',
+                  price: 4990,
+                  oldPrice: null,
+                  image: null,
+                  badges: const [],
+                  sizes: const [
+                    ProductSize(id: 9, name: 'S', available: true, note: ''),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+        basket: () => _RecordingBasket(added),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, -2500));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('rail-add-jeans')));
+    await tester.tap(find.byKey(const Key('rail-add-jeans')));
+    await tester.pumpAndSettle();
+    expect(find.text(AppText.chooseSize.toUpperCase()), findsOneWidget);
+    await tester.tap(find.text('S'));
+    await tester.pumpAndSettle();
+    expect(added, [9]);
+
+    await tester.ensureVisible(find.text('ДЖИНСЫ'));
+    await tester.tap(find.text('ДЖИНСЫ'));
+    await tester.pumpAndSettle();
+    expect(find.text('product-jeans'), findsOneWidget);
+  });
+
+  testWidgets('whole look scrolls to its block', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        () async => ProductPage(
+          details: readProduct({
+            'name': 'топ',
+            'price': 1000,
+            'available': true,
+          }),
+          rails: [
+            ProductRail(
+              title: AppText.wholeLook,
+              items: [
+                RailItem(
+                  code: 'jeans',
+                  name: 'джинсы',
+                  price: 1,
+                  oldPrice: null,
+                  image: null,
+                  badges: const [],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final link = find.widgetWithText(
+      TextButton,
+      AppText.wholeLook.toUpperCase(),
+    );
+    await tester.ensureVisible(link);
+    await tester.pumpAndSettle();
+    final before = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .pixels;
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+    final after = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .pixels;
+    expect(after, greaterThan(before));
+  });
 }
 
 Widget _app(
@@ -262,6 +467,11 @@ Widget _app(
       GoRoute(
         path: '/cart',
         builder: (context, state) => const Text('opened-cart'),
+      ),
+      GoRoute(
+        path: '/product/:code',
+        builder: (context, state) =>
+            Text('product-${state.pathParameters['code']}'),
       ),
     ],
   );

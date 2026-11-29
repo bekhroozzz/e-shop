@@ -1,3 +1,4 @@
+﻿import 'package:flutter/rendering.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,15 +7,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_badge.dart';
 import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_loader.dart';
-import '../../core/widgets/product_card.dart';
 import '../../web_pages.dart';
 import '../cart/basket.dart';
 import '../cart/basket_controller.dart';
 import '../cart/wishlist_controller.dart';
 import '../cart/size_sheet.dart';
 import 'product_controller.dart';
+import 'product_info.dart';
 import 'product_page.dart';
 
 class ProductScreen extends ConsumerWidget {
@@ -39,14 +41,15 @@ class ProductScreen extends ConsumerWidget {
           onRetry: () => ref.invalidate(productProvider(code)),
         ),
       ),
-      data: (page) => _ProductBody(page: page),
+      data: (page) => _ProductBody(code: code, page: page),
     );
   }
 }
 
 class _ProductBody extends ConsumerStatefulWidget {
-  const _ProductBody({required this.page});
+  const _ProductBody({required this.code, required this.page});
 
+  final String code;
   final ProductPage page;
 
   @override
@@ -55,54 +58,72 @@ class _ProductBody extends ConsumerStatefulWidget {
 
 class _ProductBodyState extends ConsumerState<_ProductBody> {
   final _rails = <String, GlobalKey>{};
-  final _sizesKey = GlobalKey();
-  final _open = <String>{};
   String? _notice;
+  var _pastPhoto = false;
+  var _photoEdge = double.infinity;
 
   @override
   Widget build(BuildContext context) {
     final details = widget.page.details;
+    final bar = MediaQuery.paddingOf(context).top + AppSpacing.navBarHeight;
+    // Photo has left the bar once its bottom reaches the bar's bottom.
+    _photoEdge = MediaQuery.sizeOf(context).width / _galleryAspect - bar;
     return ColoredBox(
       color: AppColors.backgroundBase,
       child: Column(
         children: [
           Expanded(
-            child: ListView(
+            child: Stack(
               children: [
-                _Gallery(
-                  images: details.images,
-                  lookTitle: _lookTitle(),
-                  onLook: _scrollToLook,
-                  onBack: () => context.pop(),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.s40,
-                    AppSpacing.s40,
-                    AppSpacing.s40,
-                    0,
-                  ),
-                  child: _Description(details: details),
-                ),
-                const SizedBox(height: AppSpacing.s40),
-                _Accordion(
-                  key: _sizesKey,
-                  details: details,
-                  open: _open,
-                  onToggle: (title) {
-                    setState(() {
-                      if (!_open.add(title)) _open.remove(title);
-                    });
+                NotificationListener<ScrollNotification>(
+                  onNotification: (notification) {
+                    if (notification.metrics.axis != Axis.vertical) {
+                      return false;
+                    }
+                    final past = notification.metrics.pixels >= _photoEdge;
+                    if (past != _pastPhoto) setState(() => _pastPhoto = past);
+                    return false;
                   },
-                ),
-                for (final rail in widget.page.rails) ...[
-                  const SizedBox(height: AppSpacing.s40),
-                  _Rail(
-                    key: _rails.putIfAbsent(rail.title, GlobalKey.new),
-                    rail: rail,
+                  child: ListView(
+                    children: [
+                      _Gallery(
+                        images: details.images,
+                        lookTitle: _lookTitle(),
+                        onLook: _scrollToLook,
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.s40,
+                          AppSpacing.s40,
+                          AppSpacing.s40,
+                          0,
+                        ),
+                        child: _Description(details: details),
+                      ),
+                      const SizedBox(height: AppSpacing.s40),
+                      ProductInfo(code: widget.code, details: details),
+                      for (final rail in widget.page.rails) ...[
+                        const SizedBox(height: AppSpacing.s40),
+                        _Rail(
+                          key: _rails.putIfAbsent(rail.title, GlobalKey.new),
+                          rail: rail,
+                          onAdd: _addFromRail,
+                        ),
+                      ],
+                      const SizedBox(height: AppSpacing.s24),
+                    ],
                   ),
-                ],
-                const SizedBox(height: AppSpacing.s24),
+                ),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: _ProductHeader(
+                    solid: _pastPhoto,
+                    onBack: () => context.pop(),
+                    onCart: () => context.go('/cart'),
+                  ),
+                ),
               ],
             ),
           ),
@@ -172,11 +193,7 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
 
   void _openSizes() {
     Navigator.pop(context);
-    setState(() => _open.add(AppText.productSizes));
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final target = _sizesKey.currentContext;
-      if (target != null) Scrollable.ensureVisible(target);
-    });
+    showSizeChart(context, widget.page.details.fit);
   }
 
   Future<void> _send(int id) async {
@@ -199,11 +216,113 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
     }
   }
 
+  Future<void> _addFromRail(RailItem item) async {
+    final id = await showSizeSheet(context, [
+      for (final size in item.sizes)
+        SizeOption(
+          id: size.id,
+          name: size.name,
+          available: size.available,
+          note: size.note,
+        ),
+    ]);
+    if (!mounted || id == null) return;
+    await _send(id);
+  }
+
   void _scrollToLook() {
-    final key = _rails[AppText.wholeLook];
-    final target = key?.currentContext;
+    final target = _rails[AppText.wholeLook]?.currentContext;
     if (target == null) return;
-    Scrollable.ensureVisible(target);
+    final box = target.findRenderObject();
+    if (box is! RenderBox || !box.attached) return;
+    final viewport = RenderAbstractViewport.maybeOf(box);
+    final scroll = Scrollable.maybeOf(target);
+    if (viewport == null || scroll == null) return;
+    final reveal = viewport.getOffsetToReveal(box, 0).offset;
+    final bar = MediaQuery.paddingOf(context).top + AppSpacing.navBarHeight;
+    final position = scroll.position;
+    position.animateTo(
+      (reveal - bar).clamp(0.0, position.maxScrollExtent),
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOut,
+    );
+  }
+}
+
+const _galleryAspect = 402 / 684;
+
+class _ProductHeader extends StatelessWidget {
+  const _ProductHeader({
+    required this.solid,
+    required this.onBack,
+    required this.onCart,
+  });
+
+  final bool solid;
+  final VoidCallback onBack;
+  final VoidCallback onCart;
+
+  @override
+  Widget build(BuildContext context) {
+    const ink = ColorFilter.mode(AppColors.textPrimary, BlendMode.srcIn);
+    final bar = SafeArea(
+      bottom: false,
+      child: SizedBox(
+        height: AppSpacing.navBarHeight,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s8),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Semantics(
+                  button: true,
+                  label: AppText.back,
+                  child: _IconHit(
+                    onPressed: onBack,
+                    child: SvgPicture.asset(
+                      'assets/icons/product_back.svg',
+                      width: 24,
+                      height: 24,
+                    ),
+                  ),
+                ),
+              ),
+              if (solid) ...[
+                SvgPicture.asset(
+                  'assets/icons/logo.svg',
+                  key: const Key('product-header-logo'),
+                  colorFilter: ink,
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Semantics(
+                    button: true,
+                    label: AppText.cart,
+                    child: _IconHit(
+                      onPressed: onCart,
+                      child: SvgPicture.asset(
+                        'assets/icons/tab_cart.svg',
+                        width: AppSpacing.tabIcon,
+                        height: AppSpacing.tabIcon,
+                        colorFilter: ink,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!solid) return bar;
+    return ColoredBox(
+      key: const Key('product-header'),
+      color: AppColors.backgroundBase,
+      child: bar,
+    );
   }
 }
 
@@ -212,19 +331,17 @@ class _Gallery extends StatelessWidget {
     required this.images,
     required this.lookTitle,
     required this.onLook,
-    required this.onBack,
   });
 
   final List<String> images;
   final String? lookTitle;
   final VoidCallback onLook;
-  final VoidCallback onBack;
 
   @override
   Widget build(BuildContext context) {
     final images = this.images;
     return AspectRatio(
-      aspectRatio: 402 / 684,
+      aspectRatio: _galleryAspect,
       child: ColoredBox(
         color: AppColors.backgroundSecondary,
         child: Stack(
@@ -247,18 +364,6 @@ class _Gallery extends StatelessWidget {
                     ),
                 ],
               ),
-            Positioned(
-              top: MediaQuery.paddingOf(context).top,
-              left: AppSpacing.s8,
-              child: _IconHit(
-                onPressed: onBack,
-                child: SvgPicture.asset(
-                  'assets/icons/product_back.svg',
-                  width: 24,
-                  height: 24,
-                ),
-              ),
-            ),
             if (lookTitle != null)
               Positioned(
                 right: AppSpacing.s20,
@@ -299,232 +404,50 @@ class _Description extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final article = details.article;
-    return Text.rich(
-      TextSpan(
-        style: AppTextStyles.textS,
-        children: [
-          TextSpan(text: details.description),
-          if (article.isNotEmpty) ...[
-            const TextSpan(text: '\n'),
-            TextSpan(text: '${AppText.article} $article'),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _Accordion extends StatelessWidget {
-  const _Accordion({
-    super.key,
-    required this.details,
-    required this.open,
-    required this.onToggle,
-  });
-
-  final ProductDetails details;
-  final Set<String> open;
-  final ValueChanged<String> onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    final rows = <(String, Widget?)>[
-      (
-        AppText.payAndDelivery,
-        details.deliveries.isEmpty
-            ? null
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final delivery in details.deliveries)
-                    Text(
-                      delivery.price == null
-                          ? delivery.name
-                          : '${delivery.name}  ${formatRubles(delivery.price!)}',
-                      style: AppTextStyles.textS,
-                    ),
-                ],
-              ),
-      ),
-      (
-        AppText.productSizes,
-        details.sizes.isEmpty
-            ? null
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final size in details.sizes)
-                    Text(
-                      size.note.isEmpty
-                          ? size.name
-                          : '${size.name}  ${size.note}',
-                      style: AppTextStyles.textS.copyWith(
-                        color: size.available
-                            ? AppColors.textPrimary
-                            : AppColors.textPrimaryDisabled,
-                      ),
-                    ),
-                ],
-              ),
-      ),
-      (
-        AppText.composition,
-        details.consist.isEmpty && details.care.isEmpty
-            ? null
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (details.consist.isNotEmpty)
-                    Text(details.consist, style: AppTextStyles.textS),
-                  if (details.care.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        left: AppSpacing.s32,
-                        top: AppSpacing.s8,
-                      ),
-                      child: Text(details.care, style: AppTextStyles.textS),
-                    ),
-                ],
-              ),
-      ),
-      (AppText.reviews, null),
-      if (details.shops.isNotEmpty)
-        (
-          'Наличие в ${counted(details.shops.length, 'магазине', 'магазинах', 'магазинах')}',
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final shop in details.shops)
-                Text(shop, style: AppTextStyles.textS),
-            ],
-          ),
-        ),
-    ];
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s40),
-      child: Column(
-        children: [
-          for (final row in rows)
-            _Row(
-              title: row.$1,
-              rating: row.$1 == AppText.reviews ? details.rating : null,
-              open: open.contains(row.$1),
-              body: row.$2,
-              onPressed: row.$2 == null ? null : () => onToggle(row.$1),
-            ),
-          const Divider(
-            height: 1,
-            thickness: 1,
-            color: AppColors.controlBorder,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Row extends StatelessWidget {
-  const _Row({
-    required this.title,
-    required this.open,
-    required this.body,
-    required this.onPressed,
-    this.rating,
-  });
-
-  final String title;
-  final int? rating;
-  final bool open;
-  final Widget? body;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TextButton(
-          onPressed: onPressed,
-          style: TextButton.styleFrom(
-            minimumSize: const Size(double.infinity, 44),
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.s4),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            foregroundColor: AppColors.textPrimary,
-            disabledForegroundColor: AppColors.textPrimary,
-            alignment: Alignment.centerLeft,
-          ),
-          child: Row(
-            children: [
-              Text(title.toUpperCase(), style: AppTextStyles.textS),
-              if (rating != null) ...[
-                const SizedBox(width: AppSpacing.s8),
-                SvgPicture.asset(
-                  'assets/icons/product_star.svg',
-                  width: 12,
-                  height: 12,
-                ),
-                const SizedBox(width: AppSpacing.s4),
-                Text(
-                  '$rating',
-                  style: AppTextStyles.textS.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-              const Spacer(),
-              open
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: Center(
-                        child: SizedBox(
-                          width: 10,
-                          height: 1,
-                          child: ColoredBox(color: AppColors.textPrimary),
-                        ),
-                      ),
-                    )
-                  : SvgPicture.asset(
-                      'assets/icons/product_plus.svg',
-                      width: 16,
-                      height: 16,
-                    ),
-            ],
-          ),
-        ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOut,
-          alignment: Alignment.topCenter,
-          child: open && body != null
-              ? Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.s12),
-                  child: body,
-                )
-              : const SizedBox(width: double.infinity),
-        ),
+        if (details.description.isNotEmpty)
+          Text(details.description, style: AppTextStyles.textS),
+        if (article.isNotEmpty) ...[
+          if (details.description.isNotEmpty)
+            const SizedBox(height: AppSpacing.s4),
+          Text('${AppText.article} $article', style: AppTextStyles.textS),
+        ],
       ],
     );
   }
 }
 
+const _railCardWidth = 310.0;
+const _railPhoto = 165 / 216;
+
 class _Rail extends StatelessWidget {
-  const _Rail({super.key, required this.rail});
+  const _Rail({super.key, required this.rail, required this.onAdd});
 
   final ProductRail rail;
+  final ValueChanged<RailItem> onAdd;
 
   @override
   Widget build(BuildContext context) {
+    final line =
+        AppTextStyles.cardNameXs.fontSize! * AppTextStyles.cardNameXs.height!;
+    final height =
+        _railCardWidth / _railPhoto +
+        AppSpacing.s8 +
+        line * 2 +
+        AppSpacing.s2 +
+        AppSpacing.s16;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
-          child: Text(rail.title, style: AppTextStyles.h2),
+          child: Text(rail.title.toUpperCase(), style: AppTextStyles.buttonS),
         ),
-        const SizedBox(height: AppSpacing.s16),
+        const SizedBox(height: AppSpacing.s20),
         SizedBox(
-          height: 360,
+          height: height,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
@@ -533,37 +456,124 @@ class _Rail extends StatelessWidget {
                 const SizedBox(width: AppSpacing.s20),
             itemBuilder: (context, index) {
               final item = rail.items[index];
-              return SizedBox(
-                width: AppSpacing.productCardWidth,
-                child: GestureDetector(
-                  onTap: item.code == null
-                      ? null
-                      : () => context.push('/product/${item.code}'),
-                  child: ProductCard(
-                    name: item.name,
-                    price: item.price == null ? '' : formatRubles(item.price!),
-                    oldPrice:
-                        item.oldPrice == null || item.oldPrice == item.price
-                        ? null
-                        : formatRubles(item.oldPrice!),
-                    badges: item.badges,
-                    image: item.image == null
-                        ? null
-                        : Image.network(
-                            item.image!,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                const ColoredBox(
-                                  color: AppColors.backgroundSecondary,
-                                ),
-                          ),
-                  ),
-                ),
-              );
+              return _RailCard(item: item, onAdd: () => onAdd(item));
             },
           ),
         ),
       ],
+    );
+  }
+}
+
+class _RailCard extends StatelessWidget {
+  const _RailCard({required this.item, required this.onAdd});
+
+  final RailItem item;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final canAdd = item.sizes.any((size) => size.available);
+    final old = item.oldPrice;
+    final showOld = old != null && item.price != null && old != item.price;
+    return SizedBox(
+      width: _railCardWidth,
+      child: GestureDetector(
+        onTap: item.code == null
+            ? null
+            : () => context.push('/product/${item.code}'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AspectRatio(
+              aspectRatio: _railPhoto,
+              child: ColoredBox(
+                color: AppColors.backgroundSecondary,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (item.image != null)
+                      Image.network(
+                        item.image!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const SizedBox.shrink(),
+                      ),
+                    if (item.badges.isNotEmpty)
+                      Positioned(
+                        left: AppSpacing.s12,
+                        top: AppSpacing.s12,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (final badge in item.badges) AppBadge(badge),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.s8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.name.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.cardNameXs,
+                      ),
+                      const SizedBox(height: AppSpacing.s2),
+                      Row(
+                        children: [
+                          Text(
+                            item.price == null ? '' : formatRubles(item.price!),
+                            style: AppTextStyles.cardNameXs,
+                          ),
+                          if (showOld) ...[
+                            const SizedBox(width: AppSpacing.s4),
+                            Text(
+                              formatRubles(old),
+                              style: AppTextStyles.cardNameXs.copyWith(
+                                decoration: TextDecoration.lineThrough,
+                                color: AppColors.textPrimaryDisabled,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                if (canAdd)
+                  SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: IconButton(
+                      key: Key('rail-add-${item.code}'),
+                      onPressed: onAdd,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 20,
+                        height: 20,
+                      ),
+                      icon: SvgPicture.asset(
+                        'assets/icons/product_plus.svg',
+                        width: 16,
+                        height: 16,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -589,7 +599,8 @@ class _ActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.paddingOf(context).bottom;
+    final inset = MediaQuery.paddingOf(context).bottom;
+    final bottom = inset > AppSpacing.s40 ? inset : AppSpacing.s40;
     final selected = details.colors.where((color) => color.selected);
     final colorName = selected.isEmpty
         ? (details.colors.isEmpty ? '' : details.colors.first.name)
@@ -607,7 +618,7 @@ class _ActionBar extends StatelessWidget {
           AppSpacing.s20,
           AppSpacing.s12,
           AppSpacing.s20,
-          AppSpacing.s40 + bottom,
+          bottom,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -619,27 +630,34 @@ class _ActionBar extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (details.labels.isNotEmpty)
+                      if (details.labels.isNotEmpty) ...[
                         Text(
                           details.labels.first.toUpperCase(),
                           style: AppTextStyles.caption,
                         ),
+                        const SizedBox(height: AppSpacing.s2),
+                      ],
                       Text(
                         details.name.toUpperCase(),
                         style: AppTextStyles.textS,
                       ),
-                      if (price != null)
+                      if (price != null) ...[
+                        const SizedBox(height: AppSpacing.s2),
                         Row(
                           children: [
                             Text(
                               formatRubles(price),
-                              style: AppTextStyles.buttonS,
+                              style: AppTextStyles.cardNameS.copyWith(
+                                fontVariations: const [
+                                  FontVariation.weight(600),
+                                ],
+                              ),
                             ),
                             if (showOld) ...[
                               const SizedBox(width: AppSpacing.s8),
                               Text(
                                 formatRubles(old),
-                                style: AppTextStyles.textS.copyWith(
+                                style: AppTextStyles.cardNameS.copyWith(
                                   decoration: TextDecoration.lineThrough,
                                 ),
                               ),
@@ -647,12 +665,13 @@ class _ActionBar extends StatelessWidget {
                                 const SizedBox(width: AppSpacing.s4),
                                 Text(
                                   '-${details.discount}%',
-                                  style: AppTextStyles.textS,
+                                  style: AppTextStyles.cardNameS,
                                 ),
                               ],
                             ],
                           ],
                         ),
+                      ],
                     ],
                   ),
                 ),
@@ -666,11 +685,13 @@ class _ActionBar extends StatelessWidget {
                             _Swatch(color: color),
                         ],
                       ),
-                      if (colorName.isNotEmpty)
+                      if (colorName.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.s2),
                         Text(
                           colorName.toUpperCase(),
                           style: AppTextStyles.caption,
                         ),
+                      ],
                     ],
                   ),
               ],

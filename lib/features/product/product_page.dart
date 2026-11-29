@@ -26,6 +26,10 @@ class ProductDetails {
     required this.deliveries,
     required this.shops,
     required this.rating,
+    this.points,
+    this.cityName = '',
+    this.fit = const ProductFit(),
+    this.careSteps = const [],
   });
 
   final String name;
@@ -43,8 +47,12 @@ class ProductDetails {
   final String consist;
   final String care;
   final List<ProductDelivery> deliveries;
-  final List<String> shops;
+  final List<ProductShop> shops;
   final int? rating;
+  final int? points;
+  final String cityName;
+  final ProductFit fit;
+  final List<String> careSteps;
 
   /// A missing `available` is not treated as out of stock.
   bool get canBuy =>
@@ -89,10 +97,85 @@ class ProductSize {
 }
 
 class ProductDelivery {
-  const ProductDelivery({required this.name, required this.price});
+  const ProductDelivery({
+    required this.name,
+    required this.price,
+    this.date,
+    this.icon,
+    this.store = false,
+  });
 
   final String name;
   final int? price;
+  final DateTime? date;
+  final String? icon;
+  final bool store;
+}
+
+class ProductShop {
+  const ProductShop({
+    required this.name,
+    required this.address,
+    required this.phone,
+    required this.sizes,
+  });
+
+  final String name;
+  final String address;
+  final String phone;
+  final List<String> sizes;
+}
+
+class GarmentMeasure {
+  const GarmentMeasure({
+    required this.number,
+    required this.name,
+    required this.value,
+  });
+
+  final int number;
+  final String name;
+  final String value;
+}
+
+class GarmentSize {
+  const GarmentSize({required this.name, required this.measures});
+
+  final String name;
+  final List<GarmentMeasure> measures;
+}
+
+class ChartRow {
+  const ChartRow({required this.name, required this.values});
+
+  final String name;
+  final List<String> values;
+}
+
+class SizeChart {
+  const SizeChart({
+    this.note = '',
+    this.columns = const [],
+    this.rows = const [],
+  });
+
+  final String note;
+  final List<String> columns;
+  final List<ChartRow> rows;
+}
+
+class ProductFit {
+  const ProductFit({
+    this.sizes = const [],
+    this.chart = const SizeChart(),
+    this.sketch,
+  });
+
+  final List<GarmentSize> sizes;
+  final SizeChart chart;
+  final String? sketch;
+
+  bool get isEmpty => sizes.isEmpty && chart.columns.isEmpty && sketch == null;
 }
 
 class ProductRail {
@@ -110,7 +193,8 @@ class RailItem {
     required this.oldPrice,
     required this.image,
     required this.badges,
-  });
+    List<ProductSize>? sizes,
+  }) : _sizes = sizes ?? const [];
 
   final String? code;
   final String name;
@@ -118,6 +202,10 @@ class RailItem {
   final int? oldPrice;
   final String? image;
   final List<String> badges;
+
+  /// Empty when a hot reload kept an instance from before this field existed.
+  final List<ProductSize>? _sizes;
+  List<ProductSize> get sizes => _sizes ?? const [];
 }
 
 ProductDetails readProduct(Object? data) {
@@ -139,10 +227,32 @@ ProductDetails readProduct(Object? data) {
     unavailableText: _string(json['unavailableText']),
     consist: _string(careMap['consist']),
     care: _string(careMap['care']),
-    deliveries: _deliveries(json['deliveries']),
+    deliveries: readDeliveries(json['deliveries']),
     shops: _shops(json['availableShops']),
     rating: _int(json['rating']),
+    points: _int(json['points']),
+    cityName: _cityName(json['city']),
+    fit: readFit(json),
+    careSteps: _careSteps(careMap['careDetailed']),
   );
+}
+
+ProductFit readFit(Object? data) {
+  if (data is! Map) return const ProductFit();
+  final sketch = _string(data['sketchImage']);
+  return ProductFit(
+    sizes: _garments(data['productSizeMeasures']),
+    chart: _chart(data['dimensionGrid']),
+    sketch: sketch.isEmpty ? null : sketch,
+  );
+}
+
+List<ProductDelivery> readDeliveries(Object? value) {
+  if (value is! List) return const [];
+  return [
+    for (final item in value)
+      if (item is Map && _string(item['name']).isNotEmpty) _delivery(item),
+  ];
 }
 
 List<ProductRail> readRails(Object? data) {
@@ -164,6 +274,15 @@ List<ProductRail> readRails(Object? data) {
           oldPrice: product.oldPrice,
           image: productImage(product),
           badges: [for (final label in product.labels) label.name],
+          sizes: [
+            for (final size in product.sizes)
+              ProductSize(
+                id: size.id,
+                name: size.name,
+                available: size.available,
+                note: size.availableText,
+              ),
+          ],
         ),
       );
     }
@@ -215,26 +334,112 @@ List<ProductSize> _sizes(Object? value) {
   ];
 }
 
-List<ProductDelivery> _deliveries(Object? value) {
-  if (value is! List) return const [];
-  return [
-    for (final item in value)
-      if (item is Map && _string(item['name']).isNotEmpty)
-        ProductDelivery(
-          name: _string(item['name']),
-          price: _int(item['priceFrom']),
-        ),
-  ];
+ProductDelivery _delivery(Map item) {
+  final name = _string(item['name']);
+  final type = _string(item['type']);
+  final icon = _string(item['icon']);
+  return ProductDelivery(
+    name: name,
+    price: _int(item['priceFrom']),
+    date: _date(item['dateFrom']),
+    icon: icon.isEmpty ? null : icon,
+    store: type == 'omni' || name.toLowerCase().contains('самовывоз'),
+  );
 }
 
-List<String> _shops(Object? value) {
+List<ProductShop> _shops(Object? value) {
   if (value is! List) return const [];
   return [
     for (final item in value)
       if (item is Map && item['shop'] is Map)
         if (_string((item['shop'] as Map)['name']).isNotEmpty)
-          _string((item['shop'] as Map)['name']),
+          ProductShop(
+            name: _string((item['shop'] as Map)['name']),
+            address: _string((item['shop'] as Map)['address']),
+            phone: _string((item['shop'] as Map)['phone']),
+            sizes: _strings(item['sizes']),
+          ),
   ];
+}
+
+List<GarmentSize> _garments(Object? value) {
+  if (value is! List) return const [];
+  return [
+    for (final item in value)
+      if (item is Map && _string(item['sizeName']).isNotEmpty)
+        GarmentSize(
+          name: _string(item['sizeName']),
+          measures: [
+            for (final measure
+                in item['measures'] is List
+                    ? item['measures'] as List
+                    : const [])
+              if (measure is Map && _string(measure['name']).isNotEmpty)
+                GarmentMeasure(
+                  number: _int(measure['sketchNumber']) ?? 0,
+                  name: _string(measure['name']),
+                  value: _string(measure['value']),
+                ),
+          ],
+        ),
+  ];
+}
+
+SizeChart _chart(Object? data) {
+  if (data is! Map) return const SizeChart();
+  final grid = data['grid'];
+  if (grid is! List) return SizeChart(note: _string(data['note']));
+  final columns = <String>[];
+  final names = <String>[];
+  final bySize = <String, Map<String, String>>{};
+  for (final item in grid) {
+    if (item is! Map) continue;
+    final size = _string(item['sizeName']);
+    if (size.isEmpty) continue;
+    columns.add(size);
+    final measures = item['measures'];
+    final map = <String, String>{};
+    if (measures is List) {
+      for (final measure in measures) {
+        if (measure is! Map) continue;
+        final name = _string(measure['name']).trim();
+        if (name.isEmpty) continue;
+        map[name] = _string(measure['value']);
+        if (!names.contains(name)) names.add(name);
+      }
+    }
+    bySize[size] = map;
+  }
+  return SizeChart(
+    note: _string(data['note']),
+    columns: columns,
+    rows: [
+      for (final name in names)
+        ChartRow(
+          name: name,
+          values: [for (final size in columns) bySize[size]?[name] ?? ''],
+        ),
+    ],
+  );
+}
+
+List<String> _careSteps(Object? value) {
+  if (value is! List) return const [];
+  return [
+    for (final item in value)
+      if (item is Map && _string(item['value']).isNotEmpty)
+        _string(item['value']),
+  ];
+}
+
+String _cityName(Object? value) {
+  if (value is! Map) return '';
+  return _string(value['name']);
+}
+
+DateTime? _date(Object? value) {
+  if (value is! String || value.isEmpty) return null;
+  return DateTime.tryParse(value);
 }
 
 List<String> _strings(Object? value) {
