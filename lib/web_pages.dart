@@ -90,6 +90,20 @@ class AppText {
   static const order = 'Заказ';
   static const orderReturn = 'Возврат';
   static const auth = 'Вход';
+  static const authTitle = 'Вход или регистрация';
+  static const authPhoneLead =
+      'Введите номер телефона, мы отправим\nна него смс с кодом подтверждения';
+  static const authSendCode = 'Отправить код';
+  static const authConsentLead = 'Нажимая кнопку, Вы соглашаетесь c ';
+  static const authConsentLink =
+      'Правилами и политикой конфиденциальности Компании';
+  static const authPhoneInvalid = 'Неверный номер телефона';
+  static const authCodeLead = 'Введите код подтверждения\nиз смс ниже';
+  static const authResend = 'Отправить код повторно';
+  static const authSendEmail = 'Отправить код на ';
+  static const authOr = 'или войти с помощью';
+  static const authYandex = 'Яндекс ID';
+  static const authSber = 'Сбер ID';
   static const personalData = 'Личные данные';
   static const loyalty = 'Лояльность';
   static const myCard = 'My card';

@@ -93,12 +93,16 @@ class UserResponse {
 
   static Object? _write_id(int value) => value;
 
-  static Map<String, UserResponseFieldsValue>? _read_fields(Object? value) =>
-      value == null
-      ? null
-      : (value as Map<String, Object?>).map(
-          (key, item) => MapEntry(key, UserResponseFieldsValue.fromJson(item)),
-        );
+  // shortcut: nulls in fields are dropped, the schema has no null variant
+  static Map<String, UserResponseFieldsValue>? _read_fields(Object? value) {
+    if (value == null) return null;
+    final result = <String, UserResponseFieldsValue>{};
+    for (final entry in (value as Map).entries) {
+      if (entry.value == null) continue;
+      result['${entry.key}'] = UserResponseFieldsValue.fromJson(entry.value);
+    }
+    return result;
+  }
 
   static Object? _write_fields(Map<String, UserResponseFieldsValue>? value) =>
       value?.map((key, item) => MapEntry(key, item.toJson()));

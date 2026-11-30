@@ -29,7 +29,15 @@ Phone (tag `phone_auth`), the flow drawn as the profile CTA "Войти / зар
 3. `POST /api/auth/check` body `PhoneAuthCodeRequest`: `phone`, `code` (integer, described as 4 digits), `road` enum `main` | `cart` (default `main`).
 4. 200 `AuthResponse`: `isNewUser`, `refreshTokenExpire` (integer, unit not documented), `token`, `user` (`UserResponse`), optional `success`.
 
-There is a schema `PhoneAuthResponse` that also has `refreshToken` (string). `POST /api/auth/check` points at `AuthResponse`, which has no `refreshToken`. No refresh endpoint exists in the file. How the session is renewed is an open question in `docs/decisions.md`. A test phone and SMS code for test01 are also still unknown.
+There is a schema `PhoneAuthResponse` that also has `refreshToken` (string). `POST /api/auth/check` points at `AuthResponse`, which has no `refreshToken`. No refresh endpoint exists in the file. How the session is renewed is an open question in `docs/decisions.md`.
+
+Live check on 2026-11-30, staging, test phone `+79324726364`. Values of the code, token, and profile are not stored here.
+
+- `POST /api/auth/code` without `token` returned 200. Captcha was not required for this call. Body keys: `timer`, `success`, `email`, and an extra integer `code` that the schema does not list. `timer` was 30 and is a cooldown in seconds. `email` was already masked. The app does not copy `code` into the field.
+- A second `POST /api/auth/code` inside that cooldown returned 400 with body `{}`. No message and no timer. The countdown the UI shows comes from the previous 200.
+- `POST /api/auth/check` with a wrong code returned 400 `{"success":false,"message":"Неверный код подтверждения"}`. That is not `ValidationResponse` (no `errors`) and the body had no `timer`.
+- `road: "cart"` is accepted. `road: "basket"` is rejected as a serialization error. The app sends `cart` when the route is opened with `road=cart` or `road=basket`.
+- A successful check returned `success`, `isNewUser`, `refreshTokenExpire`, `token`, `user`. No `refreshToken`. `user.fields` is an object and some values are null (`shoe_size`, `clothing_size`). The generated reader skips those nulls; the schema has no null variant.
 
 Other auth, not drawn on the July 2026 App page:
 

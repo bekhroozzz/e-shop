@@ -18,6 +18,7 @@ import '../../features/cart/wishlist_controller.dart';
 import '../../features/cart/cart_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/product/product_screen.dart';
+import '../../features/auth/auth_screen.dart';
 import '../../features/profile/profile_screen.dart';
 
 final appRouter = GoRouter(
@@ -151,7 +152,10 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/auth',
-      builder: (context, state) => const _Stub(AppText.auth),
+      builder: (context, state) {
+        final road = state.uri.queryParameters['road'];
+        return AuthScreen(fromCart: road == 'cart' || road == 'basket');
+      },
     ),
     GoRoute(
       path: '/personal',
