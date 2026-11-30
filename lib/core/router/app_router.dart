@@ -16,6 +16,7 @@ import '../../features/catalog/search_screen.dart';
 import '../../features/cart/basket_controller.dart';
 import '../../features/cart/wishlist_controller.dart';
 import '../../features/cart/cart_screen.dart';
+import '../../features/checkout/checkout_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/product/product_screen.dart';
 import '../../features/auth/auth_screen.dart';
@@ -127,7 +128,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/checkout',
-      builder: (context, state) => const _Stub(AppText.checkout),
+      builder: (context, state) => const CheckoutScreen(),
       routes: [
         GoRoute(
           path: 'payment',

@@ -275,6 +275,14 @@ The same call was not compared with a rendered screen: the original app opens a 
 
 2026-11-30. `GET /api/location/cities/` returns `additionalInfo.related_locations` as an array of strings, and `code` may be null. `GET /api/location/cities/by-name/` may return `additionalInfo: null`. Generated `City.fromJson` rejects both, so the picker reads `id`, `name`, `locationName` and `fias` itself. The catalog is that first call. A query of 3+ characters, after a short pause, calls `by-name` with `city`.
 
+## Checkout recalculation
+
+2026-12-01. The checkout screen posts `POST /api/cart`. The body the app sends is `promotions` (`myCard`, `promoCode`, `loyalty` as strings), and, once a choice exists, `delivery.deliveryCode` plus `delivery.shipments[].shipmentCode` / `pickupPointId`, and `payment.paymentCode` / `cardId`.
+
+The pasted response matches `OrderFieldsResponse` except `shipments[].availableOffers`: the spec and the generated `Shipment3` want a list of integers, and the body is a map of product id to quantity (`{"43237": 1, "43525": 1}`). `Delivery2.availableOffers` in that body is an empty list, which does match. The screen parses the map itself and does not call `OrderFieldsResponse.fromJson`. `userData.name` in the same body is a street address, with empty `email` and `phone`.
+
+`POST /api/order` is not called.
+
 ## Generator input
 
 `swagger_parser` 2.4.0 does not accept `docs/api/openapi.json` as written. `tool/prepare_openapi.py` writes `build/openapi.web.json` for the generator. The source file is not edited. The generated client is the web store only: `/api/mobile`, admin, import, ESB, and market exports are not included.

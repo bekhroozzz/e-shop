@@ -56,6 +56,9 @@ abstract final class AppColors {
   /// Top scrim on the home hero. From the first-screen frame.
   static const heroScrim = Color(0xFF0D2F30);
   static const heroScrimClear = Color(0x000D2F30);
+
+  /// Wash over a checkout product that cannot ship. Frame `#efefef` at 60%.
+  static const imageWash = Color(0x99EFEFEF);
 }
 
 abstract final class AppSpacing {
@@ -85,12 +88,28 @@ abstract final class AppSpacing {
   static const heroScrimHeight = 213.0;
   static const bannerHeight = 480.0;
   static const heroAspect = 402 / 874;
+
+  /// Home slides are drawn on a 390-wide frame.
+  static const homeFrame = 390.0;
+  static const homeHero = 620.0;
+  static const homeBand = 340.0;
+  static const homeStory = 520.0;
+  static const homePortrait = 350.0;
+  static const homeArrowTop = 240.0;
+  static const homeArrowInset = 10.0;
+  static const homeLookAspect = 149 / 240;
+  static const homePaddedAspect = 177 / 300;
   static const productCardWidth = 194.0;
 
   /// Catalog-tab cards on the 1080-wide original (429×519 px).
   static const menuCardWidth = 155.0;
   static const menuCardHeight = 187.0;
   static const menuLabelWidth = 140.0;
+
+  /// Checkout radio card and the product thumb on that frame.
+  static const checkoutCard = 150.0;
+  static const checkoutThumbW = 68.0;
+  static const checkoutThumbH = 90.0;
 
   /// Loyalty card on the profile frame.
   static const loyaltyWidth = 300.0;
@@ -204,6 +223,15 @@ abstract final class AppTextStyles {
     fontSize: 11,
     height: 16 / 11,
     fontVariations: [FontVariation.weight(500)],
+    color: AppColors.textPrimary,
+  );
+
+  /// Vertical slide label beside the home chevron. 11 / 18, regular.
+  static const slideLabel = TextStyle(
+    fontFamily: family,
+    fontSize: 11,
+    height: 18 / 11,
+    fontVariations: [FontVariation.weight(400)],
     color: AppColors.textPrimary,
   );
   static const cardPrice = cardNameS;

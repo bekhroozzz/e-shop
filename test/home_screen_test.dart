@@ -21,15 +21,33 @@ void main() {
     expect(formatRubles(1000), '1 000 ₽');
   });
 
+  test('coverflow enters from the far side and rests full size', () {
+    final start = homeSlideShift(t: 0, direction: 1, entering: true);
+    expect(start.x, 1);
+    expect(start.scale, 0.86);
+    expect(start.parallax, -0.08);
+    final rest = homeSlideShift(t: 1, direction: 1, entering: true);
+    expect(rest.x, 0);
+    expect(rest.scale, 1);
+    expect(rest.parallax, 0);
+    final leave = homeSlideShift(t: 1, direction: 1, entering: false);
+    expect(leave.x, -1);
+    expect(leave.scale, 0.86);
+    expect(leave.parallax, 0.08);
+    final back = homeSlideShift(t: 0, direction: -1, entering: true);
+    expect(back.x, -1);
+    expect(back.scale, 0.86);
+  });
+
   testWidgets('shows a loader', (tester) async {
-    await tester.pumpWidget(_app(() => Completer<MainPageSlide>().future));
+    await tester.pumpWidget(_app((_) => Completer<MainPageSlide>().future));
     expect(find.byType(AppLoader), findsOneWidget);
   });
 
   testWidgets('shows an error and retries', (tester) async {
     var calls = 0;
     await tester.pumpWidget(
-      _app(() async {
+      _app((_) async {
         calls += 1;
         throw ApiException(AppText.networkError);
       }),
@@ -45,7 +63,7 @@ void main() {
   testWidgets('shows the empty state', (tester) async {
     await tester.pumpWidget(
       _app(
-        () async => MainPageSlide(
+        (_) async => MainPageSlide(
           page: 1,
           name: 'IDOL 1',
           blocks: const [],
@@ -58,13 +76,31 @@ void main() {
     expect(find.text(AppText.emptySample), findsOneWidget);
   });
 
+  testWidgets('warms the previous slide, then the next one', (tester) async {
+    final page = MainPageSlide.fromJson(
+      jsonDecode(File('test/fixtures/main_page.json').readAsStringSync())
+          as Map<String, Object?>,
+    );
+    final requested = <int>[];
+    await tester.pumpWidget(
+      _app((number) async {
+        requested.add(number);
+        return page;
+      }),
+    );
+    await tester.pump();
+    expect(requested, [1, page.previous.page, page.next.page]);
+  });
+
   testWidgets('shows the saved page and a 44 px menu target', (tester) async {
     final page = MainPageSlide.fromJson(
       jsonDecode(File('test/fixtures/main_page.json').readAsStringSync())
           as Map<String, Object?>,
     );
-    await tester.pumpWidget(_app(() async => page));
+    await tester.pumpWidget(_app((_) async => page));
     await tester.pump();
+    expect(find.byKey(const ValueKey('home-next')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-prev')), findsOneWidget);
     expect(find.text(AppText.women.toUpperCase()), findsOneWidget);
     expect(
       tester
@@ -72,12 +108,36 @@ void main() {
           .height,
       greaterThanOrEqualTo(44),
     );
-    await tester.scrollUntilVisible(find.text('Новая коллекция'), 500);
-    expect(find.text('Новая коллекция'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('НОВАЯ КОЛЛЕКЦИЯ'), 500);
+    expect(find.text('НОВАЯ КОЛЛЕКЦИЯ'), findsOneWidget);
+  });
+
+  testWidgets('next arrow loads the following slide', (tester) async {
+    final raw = jsonDecode(
+      File('test/fixtures/main_page.json').readAsStringSync(),
+    ) as Map<String, Object?>;
+    final first = MainPageSlide.fromJson(raw);
+    final secondRaw = jsonDecode(jsonEncode(raw)) as Map<String, Object?>;
+    secondRaw['next'] = {'page': 3, 'name': 'Дальше'};
+    secondRaw['previous'] = {'page': 1, 'name': 'Назад'};
+    final blocks = secondRaw['blocks']! as List<Object?>;
+    final collection = blocks.last as Map<String, Object?>;
+    collection['title'] = 'Второй слайд';
+    final second = MainPageSlide.fromJson(secondRaw);
+    await tester.pumpWidget(_app((page) async => page == 1 ? first : second));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('home-next')));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: homeSlideMs + 50));
+    await tester.pump();
+    await tester.scrollUntilVisible(find.text('ВТОРОЙ СЛАЙД'), 400);
+    expect(find.text('ВТОРОЙ СЛАЙД'), findsOneWidget);
+    expect(find.text('НОВАЯ КОЛЛЕКЦИЯ'), findsNothing);
   });
 }
 
-Widget _app(Future<MainPageSlide> Function() load) {
+Widget _app(Future<MainPageSlide> Function(int page) load) {
   final router = GoRouter(
     routes: [
       GoRoute(path: '/', builder: (context, state) => const HomeScreen()),

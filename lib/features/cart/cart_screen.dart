@@ -156,6 +156,8 @@ class _Basket extends ConsumerWidget {
           for (final line in view.lines)
             if (line.selected) line,
         ].length;
+        final canCheckout = view.available.any((line) => line.selected);
+        final syncing = ref.watch(basketSyncingProvider);
         return Column(
           children: [
             Expanded(
@@ -235,8 +237,10 @@ class _Basket extends ConsumerWidget {
               ),
               child: _WideButton(
                 label: AppText.goCheckout,
-                onPressed: () =>
-                    openCheckout(context, ref.read(apiSessionProvider)),
+                loading: syncing,
+                onPressed: canCheckout && !syncing
+                    ? () => openCheckout(context, ref.read(apiSessionProvider))
+                    : null,
               ),
             ),
           ],
@@ -1302,41 +1306,56 @@ class _WideButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.border = false,
+    this.loading = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool border;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
-    final foreground = border ? AppColors.textPrimary : AppColors.textInversion;
-    return TextButton(
-      onPressed: onPressed,
-      style: ButtonStyle(
-        backgroundColor: WidgetStatePropertyAll(
-          border ? AppColors.backgroundBase : AppColors.controlPrimary,
-        ),
-        foregroundColor: WidgetStatePropertyAll(foreground),
-        overlayColor: const WidgetStatePropertyAll(Color(0x00000000)),
-        splashFactory: NoSplash.splashFactory,
-        elevation: const WidgetStatePropertyAll(0),
-        padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: AppSpacing.s24, vertical: 12),
-        ),
-        minimumSize: const WidgetStatePropertyAll(Size(double.infinity, 40)),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(
-            side: border
-                ? const BorderSide(color: AppColors.controlPrimary)
-                : BorderSide.none,
+    final disabled = onPressed == null && !loading;
+    final foreground = border
+        ? (disabled ? AppColors.textPrimaryDisabled : AppColors.textPrimary)
+        : (disabled
+              ? AppColors.textInversionDisabled
+              : AppColors.textInversion);
+    final background = border
+        ? AppColors.backgroundBase
+        : (disabled
+              ? AppColors.controlPrimaryDisabled
+              : AppColors.controlPrimary);
+    return AbsorbPointer(
+      absorbing: loading,
+      child: TextButton(
+        onPressed: loading ? () {} : onPressed,
+        style: ButtonStyle(
+          backgroundColor: WidgetStatePropertyAll(background),
+          foregroundColor: WidgetStatePropertyAll(foreground),
+          overlayColor: const WidgetStatePropertyAll(Color(0x00000000)),
+          splashFactory: NoSplash.splashFactory,
+          elevation: const WidgetStatePropertyAll(0),
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: AppSpacing.s24, vertical: 12),
+          ),
+          minimumSize: const WidgetStatePropertyAll(Size(double.infinity, 40)),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              side: border
+                  ? const BorderSide(color: AppColors.controlPrimary)
+                  : BorderSide.none,
+            ),
           ),
         ),
-      ),
-      child: Text(
-        label.toUpperCase(),
-        style: AppTextStyles.buttonS.copyWith(color: foreground),
+        child: loading
+            ? AppLoader(size: 16, color: foreground)
+            : Text(
+                label.toUpperCase(),
+                style: AppTextStyles.buttonS.copyWith(color: foreground),
+              ),
       ),
     );
   }

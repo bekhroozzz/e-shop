@@ -1,18 +1,26 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api/api_error.dart';
 import '../../../core/api/generated/catalog/models/product2.dart';
+import '../../../core/api/generated/pages/models/collection_item.dart';
 import '../../../core/api/generated/pages/models/linked_media_pair.dart';
 import '../../../core/api/generated/pages/models/look_collection_item_second_animation.dart';
+import '../../../core/api/generated/pages/models/look_collection_item_view.dart';
+import '../../../core/api/generated/pages/models/main_page_slide.dart';
 import '../../../core/api/generated/pages/models/media_with_padding_block_view_media.dart';
 import '../../../core/api/generated/pages/models/page_blocks_item.dart';
-import '../../../core/api/generated/pages/models/two_photos_block_view_orientation.dart';
+import '../../../core/api/generated/pages/models/subscribe_block_image_mob_variant1_value.dart'
+    as pics;
+import '../../../core/api/generated/pages/models/two_photos_with_padding_block_view_padding.dart';
+import '../../../core/format.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_empty_state.dart';
-import '../../../core/format.dart';
 import '../../../core/widgets/app_error_state.dart';
 import '../../../core/widgets/app_loader.dart';
 import '../../../core/widgets/home_header.dart';
@@ -49,145 +57,556 @@ class HomeScreen extends ConsumerWidget {
             child: AppEmptyState(message: AppText.emptySample),
           );
         }
-        return _HomeView(blocks: blocks);
+        return _HomePager(initial: page);
       },
     );
   }
 }
 
-class _HomeView extends StatelessWidget {
-  const _HomeView({required this.blocks});
+class _HomePager extends ConsumerStatefulWidget {
+  const _HomePager({required this.initial});
 
-  final List<MainPageSlideBlocksItem> blocks;
+  final MainPageSlide initial;
+
+  @override
+  ConsumerState<_HomePager> createState() => _HomePagerState();
+}
+
+class _HomePagerState extends ConsumerState<_HomePager>
+    with SingleTickerProviderStateMixin {
+  late MainPageSlide _current = widget.initial;
+  MainPageSlide? _leaving;
+  int _direction = 1;
+  bool _busy = false;
+  final _ready = <int, Future<MainPageSlide>>{};
+  late final AnimationController _motion;
+  late final Animation<double> _eased;
+
+  @override
+  void initState() {
+    super.initState();
+    _keep(_current);
+    _warm(_current);
+    _motion = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: homeSlideMs),
+    );
+    _eased = CurvedAnimation(
+      parent: _motion,
+      curve: const Cubic(0.45, 0, 0.15, 1),
+    );
+    _motion.addStatusListener((status) {
+      if (status != AnimationStatus.completed || !mounted) return;
+      setState(() => _leaving = null);
+      _busy = false;
+    });
+  }
+
+  @override
+  void dispose() {
+    _motion.dispose();
+    super.dispose();
+  }
+
+  void _keep(MainPageSlide slide) {
+    _ready[slide.page] = Future.value(slide);
+  }
+
+  /// Previous first, then next. Both start immediately and are reused on tap.
+  void _warm(MainPageSlide slide) {
+    _load(slide.previous.page);
+    _load(slide.next.page);
+  }
+
+  Future<MainPageSlide> _load(int page) {
+    final cached = _ready[page];
+    if (cached != null) return cached;
+    final future = ref.read(homeLoaderProvider)(page);
+    _ready[page] = future;
+    future.then(
+      (_) {},
+      onError: (Object _, StackTrace _) {
+        if (identical(_ready[page], future)) _ready.remove(page);
+      },
+    );
+    return future;
+  }
+
+  Future<void> _go(int direction) async {
+    if (_busy || _leaving != null) return;
+    final target = direction > 0 ? _current.next.page : _current.previous.page;
+    _busy = true;
+    try {
+      final next = await _load(target);
+      if (!mounted) return;
+      _keep(next);
+      _warm(next);
+      setState(() {
+        _leaving = _current;
+        _current = next;
+        _direction = direction;
+      });
+      _motion.value = 0;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _motion.forward();
+      });
+    } catch (_) {
+      _busy = false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final first = blocks.first;
-    final rest = blocks.skip(1);
+    final width = MediaQuery.sizeOf(context).width;
     return ColoredBox(
       color: AppColors.backgroundBase,
-      child: ListView(
-        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-        children: [
-          if (first is BigMediaBlock)
-            _Hero(block: first)
-          else
-            _Block(block: first),
-          for (final block in rest) ...[
-            const SizedBox(height: AppSpacing.s20),
-            _Block(block: block),
-          ],
-        ],
+      child: AnimatedBuilder(
+        animation: _eased,
+        builder: (context, _) {
+          final moving = _leaving != null;
+          return ClipRect(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (_leaving != null)
+                  _placed(
+                    _leaving!,
+                    entering: false,
+                    width: width,
+                    moving: moving,
+                  ),
+                _placed(_current, entering: true, width: width, moving: moving),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _placed(
+    MainPageSlide slide, {
+    required bool entering,
+    required double width,
+    required bool moving,
+  }) {
+    final shift = homeSlideShift(
+      t: moving ? _eased.value : 1,
+      direction: _direction,
+      entering: entering,
+    );
+    return IgnorePointer(
+      ignoring: !entering || moving,
+      child: Transform(
+        alignment: Alignment.center,
+        transform: Matrix4.identity()
+          ..translateByDouble(shift.x * width, 0, 0, 1)
+          ..scaleByDouble(shift.scale, shift.scale, 1, 1),
+        child: _SlideBody(
+          slide: slide,
+          parallax: shift.parallax * width,
+          onPrevious: () => _go(-1),
+          onNext: () => _go(1),
+        ),
       ),
     );
   }
 }
 
-class _Hero extends StatelessWidget {
-  const _Hero({required this.block});
+class _SlideBody extends StatelessWidget {
+  const _SlideBody({
+    required this.slide,
+    required this.parallax,
+    required this.onPrevious,
+    required this.onNext,
+  });
 
-  final BigMediaBlock block;
+  final MainPageSlide slide;
+  final double parallax;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    return SizedBox(
-      height: width / AppSpacing.heroAspect,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          _RemoteImage(
-            url: _pairUrl(block.media),
-            onTap: () => _open(context, block.link),
-          ),
-          const Align(
-            alignment: Alignment.topCenter,
-            child: SizedBox(
-              height: AppSpacing.heroScrimHeight,
-              width: double.infinity,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [AppColors.heroScrim, AppColors.heroScrimClear],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          SafeArea(
-            bottom: false,
-            child: HomeHeader(
-              onLocation: () => showCities(context),
-              onWomen: () => context.go('/catalog'),
-              onMen: () => context.go('/menu'),
-              onLookbooks: () => context.go('/menu'),
-            ),
-          ),
-        ],
+    final blocks = slide.blocks ?? const <MainPageSlideBlocksItem>[];
+    final safe = MediaQuery.paddingOf(context).bottom;
+    final nav = safe > 0 ? safe : AppSpacing.tabBarBottom;
+    return ListView(
+      padding: EdgeInsets.only(
+        bottom: AppSpacing.tabBarHeight + nav + AppSpacing.s16,
       ),
+      children: [
+        for (var i = 0; i < blocks.length; i++)
+          _Block(
+            block: blocks[i],
+            hero: i == 0,
+            parallax: i == 0 ? parallax : 0,
+            previous: slide.previous.name,
+            next: slide.next.name,
+            onPrevious: onPrevious,
+            onNext: onNext,
+          ),
+      ],
     );
   }
 }
 
 class _Block extends StatelessWidget {
-  const _Block({required this.block});
+  const _Block({
+    required this.block,
+    required this.hero,
+    required this.parallax,
+    required this.previous,
+    required this.next,
+    required this.onPrevious,
+    required this.onNext,
+  });
 
   final MainPageSlideBlocksItem block;
+  final bool hero;
+  final double parallax;
+  final String previous;
+  final String next;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
 
   @override
   Widget build(BuildContext context) {
-    return switch (block) {
-      final BigMediaBlock block => SizedBox(
-        height: AppSpacing.bannerHeight,
+    final child = switch (block) {
+      final BigMediaBlock block => _BigMedia(
+        block: block,
+        hero: hero,
+        parallax: parallax,
+      ),
+      final TwoPhotosBlockView block => _TwoPhotos(
+        photos: block.photos,
+        vertical: block.orientation.toJson() == 'vertical',
+        hero: hero,
+        parallax: parallax,
+      ),
+      final TwoPhotosWithPaddingBlockView block => _PaddedPhotos(block: block),
+      final FourPhotosBlock block => _FourPhotos(block: block),
+      final MediaWithPaddingBlockView block => _PaddedMedia(block: block),
+      final ProductCollectionBlockView block => _Collection(block: block),
+      final LookCollectionBlockView block => _Looks(block: block),
+      final CategoriesBlockView block => _Categories(block: block),
+    };
+    if (!hero) return child;
+    return Stack(
+      children: [
+        child,
+        const _HeroScrim(),
+        Positioned.fill(
+          child: _SlideArrows(
+            previous: previous,
+            next: next,
+            onPrevious: onPrevious,
+            onNext: onNext,
+            painted: block is! BigMediaBlock,
+          ),
+        ),
+        SafeArea(
+          bottom: false,
+          child: HomeHeader(
+            onLocation: () => showCities(context),
+            onWomen: () => context.go('/catalog'),
+            onMen: () => context.go('/menu'),
+            onLookbooks: () => context.go('/menu'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HeroScrim extends StatelessWidget {
+  const _HeroScrim();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Align(
+      alignment: Alignment.topCenter,
+      child: SizedBox(
+        height: AppSpacing.heroScrimHeight,
         width: double.infinity,
-        child: _RemoteImage(
-          url: _pairUrl(block.media),
-          onTap: () => _open(context, block.link),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [AppColors.heroScrim, AppColors.heroScrimClear],
+            ),
+          ),
         ),
       ),
-      final TwoPhotosBlockView block => _TwoPhotos(block: block),
-      final ProductCollectionBlockView block => _Collection(block: block),
-      _ => const SizedBox.shrink(),
-    };
+    );
+  }
+}
+
+class _SlideArrows extends StatelessWidget {
+  const _SlideArrows({
+    required this.previous,
+    required this.next,
+    required this.onPrevious,
+    required this.onNext,
+    required this.painted,
+  });
+
+  final String previous;
+  final String next;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+
+  /// Big-media creatives already print the chevrons. Those stay tappable.
+  /// Split heroes do not, so the controls are drawn.
+  final bool painted;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.sizeOf(context).width / AppSpacing.homeFrame;
+    final top = AppSpacing.homeArrowTop * scale - AppSpacing.homeArrowInset;
+    return Stack(
+      children: [
+        Positioned(
+          left: 0,
+          top: top,
+          child: _Arrow(
+            key: const ValueKey('home-prev'),
+            label: previous,
+            left: true,
+            painted: painted,
+            onTap: onPrevious,
+          ),
+        ),
+        Positioned(
+          right: 0,
+          top: top,
+          child: _Arrow(
+            key: const ValueKey('home-next'),
+            label: next,
+            left: false,
+            painted: painted,
+            onTap: onNext,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Arrow extends StatelessWidget {
+  const _Arrow({
+    super.key,
+    required this.label,
+    required this.left,
+    required this.painted,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool left;
+  final bool painted;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final mark = SvgPicture.asset(
+      'assets/icons/profile_chevron.svg',
+      width: AppSpacing.s24,
+      height: AppSpacing.s24,
+    );
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.homeArrowInset,
+          vertical: AppSpacing.homeArrowInset,
+        ),
+        child: painted
+            ? Column(
+                children: [
+                  left ? Transform.flip(flipX: true, child: mark) : mark,
+                  const SizedBox(height: AppSpacing.s12),
+                  RotatedBox(
+                    quarterTurns: 3,
+                    child: Text(
+                      label.toUpperCase(),
+                      maxLines: 1,
+                      style: AppTextStyles.slideLabel.copyWith(
+                        color: AppColors.textInversion,
+                        shadows: const [
+                          Shadow(color: AppColors.textPrimary, blurRadius: 4),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : const SizedBox(width: 44, height: 160),
+      ),
+    );
+  }
+}
+
+class _BigMedia extends StatelessWidget {
+  const _BigMedia({
+    required this.block,
+    required this.hero,
+    required this.parallax,
+  });
+
+  final BigMediaBlock block;
+  final bool hero;
+  final double parallax;
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final design = hero ? AppSpacing.homeHero : AppSpacing.homeStory;
+    return SizedBox(
+      height: width * design / AppSpacing.homeFrame,
+      width: double.infinity,
+      child: _FramedImage(
+        url: _pairUrl(block.media),
+        parallax: hero ? parallax : 0,
+        onTap: () => _open(context, block.link),
+      ),
+    );
   }
 }
 
 class _TwoPhotos extends StatelessWidget {
-  const _TwoPhotos({required this.block});
+  const _TwoPhotos({
+    required this.photos,
+    required this.vertical,
+    required this.hero,
+    required this.parallax,
+  });
 
-  final TwoPhotosBlockView block;
+  final List<LinkedMediaPair> photos;
+  final bool vertical;
+  final bool hero;
+  final double parallax;
 
   @override
   Widget build(BuildContext context) {
-    final vertical =
-        block.orientation == TwoPhotosBlockViewOrientation.vertical;
-    final children = [
-      for (final photo in block.photos)
-        Expanded(
-          child: _RemoteImage(
-            url: _linkedUrl(photo),
-            onTap: () => _open(context, photo.link),
-          ),
+    final width = MediaQuery.sizeOf(context).width;
+    final tiles = [
+      for (final photo in photos)
+        _FramedImage(
+          url: _linkedUrl(photo),
+          parallax: hero ? parallax : 0,
+          onTap: () => _open(context, photo.link),
         ),
     ];
+    if (hero) {
+      return SizedBox(
+        height: width * AppSpacing.homeHero / AppSpacing.homeFrame,
+        width: double.infinity,
+        child: vertical
+            ? Column(
+                children: [for (final tile in tiles) Expanded(child: tile)],
+              )
+            : Row(children: [for (final tile in tiles) Expanded(child: tile)]),
+      );
+    }
+    if (vertical) {
+      final height = width * AppSpacing.homePortrait / AppSpacing.homeFrame;
+      return Column(
+        children: [
+          for (final tile in tiles) SizedBox(height: height, child: tile),
+        ],
+      );
+    }
     return SizedBox(
-      height: AppSpacing.bannerHeight / 2,
-      child: vertical
-          ? Column(children: _spaced(children))
-          : Row(children: _spaced(children)),
+      height: width * AppSpacing.homeBand / AppSpacing.homeFrame,
+      width: double.infinity,
+      child: Row(children: [for (final tile in tiles) Expanded(child: tile)]),
     );
   }
+}
 
-  List<Widget> _spaced(List<Widget> children) {
-    return [
-      for (var i = 0; i < children.length; i++) ...[
-        if (i > 0)
-          const SizedBox(width: AppSpacing.s12, height: AppSpacing.s12),
-        children[i],
-      ],
-    ];
+class _PaddedPhotos extends StatelessWidget {
+  const _PaddedPhotos({required this.block});
+
+  final TwoPhotosWithPaddingBlockView block;
+
+  @override
+  Widget build(BuildContext context) {
+    final pad = _mobilePad(block.padding);
+    final vertical = block.orientation.toJson() == 'vertical';
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final count = math.max(block.photos.length, 1);
+        final gaps = vertical ? 0 : pad * (count - 1);
+        final tileWidth = vertical
+            ? constraints.maxWidth - pad * 2
+            : (constraints.maxWidth - pad * 2 - gaps) / count;
+        final tileHeight = tileWidth / AppSpacing.homePaddedAspect;
+        final tiles = [
+          for (final photo in block.photos)
+            SizedBox(
+              width: tileWidth,
+              height: tileHeight,
+              child: _FramedImage(
+                url: _linkedUrl(photo),
+                onTap: () => _open(context, photo.link),
+              ),
+            ),
+        ];
+        return Padding(
+          padding: EdgeInsets.all(pad),
+          child: vertical
+              ? Column(children: _gapped(tiles, pad))
+              : Row(children: _gapped(tiles, pad)),
+        );
+      },
+    );
+  }
+}
+
+class _FourPhotos extends StatelessWidget {
+  const _FourPhotos({required this.block});
+
+  final FourPhotosBlock block;
+
+  @override
+  Widget build(BuildContext context) {
+    final photos = block.photos ?? const <MediaPair>[];
+    return _Pairs(
+      count: photos.length,
+      tile: (index) => AspectRatio(
+        aspectRatio: 1,
+        child: _FramedImage(
+          url: _pairUrl(photos[index]),
+          onTap: () => _open(context, block.link),
+        ),
+      ),
+    );
+  }
+}
+
+class _PaddedMedia extends StatelessWidget {
+  const _PaddedMedia({required this.block});
+
+  final MediaWithPaddingBlockView block;
+
+  @override
+  Widget build(BuildContext context) {
+    final pad = _mobilePad(block.padding);
+    final width = MediaQuery.sizeOf(context).width;
+    return Padding(
+      padding: EdgeInsets.all(pad),
+      child: SizedBox(
+        height: (width - pad * 2) * AppSpacing.homeStory / AppSpacing.homeFrame,
+        width: double.infinity,
+        child: _FramedImage(
+          url: _pairUrl(block.media),
+          onTap: () => _open(context, block.link),
+        ),
+      ),
+    );
   }
 }
 
@@ -198,58 +617,169 @@ class _Collection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
-          child: Text(block.title, style: AppTextStyles.h1),
+    final cards = <Widget>[];
+    for (final group in block.products) {
+      final product = group.linkedProducts.firstOrNull;
+      if (product == null) continue;
+      cards.add(
+        GestureDetector(
+          onTap: product.code == null
+              ? null
+              : () => context.push('/product/${product.code}'),
+          child: ProductCard(
+            name: product.name,
+            price: product.price == null ? '' : formatRubles(product.price!),
+            oldPrice:
+                product.oldPrice == null || product.oldPrice == product.price
+                ? null
+                : formatRubles(product.oldPrice!),
+            badges: [for (final label in product.labels) label.name],
+            image: _FramedImage(url: _cardImage(product)),
+          ),
         ),
-        const SizedBox(height: AppSpacing.s16),
-        SizedBox(
-          height: 340,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
-            itemCount: block.products.length,
-            separatorBuilder: (context, index) =>
-                const SizedBox(width: AppSpacing.s8),
-            itemBuilder: (context, index) {
-              final product = block.products[index].linkedProducts.firstOrNull;
-              if (product == null) return const SizedBox.shrink();
-              return SizedBox(
-                width: AppSpacing.productCardWidth,
-                child: GestureDetector(
-                  onTap: product.code == null
-                      ? null
-                      : () => context.push('/product/${product.code}'),
-                  child: ProductCard(
-                    name: product.name,
-                    price: product.price == null
-                        ? ''
-                        : formatRubles(product.price!),
-                    oldPrice:
-                        product.oldPrice == null ||
-                            product.oldPrice == product.price
-                        ? null
-                        : formatRubles(product.oldPrice!),
-                    badges: [for (final label in product.labels) label.name],
-                    image: _RemoteImage(url: _cardImage(product)),
-                  ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.s20,
+        AppSpacing.s40,
+        AppSpacing.s20,
+        AppSpacing.s40,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(block.title.toUpperCase(), style: AppTextStyles.textMSemibold),
+          const SizedBox(height: AppSpacing.s16),
+          _Pairs(
+            count: cards.length,
+            gap: AppSpacing.s20,
+            tile: (i) => cards[i],
+          ),
+          if (block.buttonText != null) ...[
+            const SizedBox(height: AppSpacing.s16),
+            AppButton(
+              label: block.buttonText!,
+              view: AppButtonView.secondary,
+              small: true,
+              expand: true,
+              onPressed: () => _open(context, block.link),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Looks extends StatelessWidget {
+  const _Looks({required this.block});
+
+  final LookCollectionBlockView block;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = block.products ?? const <LookCollectionItemView>[];
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.s40),
+      child: Column(
+        children: [
+          _Pairs(
+            count: items.length,
+            tile: (index) {
+              final item = items[index];
+              final media = item.media.firstOrNull;
+              return AspectRatio(
+                aspectRatio: AppSpacing.homeLookAspect,
+                child: _FramedImage(
+                  url: media?.url,
+                  onTap: () => _open(context, item.url),
                 ),
               );
             },
           ),
-        ),
-        if (block.buttonText != null) ...[
-          const SizedBox(height: AppSpacing.s16),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
-            child: AppButton(
+          if (block.buttonText != null) ...[
+            const SizedBox(height: AppSpacing.s20),
+            AppButton(
               label: block.buttonText!,
-              view: AppButtonView.border,
+              view: AppButtonView.secondary,
+              small: true,
+              expand: true,
               onPressed: () => _open(context, block.link),
             ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Categories extends StatelessWidget {
+  const _Categories({required this.block});
+
+  final CategoriesBlockView block;
+
+  @override
+  Widget build(BuildContext context) {
+    final sections = [
+      for (final section in block.sections)
+        if (section.hidden != true) section,
+    ];
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.s20),
+      child: _Pairs(
+        count: sections.length,
+        tile: (index) {
+          final section = sections[index];
+          return GestureDetector(
+            onTap: () => _open(context, section.href),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: _FramedImage(url: _sectionUrl(section)),
+                ),
+                const SizedBox(height: AppSpacing.s8),
+                Text(
+                  section.title.toUpperCase(),
+                  style: AppTextStyles.textMSemibold,
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _Pairs extends StatelessWidget {
+  const _Pairs({
+    required this.count,
+    required this.tile,
+    this.gap = AppSpacing.s12,
+  });
+
+  final int count;
+  final Widget Function(int index) tile;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (var i = 0; i < count; i += 2) ...[
+          if (i > 0) SizedBox(height: gap),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: tile(i)),
+              SizedBox(width: gap),
+              Expanded(
+                child: i + 1 < count ? tile(i + 1) : const SizedBox.shrink(),
+              ),
+            ],
           ),
         ],
       ],
@@ -257,11 +787,12 @@ class _Collection extends StatelessWidget {
   }
 }
 
-class _RemoteImage extends StatelessWidget {
-  const _RemoteImage({required this.url, this.onTap});
+class _FramedImage extends StatelessWidget {
+  const _FramedImage({required this.url, this.onTap, this.parallax = 0});
 
   final String? url;
   final VoidCallback? onTap;
+  final double parallax;
 
   @override
   Widget build(BuildContext context) {
@@ -275,8 +806,27 @@ class _RemoteImage extends StatelessWidget {
             errorBuilder: (context, error, stackTrace) =>
                 const ColoredBox(color: AppColors.backgroundSecondary),
           );
-    return GestureDetector(onTap: onTap, child: image);
+    return GestureDetector(
+      onTap: onTap,
+      child: ClipRect(
+        child: Transform.translate(offset: Offset(parallax, 0), child: image),
+      ),
+    );
   }
+}
+
+List<Widget> _gapped(List<Widget> children, double gap) {
+  return [
+    for (var i = 0; i < children.length; i++) ...[
+      if (i > 0) SizedBox(width: gap, height: gap),
+      children[i],
+    ],
+  ];
+}
+
+double _mobilePad(Object? padding) {
+  if (padding is BlockPadding) return padding.mobile.toDouble();
+  return AppSpacing.s12;
 }
 
 String? _pairUrl(Object? media) {
@@ -290,6 +840,15 @@ String? _linkedUrl(LinkedMediaPair photo) {
   return mobile is MediaItem ? mobile.url : null;
 }
 
+String? _sectionUrl(CollectionItem item) {
+  final image = item.image;
+  if (image is pics.Image) return image.src ?? image.srcX2;
+  if (image is pics.CollectionItemImageString && image.value.isNotEmpty) {
+    return image.value;
+  }
+  return null;
+}
+
 String? _cardImage(Product2 product) {
   final images = product.images;
   final set = images.small ?? images.medium ?? images.large;
@@ -299,5 +858,10 @@ String? _cardImage(Product2 product) {
 
 void _open(BuildContext context, String? link) {
   if (link == null || link.isEmpty) return;
+  final product = RegExp(r'/product/([^/]+)/?').firstMatch(link);
+  if (product != null) {
+    context.push('/product/${product.group(1)}');
+    return;
+  }
   context.go('/catalog');
 }

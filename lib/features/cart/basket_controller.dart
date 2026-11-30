@@ -19,12 +19,28 @@ final basketCountProvider = Provider<int>((ref) {
       .maybeWhen(data: (basket) => basket.count, orElse: () => 0);
 });
 
+/// True only while `POST /api/basket/sync` is on the wire, not during the wait.
+final basketSyncingProvider = NotifierProvider<BasketSyncFlag, bool>(
+  BasketSyncFlag.new,
+);
+
+class BasketSyncFlag extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool busy) {
+    if (state == busy) return;
+    state = busy;
+  }
+}
+
 class BasketController extends AsyncNotifier<BasketView> {
   Timer? _timer;
   var _pending = <int, BasketEdit>{};
   BasketView? _base;
   var _generation = 0;
   var _request = 0;
+  var _syncing = 0;
 
   @override
   Future<BasketView> build() {
@@ -84,13 +100,18 @@ class BasketController extends AsyncNotifier<BasketView> {
     final items = _pending;
     _pending = {};
     _base = null;
-    await _run((dio) async {
-      final response = await dio.post<Object>(
-        '/api/basket/sync',
-        data: _syncBody(items, code),
-      );
-      return readBasket(response.data);
-    });
+    _sync(true);
+    try {
+      await _run((dio) async {
+        final response = await dio.post<Object>(
+          '/api/basket/sync',
+          data: _syncBody(items, code),
+        );
+        return readBasket(response.data);
+      });
+    } finally {
+      _sync(false);
+    }
   }
 
   void _queue(
@@ -126,6 +147,7 @@ class BasketController extends AsyncNotifier<BasketView> {
     final promo = _base?.promoCode ?? state.value?.promoCode;
     _pending = {};
     final dio = ref.read(dioProvider);
+    _sync(true);
     try {
       final response = await dio.post<Object>(
         '/api/basket/sync',
@@ -155,7 +177,16 @@ class BasketController extends AsyncNotifier<BasketView> {
           state = AsyncData(current.copy(notice: failure.message));
         }
       }
+    } finally {
+      _sync(false);
     }
+  }
+
+  void _sync(bool start) {
+    _syncing += start ? 1 : -1;
+    if (_syncing < 0) _syncing = 0;
+    if (!ref.mounted) return;
+    ref.read(basketSyncingProvider.notifier).set(_syncing > 0);
   }
 
   Future<BasketView> _load() async {

@@ -85,6 +85,35 @@ class AppText {
   static const share = 'Поделиться';
   static const unavailable = 'Нет в наличии';
   static const checkout = 'Оформление';
+  static const checkoutTitle = 'Оформление заказа';
+  static const yourItems = 'Ваши товары';
+  static const unavailableItems = 'Недоступные товары';
+  static const unavailableNote =
+      'Можно оформить отдельным заказом, они будут ждать вас в корзине';
+  static const recipient = 'Данные получателя';
+  static const recipientNote =
+      'Укажите имя и фамилию как в паспорте. Для получения товара необходимо предоставить паспорт';
+  static const paymentMethods = 'Способы оплаты';
+  static const saveCard = 'Сохранить карту для будущих покупок';
+  static const choosePoint = 'Выбрать пункт выдачи';
+  static const otherPoint = 'Другой пункт выдачи';
+  static const cashAtPickup = 'Недоступно для пунктов выдачи';
+  static const parcelsRest =
+      ' — отправка с разных складов, оплата каждого отправления отдельно';
+  static const pickupRequired =
+      'Чтобы продолжить оформление заказа, необходимо выбрать пункт выдачи';
+  static const placeOrder = 'Оформить заказ';
+  static const pay = 'Оплатить';
+  static const passportLead = 'При получении товара необходимо предоставить ';
+  static const passportWord = 'паспорт';
+  static const mailingLead = 'Я даю согласие на обработку ';
+  static const personalDataLink = 'персональных данных';
+  static const mailingRest = ' в целях получения маркетинговых коммуникаций';
+  static const bonusLead = 'За заказ начислим';
+  static const freeDelivery = 'бесплатно';
+  static const deliveryCost = 'Доставка';
+  static const noPoints = 'Пункты выдачи не найдены';
+  static const checkoutEmpty = 'В корзине нет товаров для оформления';
   static const payment = 'Оплата';
   static const orders = 'Заказы';
   static const order = 'Заказ';
