@@ -49,7 +49,7 @@ class CabinetController extends AsyncNotifier<Cabinet?> {
   }
 
   Future<void> logout() async {
-    await ref.read(apiSessionProvider).clearJwt();
+    await endSession(ref.read(dioProvider), ref.read(apiSessionProvider));
     state = const AsyncData(null);
   }
 }

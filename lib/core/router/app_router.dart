@@ -19,6 +19,7 @@ import '../../features/cart/cart_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/product/product_screen.dart';
 import '../../features/auth/auth_screen.dart';
+import '../../features/profile/personal_screen.dart';
 import '../../features/profile/profile_screen.dart';
 
 final appRouter = GoRouter(
@@ -159,7 +160,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/personal',
-      builder: (context, state) => const _Stub(AppText.personalData),
+      builder: (context, state) => const PersonalScreen(),
     ),
     GoRoute(
       path: '/loyalty',

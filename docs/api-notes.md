@@ -153,10 +153,20 @@ Do not call create, pay, cancel, or repeat until that is explicitly allowed. Sta
 
 | Endpoint | Parity row |
 | --- | --- |
-| `GET /api/user/current`, `POST /api/user/update`, `DELETE /api/user/` | logged-in profile, personal data, account deletion |
-| `GET /api/user/sizes`, `GET /api/user/recommended-sizes` | no frame |
-| `POST /api/user/request-change-phone/`, `POST /api/user/confirm-change-phone/` | no frame |
-| `GET /api/account/profile`, `GET/POST /api/account/profile/create`, `POST/DELETE /api/account/profile/{profileId}` | "profile" here is an address/recipient profile, not the cabinet screen. Confirm before binding it to Личные данные. |
+| `GET /api/user/current`, `POST /api/user/update`, `DELETE /api/user/` | personal data form, account deletion |
+| `GET /api/user/sizes`, `GET /api/user/recommended-sizes` | clothing and shoe dropdowns use `GET /api/user/sizes` |
+| `POST /api/user/request-change-phone/`, `POST /api/user/confirm-change-phone/` | phone code sheet on personal data |
+| `GET /api/account/profile` | saved address names on the locality field. Create and edit are not on this frame. |
+
+### Personal data live shape, 2026-11-30
+
+`GET /api/user/current`: `gender` is `F` or `M`, `birthday` is `dd.MM.yyyy`, `phone` is `+79` and nine more digits. `fields` may include `is_employee`, `shoe_size`, `clothing_size`, `pd_pl_do_consent`. Nulls inside `fields` are dropped by the client.
+
+`POST /api/user/update` sends the current form in one body: name, last name, birthday, email, phone written as `+7 (9XX) XXX-XX-XX`, gender, mailing, `shoeSize`, `clothingSize` (null when unset), and both `update*ProcessedAt` flags false. A new phone is included only after `POST /api/user/confirm-change-phone/`. The request and confirm calls use `+79` plus nine digits. Confirm's schema has no `timer`; the sheet uses 30 seconds unless the body has `timer`.
+
+`GET /api/account/cards`: `systemName` (`MIR` and the other brands), `cardId`, `cardName` as a masked PAN. The row shows the brand mark and the last four digits.
+
+`GET /api/account/profile`: `profiles[].name` is the saved address line shown in the locality field.
 | `GET /api/loyalty/`, `POST /api/loyalty/register`, `GET /api/loyalty/history`, `GET /api/loyalty/next-offs` | loyalty card on the logged-in profile |
 | `GET /api/employee/is-employee`, `GET /api/employee/card`, `POST /api/employee/unset` | employee card, "My card" row |
 | `GET/POST /api/account/mailing` | mailing row |
