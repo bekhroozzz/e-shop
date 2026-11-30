@@ -16,6 +16,7 @@ import '../../core/widgets/product_card.dart';
 import '../../web_pages.dart';
 import '../catalog/catalog_controller.dart';
 import '../catalog/catalog_query.dart';
+import '../product/product_info.dart';
 import 'basket.dart';
 import 'basket_controller.dart';
 import 'size_sheet.dart';
@@ -67,6 +68,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           _Bar(
             collapsed: hidden,
             title: _wishlist ? AppText.wishlist : AppText.cart,
+            onLocation: () => showCities(context),
           ),
           ClipRect(
             child: AnimatedAlign(
@@ -1089,10 +1091,15 @@ class _Novelty extends ConsumerWidget {
 }
 
 class _Bar extends StatelessWidget {
-  const _Bar({required this.collapsed, required this.title});
+  const _Bar({
+    required this.collapsed,
+    required this.title,
+    required this.onLocation,
+  });
 
   final bool collapsed;
   final String title;
+  final VoidCallback onLocation;
 
   @override
   Widget build(BuildContext context) {
@@ -1114,9 +1121,19 @@ class _Bar extends StatelessWidget {
               children: [
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: SvgPicture.asset(
-                    'assets/icons/pin.svg',
-                    colorFilter: ink,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onLocation,
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Center(
+                        child: SvgPicture.asset(
+                          'assets/icons/pin.svg',
+                          colorFilter: ink,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
                 if (collapsed)

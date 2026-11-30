@@ -1,12 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api/api_client.dart';
-import '../../core/api/generated/location/models/city.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_loader.dart';
 import '../../web_pages.dart';
 import 'product_controller.dart';
@@ -106,11 +108,7 @@ class _ProductInfoState extends ConsumerState<ProductInfo> {
     );
   }
 
-  void _cities(BuildContext context) {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (context) => const CitiesPage()));
-  }
+  void _cities(BuildContext context) => showCities(context);
 }
 
 void showSizeChart(BuildContext context, ProductFit fit) {
@@ -655,9 +653,7 @@ class _ShopsPageState extends ConsumerState<ShopsPage> {
         ),
         children: [
           GestureDetector(
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (context) => const CitiesPage()),
-            ),
+            onTap: () => showCities(context),
             child: DecoratedBox(
               decoration: const BoxDecoration(
                 border: Border(
@@ -747,6 +743,55 @@ class _ShopsPageState extends ConsumerState<ShopsPage> {
   }
 }
 
+void showCities(BuildContext context) {
+  Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => const CitiesPage()));
+}
+
+/// `null` keeps the catalog. Three or more characters search by name.
+String? citySearchQuery(String raw) {
+  final query = raw.trim();
+  if (query.length < 3) return null;
+  return query;
+}
+
+class CityOption {
+  const CityOption({
+    required this.id,
+    required this.name,
+    required this.locationName,
+    this.fias,
+  });
+
+  final int id;
+  final String name;
+  final String locationName;
+  final String? fias;
+}
+
+/// Live `additionalInfo` is a map with a string array, or null. `City.fromJson` rejects both.
+List<CityOption> citiesFromJson(Object? data) {
+  if (data is! List) return const [];
+  final cities = <CityOption>[];
+  for (final item in data) {
+    if (item is! Map) continue;
+    final id = item['id'];
+    final name = item['name'];
+    if (id is! num || name is! String || name.isEmpty) continue;
+    final place = item['locationName'];
+    final fias = item['fias'];
+    cities.add(
+      CityOption(
+        id: id.toInt(),
+        name: name,
+        locationName: place is String ? place : '',
+        fias: fias is String && fias.isNotEmpty ? fias : null,
+      ),
+    );
+  }
+  return cities;
+}
+
 class CitiesPage extends ConsumerStatefulWidget {
   const CitiesPage({super.key});
 
@@ -756,45 +801,118 @@ class CitiesPage extends ConsumerStatefulWidget {
 
 class _CitiesPageState extends ConsumerState<CitiesPage> {
   final _query = TextEditingController();
-  var _cities = const <City>[];
+  Timer? _debounce;
+  var _catalog = const <CityOption>[];
+  var _shown = const <CityOption>[];
+  var _loading = true;
   var _failed = false;
+  var _token = 0;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _loadCatalog();
   }
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _query.dispose();
     super.dispose();
   }
 
-  Future<void> _load() async {
+  void _onQuery(String value) {
+    _debounce?.cancel();
+    final query = citySearchQuery(value);
+    if (query == null) {
+      _token++;
+      if (_catalog.isEmpty) {
+        _loadCatalog();
+        return;
+      }
+      setState(() {
+        _shown = _catalog;
+        _failed = false;
+        _loading = false;
+      });
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 400), () {
+      _loadSearch(query);
+    });
+  }
+
+  Future<void> _loadCatalog() async {
+    final token = ++_token;
+    if (!_loading || _failed) {
+      setState(() {
+        _loading = true;
+        _failed = false;
+      });
+    }
     try {
-      final list = await ref
-          .read(idolApiProvider)
-          .location
-          .getSymtrixLocationCities();
-      if (!mounted) return;
-      setState(() => _cities = list);
+      final list = await _get(null);
+      if (!mounted || token != _token) return;
+      setState(() {
+        _catalog = list;
+        _shown = list;
+        _loading = false;
+      });
     } on Object {
-      if (!mounted) return;
-      setState(() => _failed = true);
+      if (!mounted || token != _token) return;
+      setState(() {
+        _loading = false;
+        _failed = true;
+      });
+    }
+  }
+
+  Future<void> _loadSearch(String query) async {
+    final token = ++_token;
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    try {
+      final list = await _get(query);
+      if (!mounted || token != _token) return;
+      setState(() {
+        _shown = list;
+        _loading = false;
+      });
+    } on Object {
+      if (!mounted || token != _token) return;
+      setState(() {
+        _shown = const [];
+        _loading = false;
+        _failed = true;
+      });
+    }
+  }
+
+  Future<List<CityOption>> _get(String? query) async {
+    final response = await ref
+        .read(dioProvider)
+        .get<Object?>(
+          query == null
+              ? '/api/location/cities/'
+              : '/api/location/cities/by-name/',
+          queryParameters: query == null ? null : {'city': query},
+        );
+    return citiesFromJson(response.data);
+  }
+
+  void _retry() {
+    final query = citySearchQuery(_query.text);
+    if (query == null) {
+      _loadCatalog();
+    } else {
+      _loadSearch(query);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final query = _query.text.trim().toLowerCase();
-    final cities = [
-      for (final city in _cities)
-        if (query.isEmpty ||
-            city.name.toLowerCase().contains(query) ||
-            city.locationName.toLowerCase().contains(query))
-          city,
-    ];
     final current = ref.watch(cityProvider).id;
     return _Page(
       title: 'Ваш город',
@@ -828,7 +946,7 @@ class _CitiesPageState extends ConsumerState<CitiesPage> {
                   Expanded(
                     child: TextField(
                       controller: _query,
-                      onChanged: (_) => setState(() {}),
+                      onChanged: _onQuery,
                       style: AppTextStyles.textS,
                       decoration: InputDecoration(
                         isDense: true,
@@ -848,11 +966,16 @@ class _CitiesPageState extends ConsumerState<CitiesPage> {
             ),
           ),
           Expanded(
-            child: _cities.isEmpty && !_failed
+            child: _loading
                 ? const Center(child: AppLoader())
+                : _failed
+                ? AppErrorState(message: AppText.requestFailed, onRetry: _retry)
                 : ListView(
+                    padding: EdgeInsets.only(
+                      bottom: MediaQuery.paddingOf(context).bottom,
+                    ),
                     children: [
-                      for (final city in cities)
+                      for (final city in _shown)
                         GestureDetector(
                           onTap: () {
                             ref

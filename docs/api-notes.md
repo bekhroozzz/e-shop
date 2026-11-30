@@ -261,6 +261,10 @@ The same call was not compared with a rendered screen: the original app opens a 
 
 `GET` and `POST /api/catalog/favorite-products` for a guest answered 403 `Access Denied` on 2026-11-28. The app still calls that list for a guest and for a logged-in user, and does not keep product cards on the device. `POST` and `DELETE` take `ids[]` so a login can send every saved id in one call. The filled `GET /full` body was not seen.
 
+## Cities
+
+2026-11-30. `GET /api/location/cities/` returns `additionalInfo.related_locations` as an array of strings, and `code` may be null. `GET /api/location/cities/by-name/` may return `additionalInfo: null`. Generated `City.fromJson` rejects both, so the picker reads `id`, `name`, `locationName` and `fias` itself. The catalog is that first call. A query of 3+ characters, after a short pause, calls `by-name` with `city`.
+
 ## Generator input
 
 `swagger_parser` 2.4.0 does not accept `docs/api/openapi.json` as written. `tool/prepare_openapi.py` writes `build/openapi.web.json` for the generator. The source file is not edited. The generated client is the web store only: `/api/mobile`, admin, import, ESB, and market exports are not included.

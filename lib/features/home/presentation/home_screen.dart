@@ -18,6 +18,7 @@ import '../../../core/widgets/app_loader.dart';
 import '../../../core/widgets/home_header.dart';
 import '../../../core/widgets/product_card.dart';
 import '../../../web_pages.dart';
+import '../../product/product_info.dart';
 import 'home_controller.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -118,7 +119,7 @@ class _Hero extends StatelessWidget {
           SafeArea(
             bottom: false,
             child: HomeHeader(
-              onLocation: () {},
+              onLocation: () => showCities(context),
               onWomen: () => context.go('/catalog'),
               onMen: () => context.go('/menu'),
               onLookbooks: () => context.go('/menu'),

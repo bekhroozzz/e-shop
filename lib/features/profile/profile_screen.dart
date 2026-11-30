@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/api/api_client.dart';
 import '../../core/api/generated/loyalty/models/customer_info_response.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
@@ -12,6 +13,7 @@ import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_loader.dart';
 import '../../web_pages.dart';
+import '../product/product_info.dart';
 import 'profile_controller.dart';
 
 /// Phone from the original profile. The Telegram address is not in the project.
@@ -24,6 +26,7 @@ class ProfileScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cabinet = ref.watch(cabinetProvider);
+    final cityName = ref.watch(cityProvider).name;
     return ColoredBox(
       color: AppColors.backgroundBase,
       child: SafeArea(
@@ -48,6 +51,8 @@ class ProfileScreen extends ConsumerWidget {
           ),
           data: (value) => ProfileView(
             cabinet: value,
+            cityName: cityName,
+            onCity: () => showCities(context),
             onSignIn: () => context.push('/auth'),
             onLogout: () => ref.read(cabinetProvider.notifier).logout(),
             onWeb: (title, path) =>
@@ -67,6 +72,8 @@ class ProfileView extends StatelessWidget {
   const ProfileView({
     super.key,
     required this.cabinet,
+    required this.cityName,
+    required this.onCity,
     required this.onSignIn,
     required this.onLogout,
     required this.onWeb,
@@ -75,6 +82,8 @@ class ProfileView extends StatelessWidget {
   });
 
   final Cabinet? cabinet;
+  final String cityName;
+  final VoidCallback onCity;
   final VoidCallback onSignIn;
   final VoidCallback onLogout;
   final void Function(String title, String path) onWeb;
@@ -110,7 +119,7 @@ class ProfileView extends StatelessWidget {
                   children: [
                     _Section(
                       rows: [
-                        _Row(profilePin, AppText.cityMoscow, chevron: true),
+                        _Row(profilePin, cityName, onTap: onCity),
                         if (signedIn) ...[
                           _Row(
                             profileUser,
@@ -409,6 +418,7 @@ class _Row extends StatelessWidget {
     this.webTitle,
     this.route,
     this.external,
+    this.onTap,
     this.chevron = true,
   });
 
@@ -417,26 +427,31 @@ class _Row extends StatelessWidget {
   final String? webTitle;
   final String? route;
   final Uri? external;
+  final VoidCallback? onTap;
   final bool chevron;
 
   @override
   Widget build(BuildContext context) {
-    final view = context.findAncestorWidgetOfExactType<ProfileView>()!;
-    VoidCallback? onTap;
-    final pageTitle = webTitle;
-    if (pageTitle != null) {
-      final path = webPages.firstWhere((page) => page.title == pageTitle).path;
-      onTap = () => view.onWeb(label, path);
-    } else if (route != null) {
-      final route = this.route!;
-      onTap = () => view.onRoute(route);
-    } else if (external != null) {
-      final external = this.external!;
-      onTap = () => view.onExternal(external);
+    var action = onTap;
+    if (action == null) {
+      final view = context.findAncestorWidgetOfExactType<ProfileView>()!;
+      final pageTitle = webTitle;
+      if (pageTitle != null) {
+        final path = webPages
+            .firstWhere((page) => page.title == pageTitle)
+            .path;
+        action = () => view.onWeb(label, path);
+      } else if (route != null) {
+        final route = this.route!;
+        action = () => view.onRoute(route);
+      } else if (external != null) {
+        final external = this.external!;
+        action = () => view.onExternal(external);
+      }
     }
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: onTap,
+      onTap: action,
       child: Row(
         children: [
           SizedBox.square(

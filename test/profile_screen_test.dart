@@ -23,10 +23,13 @@ void main() {
 
   testWidgets('guest profile offers sign-in and a web page', (tester) async {
     String? opened;
+    var openedCity = false;
     await tester.pumpWidget(
       _app(
         ProfileView(
           cabinet: null,
+          cityName: 'Казань',
+          onCity: () => openedCity = true,
           onSignIn: () {},
           onLogout: () {},
           onWeb: (title, path) => opened = path,
@@ -38,6 +41,9 @@ void main() {
 
     expect(find.text('ЛИЧНЫЙ КАБИНЕТ'), findsOneWidget);
     expect(find.text('ВОЙТИ / ЗАРЕГИСТРИРОВАТЬСЯ'), findsOneWidget);
+    expect(find.text('КАЗАНЬ'), findsOneWidget);
+    await tester.tap(find.text('КАЗАНЬ'));
+    expect(openedCity, isTrue);
     await tester.tap(find.text('МАГАЗИНЫ'));
     expect(opened, '/shops/');
   });
@@ -54,6 +60,8 @@ void main() {
               cardNumber: '100',
             ),
           ),
+          cityName: AppText.cityMoscow,
+          onCity: () {},
           onSignIn: () {},
           onLogout: () {},
           onWeb: (_, _) {},
