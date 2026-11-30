@@ -4,7 +4,9 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:idol/core/api/api_client.dart';
+import 'package:idol/features/cart/cart_screen.dart';
 import 'package:idol/core/api/generated/phone_auth/models/auth_response.dart';
 import 'package:idol/core/api/generated/phone_auth/models/code_send_success_response.dart';
 import 'package:idol/core/theme/app_theme.dart';
@@ -71,9 +73,9 @@ void main() {
           dioProvider.overrideWithValue(dio),
         ],
       );
-    addTearDown(container.dispose);
-    container.listen(authProvider, (_, _) {});
-    final auth = container.read(authProvider.notifier);
+      addTearDown(container.dispose);
+      container.listen(authProvider, (_, _) {});
+      final auth = container.read(authProvider.notifier);
       auth.setDigits('9324726364');
 
       await auth.sendCode();
@@ -172,6 +174,54 @@ void main() {
     expect(find.text('Отправить код повторно'), findsOneWidget);
     expect(find.text('Отправить код на a******@b.ru'), findsOneWidget);
   });
+
+  testWidgets('a guest reaches checkout only after auth', (tester) async {
+    final session = ApiSession.memory();
+    final router = _checkoutRouter(session);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    expect(find.text('road=cart'), findsOneWidget);
+
+    await tester.tap(find.text('road=cart'));
+    await tester.pumpAndSettle();
+    expect(find.text('checkout'), findsOneWidget);
+  });
+
+  testWidgets('a signed-in user opens checkout directly', (tester) async {
+    final session = ApiSession.memory();
+    await session.writeJwt('jwt');
+    final router = _checkoutRouter(session);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    expect(find.text('checkout'), findsOneWidget);
+    expect(find.text('road=cart'), findsNothing);
+  });
+}
+
+GoRouter _checkoutRouter(ApiSession session) {
+  return GoRouter(
+    routes: [
+      GoRoute(
+        path: '/',
+        builder: (context, _) => TextButton(
+          onPressed: () => openCheckout(context, session),
+          child: const Text('go'),
+        ),
+      ),
+      GoRoute(
+        path: '/auth',
+        builder: (context, state) => TextButton(
+          onPressed: () => context.pop(true),
+          child: Text(state.uri.query),
+        ),
+      ),
+      GoRoute(path: '/checkout', builder: (_, _) => const Text('checkout')),
+    ],
+  );
 }
 
 Widget _host(AuthState initial) {

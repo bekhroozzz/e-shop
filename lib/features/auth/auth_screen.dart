@@ -55,7 +55,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         final ok = await notifier.submitCode(fromCart: widget.fromCart);
         if (!ok || !context.mounted) return;
         ref.invalidate(cabinetProvider);
-        context.pop();
+        context.pop(true);
       },
       onSend: notifier.sendCode,
       onResend: () => notifier.sendCode(),

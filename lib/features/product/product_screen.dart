@@ -1,4 +1,4 @@
-﻿import 'package:flutter/rendering.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -682,7 +682,13 @@ class _ActionBar extends StatelessWidget {
                       Row(
                         children: [
                           for (final color in details.colors)
-                            _Swatch(color: color),
+                            _Swatch(
+                              color: color,
+                              onTap: color.selected || color.code == null
+                                  ? null
+                                  : () =>
+                                        context.push('/product/${color.code}'),
+                            ),
                         ],
                       ),
                       if (colorName.isNotEmpty) ...[
@@ -743,27 +749,33 @@ class _ActionBar extends StatelessWidget {
 }
 
 class _Swatch extends StatelessWidget {
-  const _Swatch({required this.color});
+  const _Swatch({required this.color, this.onTap});
 
   final ProductColor color;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final hex = _hex(color.hex);
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.s2),
-      child: Container(
+    return GestureDetector(
+      key: color.code == null ? null : Key('color-${color.code}'),
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
         padding: const EdgeInsets.all(AppSpacing.s2),
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: color.selected
-                ? AppColors.controlPrimary
-                : AppColors.backgroundBase,
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.s2),
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: color.selected
+                  ? AppColors.controlPrimary
+                  : AppColors.backgroundBase,
+            ),
           ),
-        ),
-        child: ColoredBox(
-          color: hex ?? AppColors.backgroundSecondary,
-          child: const SizedBox.square(dimension: 12),
+          child: ColoredBox(
+            color: hex ?? AppColors.backgroundSecondary,
+            child: const SizedBox.square(dimension: 12),
+          ),
         ),
       ),
     );

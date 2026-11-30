@@ -74,12 +74,16 @@ class ProductColor {
     required this.name,
     required this.hex,
     required this.selected,
+    this.code,
   });
 
   final int? productId;
   final String name;
   final String? hex;
   final bool selected;
+
+  /// Last segment of `url`, the other color's product code.
+  final String? code;
 }
 
 class ProductSize {
@@ -306,6 +310,14 @@ List<String> _images(Object? media) {
   ];
 }
 
+String? _colorCode(Object? value) {
+  if (value is! String || value.isEmpty) return null;
+  final path = Uri.tryParse(value)?.path ?? value;
+  final parts = path.split('/').where((part) => part.isNotEmpty);
+  if (parts.isEmpty) return null;
+  return parts.last;
+}
+
 List<ProductColor> _colors(Object? value) {
   if (value is! List) return const [];
   return [
@@ -316,6 +328,7 @@ List<ProductColor> _colors(Object? value) {
           name: _string(item['name']),
           hex: item['hex'] is String ? item['hex'] as String : null,
           selected: item['selected'] == true,
+          code: _colorCode(item['url']),
         ),
   ];
 }

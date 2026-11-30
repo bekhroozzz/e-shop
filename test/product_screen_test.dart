@@ -61,6 +61,23 @@ void main() {
     expect(details.shops.single.name, 'МореМолл');
     expect(details.deliveries.single.price, 0);
     expect(details.rating, 5);
+    expect(details.colors.single.code, isNull);
+  });
+
+  test('a color url is the other product code', () {
+    final details = readProduct({
+      'name': 'топ',
+      'colors': [
+        {
+          'name': 'белый',
+          'hex': '#ffffff',
+          'selected': false,
+          'url': '/catalog/white-top/',
+        },
+      ],
+    });
+
+    expect(details.colors.single.code, 'white-top');
   });
 
   test('reads garment measures and the size chart', () {
@@ -404,6 +421,39 @@ void main() {
     await tester.tap(find.text('ДЖИНСЫ'));
     await tester.pumpAndSettle();
     expect(find.text('product-jeans'), findsOneWidget);
+  });
+
+  testWidgets('another color opens that product', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        () async => ProductPage(
+          details: readProduct({
+            'name': 'топ',
+            'price': 1000,
+            'available': true,
+            'colors': [
+              {
+                'name': 'черный',
+                'hex': '#000000',
+                'selected': true,
+                'url': '/black/',
+              },
+              {
+                'name': 'белый',
+                'hex': '#ffffff',
+                'selected': false,
+                'url': '/catalog/white-top/',
+              },
+            ],
+          }),
+          rails: const [],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('color-white-top')));
+    await tester.pumpAndSettle();
+    expect(find.text('product-white-top'), findsOneWidget);
   });
 
   testWidgets('whole look scrolls to its block', (tester) async {

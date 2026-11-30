@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
 import '../../core/api/generated/catalog/models/linked_products.dart';
 import '../../core/format.dart';
@@ -232,7 +233,8 @@ class _Basket extends ConsumerWidget {
               ),
               child: _WideButton(
                 label: AppText.goCheckout,
-                onPressed: () => context.push('/checkout'),
+                onPressed: () =>
+                    openCheckout(context, ref.read(apiSessionProvider)),
               ),
             ),
           ],
@@ -240,6 +242,17 @@ class _Basket extends ConsumerWidget {
       },
     );
   }
+}
+
+/// A guest is sent through phone auth. Checkout opens only after a token.
+Future<void> openCheckout(BuildContext context, ApiSession session) async {
+  final jwt = await session.readJwt();
+  if (!context.mounted) return;
+  if (jwt == null || jwt.isEmpty) {
+    final signedIn = await context.push<bool>('/auth?road=cart');
+    if (signedIn != true || !context.mounted) return;
+  }
+  context.push('/checkout');
 }
 
 Future<void> _moveSelected(WidgetRef ref, BasketView view) async {
@@ -743,20 +756,14 @@ class _ConsentState extends State<_Consent> {
 
   @override
   Widget build(BuildContext context) {
-    final style = AppTextStyles.textS.copyWith(
-      color: AppColors.textSecondary,
-    );
+    final style = AppTextStyles.textS.copyWith(color: AppColors.textSecondary);
     final link = style.copyWith(decoration: TextDecoration.underline);
     return Text.rich(
       TextSpan(
         style: style,
         children: [
           const TextSpan(text: AppText.consentLead),
-          TextSpan(
-            text: AppText.offerTerms,
-            style: link,
-            recognizer: _offer,
-          ),
+          TextSpan(text: AppText.offerTerms, style: link, recognizer: _offer),
           const TextSpan(text: AppText.consentMid),
           TextSpan(
             text: AppText.privacyTerms,
