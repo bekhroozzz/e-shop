@@ -42,6 +42,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   final _promo = TextEditingController();
   var _onScreen = false;
   var _cartLive = false;
+  var _wishLive = false;
 
   @override
   void didChangeDependencies() {
@@ -52,7 +53,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     if (_onScreen && !onScreen) _openRouteTab();
     if (onScreen == _onScreen) return;
     setState(() => _onScreen = onScreen);
-    _onCartShown();
+    _onTabs();
   }
 
   @override
@@ -70,7 +71,12 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       duration: _chrome,
       curve: Curves.easeOut,
     );
+    _onTabs();
+  }
+
+  void _onTabs() {
     _onCartShown();
+    _onWishlistShown();
   }
 
   /// Fresh `GET /api/basket/full` each time the cart tab is shown again.
@@ -88,6 +94,21 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     });
   }
 
+  /// Fresh favorites each time the wishlist tab is shown again.
+  /// Ids already on screen stay until that response arrives, and the
+  /// list follows them.
+  void _onWishlistShown() {
+    final live = _onScreen && _wishlist;
+    if (live == _wishLive) return;
+    _wishLive = live;
+    if (!live || !ref.read(wishlistProvider.exists)) return;
+    if (!ref.read(wishlistProvider).hasValue) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_onScreen || !_wishlist) return;
+      ref.refresh(favoriteIdsProvider.future).ignore();
+    });
+  }
+
   void _openRouteTab() {
     final page = widget.wishlist ? 1 : 0;
     final here = _pages.hasClients ? _pages.page : page.toDouble();
@@ -102,7 +123,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   Widget build(BuildContext context) {
     ref.listen<int>(shellReselectProvider, (previous, next) {
       _openRouteTab();
-      _onCartShown();
+      _onTabs();
     });
     final hidden = ref.watch(chromeHiddenProvider);
     final bottom = _navInset(context, hidden);
@@ -137,7 +158,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
               onPageChanged: (index) {
                 final wishlist = index == 1;
                 if (_wishlist != wishlist) setState(() => _wishlist = wishlist);
-                _onCartShown();
+                _onTabs();
               },
               children: [
                 _Basket(
@@ -880,6 +901,7 @@ class _Wishlist extends ConsumerWidget {
     );
     return list.when(
       skipLoadingOnReload: true,
+      skipError: true,
       loading: () => const Center(child: AppLoader()),
       // A missing product payload is an empty wishlist, not an error screen.
       error: (error, _) => empty,

@@ -20,14 +20,39 @@ import 'product_controller.dart';
 import 'product_info.dart';
 import 'product_page.dart';
 
-class ProductScreen extends ConsumerWidget {
+class ProductScreen extends ConsumerStatefulWidget {
   const ProductScreen({super.key, required this.code});
 
   final String code;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final product = ref.watch(productProvider(code));
+  ConsumerState<ProductScreen> createState() => _ProductScreenState();
+}
+
+class _ProductScreenState extends ConsumerState<ProductScreen> {
+  var _live = false;
+
+  /// Fresh product each time this route is shown again. The open page
+  /// stays until that response arrives.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final onScreen = ModalRoute.isCurrentOf(context) != false;
+    if (onScreen == _live) return;
+    _live = onScreen;
+    if (!onScreen) return;
+    final product = productProvider(widget.code);
+    if (!ref.read(product.exists)) return;
+    if (!ref.read(product).hasValue) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || ModalRoute.isCurrentOf(context) == false) return;
+      ref.read(product.notifier).reload().ignore();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final product = ref.watch(productProvider(widget.code));
     return product.when(
       loading: () => const ColoredBox(
         color: AppColors.backgroundBase,
@@ -39,10 +64,10 @@ class ProductScreen extends ConsumerWidget {
           message: error is ApiException
               ? error.message
               : AppText.requestFailed,
-          onRetry: () => ref.invalidate(productProvider(code)),
+          onRetry: () => ref.invalidate(productProvider(widget.code)),
         ),
       ),
-      data: (page) => _ProductBody(code: code, page: page),
+      data: (page) => _ProductBody(code: widget.code, page: page),
     );
   }
 }

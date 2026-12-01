@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:idol/core/theme/app_theme.dart';
+import 'package:idol/core/widgets/app_loader.dart';
 import 'package:idol/core/widgets/app_tab_bar.dart';
 import 'package:idol/features/cart/basket.dart';
 import 'package:idol/features/cart/basket_controller.dart';
 import 'package:idol/features/cart/cart_screen.dart';
+import 'package:idol/features/cart/wishlist.dart';
 import 'package:idol/features/cart/wishlist_controller.dart';
 import 'package:idol/features/catalog/catalog_controller.dart';
 import 'package:material_ui/material_ui.dart';
@@ -103,6 +107,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(loads.single, 1);
   });
+
+  testWidgets('opening the wishlist loads once, returning loads again', (
+    tester,
+  ) async {
+    final loads = <int>[0];
+    final gate = Completer<void>();
+    final shown = ValueNotifier(true);
+    addTearDown(shown.dispose);
+    await tester.pumpWidget(
+      _app(
+        ValueListenableBuilder<bool>(
+          valueListenable: shown,
+          builder: (context, visible, child) =>
+              TickerMode(enabled: visible, child: child!),
+          child: const CartScreen(wishlist: true),
+        ),
+        favorites: () => _CountingFavorites(loads, gate),
+        wishlist: (ref) async {
+          await ref.watch(favoriteIdsProvider.future);
+          return const [WishItem(id: 7, name: 'пальто', price: 1000)];
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(loads.single, 1);
+    expect(find.text('ПАЛЬТО'), findsOneWidget);
+
+    shown.value = false;
+    await tester.pump();
+    shown.value = true;
+    await tester.pump();
+    await tester.pump();
+
+    expect(loads.single, 2);
+    expect(find.text('ПАЛЬТО'), findsOneWidget);
+    expect(find.byType(AppLoader), findsNothing);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('ПАЛЬТО'), findsOneWidget);
+  });
 }
 
 bool _selected(WidgetTester tester, String label) {
@@ -119,11 +164,14 @@ Widget _app(
   Widget home, {
   void Function(ProviderContainer container)? container,
   BasketController Function()? basket,
+  FavoriteController Function()? favorites,
+  Future<List<WishItem>> Function(Ref ref)? wishlist,
 }) {
   final scope = ProviderContainer(
     overrides: [
       basketProvider.overrideWith(basket ?? _EmptyBasket.new),
-      favoriteIdsProvider.overrideWith(_EmptyFavorites.new),
+      favoriteIdsProvider.overrideWith(favorites ?? _EmptyFavorites.new),
+      if (wishlist != null) wishlistProvider.overrideWith(wishlist),
       popularProvider.overrideWith((ref) async => const []),
     ],
   );
@@ -163,4 +211,18 @@ class _CountingBasket extends BasketController {
 class _EmptyFavorites extends FavoriteController {
   @override
   Future<List<int>> build() async => const [];
+}
+
+class _CountingFavorites extends FavoriteController {
+  _CountingFavorites(this.loads, this.gate);
+
+  final List<int> loads;
+  final Completer<void> gate;
+
+  @override
+  Future<List<int>> build() async {
+    loads[0]++;
+    if (loads[0] > 1) await gate.future;
+    return const [7];
+  }
 }

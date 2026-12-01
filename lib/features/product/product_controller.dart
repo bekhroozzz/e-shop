@@ -22,6 +22,7 @@ class ProductController extends AsyncNotifier<ProductPage> {
   ProductController(this.code);
 
   final String code;
+  var _load = 0;
 
   @override
   Future<ProductPage> build() {
@@ -29,9 +30,13 @@ class ProductController extends AsyncNotifier<ProductPage> {
     return ref.read(productLoaderProvider)(code);
   }
 
-  /// Pull-to-refresh. A failed load keeps the open product.
+  /// Pull-to-refresh and a return to the page. A failed load keeps the
+  /// open product. An older response cannot replace a newer one.
   Future<void> reload() async {
-    state = AsyncData(await ref.read(productLoaderProvider)(code));
+    final load = ++_load;
+    final next = await ref.read(productLoaderProvider)(code);
+    if (!ref.mounted || load != _load) return;
+    state = AsyncData(next);
   }
 }
 

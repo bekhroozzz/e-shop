@@ -502,6 +502,46 @@ void main() {
         .pixels;
     expect(after, greaterThan(before));
   });
+
+  testWidgets('returning to a product reloads it behind the open page', (
+    tester,
+  ) async {
+    final loads = <int>[0];
+    final gate = Completer<void>();
+    await tester.pumpWidget(
+      _app(() async {
+        loads[0]++;
+        if (loads[0] > 1) await gate.future;
+        return ProductPage(
+          details: readProduct({
+            'name': 'топ',
+            'price': 1000,
+            'available': true,
+          }),
+          rails: const [],
+        );
+      }),
+    );
+    await tester.pumpAndSettle();
+    expect(loads.single, 1);
+    expect(find.text('ТОП'), findsOneWidget);
+
+    final navigator = Navigator.of(tester.element(find.byType(ProductScreen)));
+    navigator.push(MaterialPageRoute<void>(builder: (_) => const Text('away')));
+    await tester.pumpAndSettle();
+    expect(find.text('away'), findsOneWidget);
+
+    navigator.pop();
+    await tester.pumpAndSettle();
+
+    expect(loads.single, 2);
+    expect(find.text('ТОП'), findsOneWidget);
+    expect(find.byType(AppLoader), findsNothing);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('ТОП'), findsOneWidget);
+  });
 }
 
 Widget _app(

@@ -33,17 +33,19 @@ class CheckoutScreen extends ConsumerStatefulWidget {
 
 class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   var _shown = false;
+  late final CheckoutStore _store;
 
   @override
   void dispose() {
-    // The next checkout starts clean. The provider drops with this screen.
-    ref.read(checkoutStoreProvider).write(const []);
+    // The next checkout starts clean. ref is already unsafe here.
+    _store.write(const []);
     super.dispose();
   }
 
   @override
   void initState() {
     super.initState();
+    _store = ref.read(checkoutStoreProvider);
     // The route must paint a loader first. Watching a ready checkout
     // builds the whole page inside the transition and the cart never leaves.
     WidgetsBinding.instance.addPostFrameCallback((_) {
