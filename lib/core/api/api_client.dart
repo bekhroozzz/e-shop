@@ -31,6 +31,7 @@ class ApiSession {
   int locationId = 216;
   String locationName = 'Москва и область';
   String? locationFiasId;
+  String locationRegion = '';
   bool locationChosen = false;
 
   /// First login only. A refreshed token must not run these again.
@@ -151,6 +152,8 @@ class ApiSession {
       locationId = id.toInt();
       locationName = name;
       locationFiasId = fias is String && fias.isNotEmpty ? fias : null;
+      final region = decoded['region'];
+      locationRegion = region is String ? region : '';
       locationChosen = true;
     } on Object {
       return;
@@ -162,10 +165,12 @@ class ApiSession {
     required int id,
     required String name,
     String? fias,
+    String region = '',
   }) {
     locationId = id;
     locationName = name;
     locationFiasId = fias != null && fias.isNotEmpty ? fias : null;
+    locationRegion = region;
     locationChosen = true;
     return _write(
       cityKey,
@@ -173,6 +178,7 @@ class ApiSession {
         'id': id,
         'name': name,
         if (locationFiasId != null) 'fias': locationFiasId,
+        if (region.isNotEmpty) 'region': region,
       }),
     );
   }
@@ -312,12 +318,14 @@ class AppCity {
     required this.id,
     required this.name,
     this.fias,
+    this.region = '',
     this.chosen = false,
   });
 
   final int id;
   final String name;
   final String? fias;
+  final String region;
 
   /// True after the user picks a city. Until then the product response wins.
   final bool chosen;
@@ -331,17 +339,24 @@ class CityController extends Notifier<AppCity> {
       id: session.locationId,
       name: session.locationName,
       fias: session.locationFiasId,
+      region: session.locationRegion,
       chosen: session.locationChosen,
     );
   }
 
-  void select({required int id, required String name, String? fias}) {
+  void select({
+    required int id,
+    required String name,
+    String? fias,
+    String region = '',
+  }) {
     final session = ref.read(apiSessionProvider);
-    session.writeCity(id: id, name: name, fias: fias).ignore();
+    session.writeCity(id: id, name: name, fias: fias, region: region).ignore();
     state = AppCity(
       id: session.locationId,
       name: session.locationName,
       fias: session.locationFiasId,
+      region: session.locationRegion,
       chosen: true,
     );
   }

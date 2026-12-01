@@ -2,7 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 
-/// Underline field from the UIKIT input. Label sits above the line.
+/// Underline field from the UIKIT input. The label sits on the top edge,
+/// so a filled field stays the same height as an empty one.
 class AppTextField extends StatelessWidget {
   const AppTextField({
     super.key,
@@ -28,38 +29,54 @@ class AppTextField extends StatelessWidget {
       ),
     );
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (label != null) ...[
-          Text(label!.toUpperCase(), style: AppTextStyles.caption),
-          const SizedBox(height: AppSpacing.s4),
-        ],
-        TextField(
-          controller: controller,
-          style: AppTextStyles.textS.copyWith(color: textColor),
-          cursorColor: AppColors.textPrimary,
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: AppTextStyles.textS.copyWith(
-              color: AppColors.textPrimaryDisabled,
+        Stack(
+          children: [
+            TextField(
+              controller: controller,
+              style: AppTextStyles.textS.copyWith(color: textColor),
+              cursorColor: AppColors.textPrimary,
+              decoration: InputDecoration(
+                hintText: hint,
+                hintStyle: AppTextStyles.textS.copyWith(
+                  color: AppColors.textPrimaryDisabled,
+                ),
+                errorText: error,
+                errorStyle: AppTextStyles.textS.copyWith(
+                  color: AppColors.error,
+                ),
+                filled: true,
+                fillColor: invalid
+                    ? AppColors.backgroundError
+                    : AppColors.backgroundBase,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.s8,
+                  vertical: AppSpacing.s12,
+                ),
+                border: line,
+                enabledBorder: line,
+                focusedBorder: line,
+                errorBorder: line,
+                focusedErrorBorder: line,
+                isDense: true,
+              ),
             ),
-            errorText: error,
-            errorStyle: AppTextStyles.textS.copyWith(color: AppColors.error),
-            filled: true,
-            fillColor: invalid
-                ? AppColors.backgroundError
-                : AppColors.backgroundBase,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.s8,
-              vertical: AppSpacing.s12,
-            ),
-            border: line,
-            enabledBorder: line,
-            focusedBorder: line,
-            errorBorder: line,
-            focusedErrorBorder: line,
-            isDense: true,
-          ),
+            if (label != null)
+              Positioned(
+                top: 0,
+                left: AppSpacing.s8,
+                right: AppSpacing.s8,
+                child: IgnorePointer(
+                  child: Text(
+                    label!.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.caption,
+                  ),
+                ),
+              ),
+          ],
         ),
       ],
     );

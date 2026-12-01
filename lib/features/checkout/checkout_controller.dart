@@ -1,11 +1,13 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app_config.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
 import '../../web_pages.dart';
 import '../profile/personal_controller.dart';
 import 'checkout.dart';
+import 'courier.dart';
 import 'pickup_points.dart';
 
 final checkoutStoreProvider = Provider<CheckoutStore>((ref) => CheckoutStore());
@@ -365,6 +367,60 @@ class CheckoutController extends AsyncNotifier<CheckoutState> {
       );
     } on Object {
       return data;
+    }
+  }
+
+  Future<List<CourierAddress>> loadAddresses() async {
+    final dio = ref.read(dioProvider);
+    try {
+      final response = await dio.get<Object>(
+        '/api/account/profile',
+        queryParameters: {'filter': 'true'},
+      );
+      return readCourierAddresses(response.data);
+    } on DioException {
+      return const [];
+    }
+  }
+
+  Future<List<AddressHit>> suggestAddress({
+    required String query,
+    required String cityKladrId,
+    required String region,
+  }) async {
+    final key = AppConfig.dadataApiKey;
+    final text = query.trim();
+    if (key.isEmpty || text.isEmpty) return const [];
+    final dio = Dio();
+    try {
+      final response = await dio.post<Object>(
+        'https://suggestions.dadata.ru/suggestions/api/4_1/rs/suggest/address',
+        data: dadataBody(query: text, cityKladrId: cityKladrId, region: region),
+        options: Options(
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'Authorization': 'Token $key',
+          },
+        ),
+      );
+      return readAddressHits(response.data);
+    } on DioException {
+      return const [];
+    }
+  }
+
+  Future<CourierIntervals> loadIntervals(Map<String, Object?> body) async {
+    final dio = ref.read(dioProvider);
+    try {
+      final response = await dio.post<Object>(
+        '/api/delivery/intervals',
+        queryParameters: {'myCard': 'false'},
+        data: body,
+      );
+      return readCourierIntervals(response.data);
+    } on DioException catch (error) {
+      throw _failure(error);
     }
   }
 

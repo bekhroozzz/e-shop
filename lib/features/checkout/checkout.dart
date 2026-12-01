@@ -25,9 +25,13 @@ class CheckoutData {
     required this.loyaltyToAdd,
     this.promoCode,
     this.promoError,
+    this.cityKladr,
   });
 
   final String cityName;
+
+  /// Kladr of the checkout city. DaData filters streets with it.
+  final String? cityKladr;
   final List<CheckoutItem> items;
   final List<CheckoutItem> unavailable;
   final List<CheckoutDelivery> deliveries;
@@ -60,6 +64,7 @@ class CheckoutData {
       loyaltyToAdd: loyaltyToAdd,
       promoCode: promoCode,
       promoError: promoError,
+      cityKladr: cityKladr,
     );
   }
 
@@ -505,6 +510,7 @@ CheckoutData readCheckout(Object? data) {
   final user = root['userData'] is Map ? root['userData'] as Map : const {};
   return CheckoutData(
     cityName: _str(root['cityName']) ?? '',
+    cityKladr: _str(root['cityKladr']),
     items: _items(basket['products'], canBuy: true),
     unavailable: _items(basket['cantBuyProducts'], canBuy: false),
     deliveries: [

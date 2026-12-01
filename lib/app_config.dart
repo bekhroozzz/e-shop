@@ -9,6 +9,12 @@ class AppConfig {
     return value;
   }
 
+  /// DaData suggest token. Empty until it is set; the street field still accepts text.
+  static String get dadataApiKey {
+    if (!dotenv.isInitialized) return '';
+    return dotenv.env['DADATA_API_KEY']?.trim() ?? '';
+  }
+
   /// MapKit Mobile SDK key. Empty until it is set; the list still works.
   static String get yandexMapApiKey {
     if (!dotenv.isInitialized) return '';

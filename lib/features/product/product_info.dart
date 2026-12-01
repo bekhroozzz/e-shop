@@ -761,12 +761,14 @@ class CityOption {
     required this.name,
     required this.locationName,
     this.fias,
+    this.region = '',
   });
 
   final int id;
   final String name;
   final String locationName;
   final String? fias;
+  final String region;
 }
 
 /// Live `additionalInfo` is a map with a string array, or null. `City.fromJson` rejects both.
@@ -780,12 +782,14 @@ List<CityOption> citiesFromJson(Object? data) {
     if (id is! num || name is! String || name.isEmpty) continue;
     final place = item['locationName'];
     final fias = item['fias'];
+    final region = item['region'];
     cities.add(
       CityOption(
         id: id.toInt(),
         name: name,
         locationName: place is String ? place : '',
         fias: fias is String && fias.isNotEmpty ? fias : null,
+        region: region is String ? region : '',
       ),
     );
   }
@@ -984,6 +988,7 @@ class _CitiesPageState extends ConsumerState<CitiesPage> {
                                   id: city.id,
                                   name: city.name,
                                   fias: city.fias,
+                                  region: city.region,
                                 );
                             Navigator.of(context).pop();
                           },

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_config.dart';
+import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
@@ -18,6 +19,8 @@ import '../../web_pages.dart';
 import '../product/product_info.dart';
 import 'checkout.dart';
 import 'checkout_controller.dart';
+import 'courier.dart';
+import 'courier_form.dart';
 import 'pickup_map_screen.dart';
 import 'pickup_points.dart';
 
@@ -87,6 +90,17 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         },
         onPoint: (shipment) => _pickPoint(context, ref, state, shipment),
         onMissing: () => ref.read(checkoutProvider.notifier).markMissing(),
+        loadAddresses: () =>
+            ref.read(checkoutProvider.notifier).loadAddresses(),
+        loadIntervals: (body) =>
+            ref.read(checkoutProvider.notifier).loadIntervals(body),
+        suggest: (query) => ref
+            .read(checkoutProvider.notifier)
+            .suggestAddress(
+              query: query,
+              cityKladrId: state.data.cityKladr ?? '',
+              region: dadataRegion(state.data.cityName),
+            ),
         onRefresh: () => refreshPage(
           ref,
           () => ref.read(checkoutProvider.notifier).reload(),
@@ -180,6 +194,9 @@ class CheckoutPage extends StatefulWidget {
     required this.onPoint,
     required this.onMissing,
     this.onRefresh,
+    this.loadAddresses,
+    this.loadIntervals,
+    this.suggest,
   });
 
   final CheckoutState state;
@@ -192,6 +209,10 @@ class CheckoutPage extends StatefulWidget {
   final ValueChanged<String> onPoint;
   final String? Function() onMissing;
   final Future<void> Function()? onRefresh;
+  final Future<List<CourierAddress>> Function()? loadAddresses;
+  final Future<CourierIntervals> Function(Map<String, Object?> body)?
+  loadIntervals;
+  final Future<List<AddressHit>> Function(String query)? suggest;
 
   @override
   State<CheckoutPage> createState() => _CheckoutPageState();
@@ -201,6 +222,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
   final _scroll = ScrollController();
   final _gate = PayLock();
   final _keys = <String, GlobalKey>{};
+  final _courier = GlobalKey<CourierFormState>();
   late final _name = TextEditingController(text: widget.state.data.user.name);
   late final _phone = TextEditingController(text: widget.state.data.user.phone);
   late final _email = TextEditingController(text: widget.state.data.user.email);
@@ -227,7 +249,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
     if (widget.state.refreshing) return;
     if (!_gate.take()) return;
     try {
-      final code = widget.onMissing();
+      final courier = await _courier.currentState?.markMissing();
+      final code = courier ?? widget.onMissing();
       if (code == null) return;
       final done = Completer<void>();
       WidgetsBinding.instance.addPostFrameCallback((_) => done.complete());
@@ -342,6 +365,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
                             onPoint: widget.onPoint,
                             onTip: _toggleTip,
                             pointKey: _keyFor,
+                            courierKey: _courier,
+                            loadAddresses: widget.loadAddresses,
+                            loadIntervals: widget.loadIntervals,
+                            suggest: widget.suggest,
                           ),
                         ),
                         const SizedBox(height: AppSpacing.s40),
@@ -451,6 +478,10 @@ class _DeliveryBlock extends StatelessWidget {
     required this.onPoint,
     required this.onTip,
     required this.pointKey,
+    required this.courierKey,
+    this.loadAddresses,
+    this.loadIntervals,
+    this.suggest,
   });
 
   final CheckoutState state;
@@ -460,6 +491,11 @@ class _DeliveryBlock extends StatelessWidget {
   final ValueChanged<String> onPoint;
   final void Function(BuildContext anchor, String key, String size) onTip;
   final GlobalKey Function(String code) pointKey;
+  final GlobalKey<CourierFormState> courierKey;
+  final Future<List<CourierAddress>> Function()? loadAddresses;
+  final Future<CourierIntervals> Function(Map<String, Object?> body)?
+  loadIntervals;
+  final Future<List<AddressHit>> Function(String query)? suggest;
 
   @override
   Widget build(BuildContext context) {
@@ -468,6 +504,7 @@ class _DeliveryBlock extends StatelessWidget {
         ? const <CheckoutShipment>[]
         : activeShipments(delivery!);
     final split = delivery != null && splitDelivery(delivery!);
+    final courier = isCourier(delivery?.code);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -497,7 +534,7 @@ class _DeliveryBlock extends StatelessWidget {
             text: Text(delivery!.payAttention!, style: AppTextStyles.textS),
           ),
         ],
-        if (split) ...[
+        if (split && !courier) ...[
           const SizedBox(height: AppSpacing.s12),
           _Callout(
             text: Text.rich(
@@ -515,7 +552,20 @@ class _DeliveryBlock extends StatelessWidget {
           ),
         ],
         const SizedBox(height: AppSpacing.s12),
-        if (shipments.isEmpty)
+        if (courier)
+          CourierForm(
+            key: courierKey,
+            delivery: delivery!,
+            items: data.items,
+            unavailable: data.unavailable,
+            cityName: data.cityName,
+            onTip: onTip,
+            keyFor: pointKey,
+            loadAddresses: loadAddresses,
+            loadIntervals: loadIntervals,
+            suggest: suggest,
+          )
+        else if (shipments.isEmpty)
           _Goods(
             title: AppText.yourItems,
             items: data.items,
@@ -579,7 +629,7 @@ class _DeliveryBlock extends StatelessWidget {
             onTap: () => onPoint(delivery!.code),
           ),
         ],
-        if (!split && data.unavailable.isNotEmpty) ...[
+        if (!courier && !split && data.unavailable.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.s24),
           _Goods(
             title: AppText.unavailableItems,

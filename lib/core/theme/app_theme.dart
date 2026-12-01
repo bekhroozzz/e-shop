@@ -133,6 +133,14 @@ abstract final class AppShadows {
     BoxShadow(color: Color(0x05000000), offset: Offset(0, -10), blurRadius: 16),
     BoxShadow(color: Color(0x05000000), offset: Offset(0, -4), blurRadius: 8),
   ];
+
+  /// Figma effect Shadow-Bottom on an open select list.
+  static const bottom = <BoxShadow>[
+    BoxShadow(color: Color(0x08000000), offset: Offset(0, 1), blurRadius: 2),
+    BoxShadow(color: Color(0x05000000), offset: Offset(0, 2), blurRadius: 4),
+    BoxShadow(color: Color(0x05000000), offset: Offset(0, 10), blurRadius: 16),
+    BoxShadow(color: Color(0x05000000), offset: Offset(0, 4), blurRadius: 8),
+  ];
 }
 
 abstract final class AppTextStyles {

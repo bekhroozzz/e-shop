@@ -117,6 +117,33 @@ class AppText {
   static const cashAtPickup = 'Недоступно для пунктов выдачи';
   static const parcelsRest =
       ' — отправка с разных складов, оплата каждого отправления отдельно';
+  static const streetHint = 'Улица*';
+  static const streetLabel = 'Улица';
+  static const apartment = 'Квартира';
+  static const entrance = 'Подъезд';
+  static const floorLabel = 'Этаж';
+  static const addressComment = 'Комментарий';
+  static const addAddress = 'Добавить новый адрес';
+  static const editAddress = 'Изменить';
+  static const chooseDate = 'Выберите дату';
+  static const chooseTime = 'Выберите время';
+  static const slotGone =
+      'Интервал доставки больше недоступен, пожалуйста, выберите другую дату и время';
+  static const dateGone =
+      'Выбранная дата больше недоступна, пожалуйста, выберите другую дату';
+  static const timeGone =
+      'Выбранное время больше недоступно, пожалуйста, выберите другое время';
+  static const courierUnavailable =
+      'Доставка курьером по этому адресу недоступна';
+  static const shipmentUnavailable = 'Доставка этого отправления недоступна';
+  static const faster = 'Быстрее';
+  static const sameDay = 'В один день';
+  static const noFitting = 'без примерки';
+  static const expressTitle = 'Экспресс-доставка без примерки';
+  static const today = 'Сегодня';
+  static const withFittingPartial = 'С примеркой и частичным выкупом';
+  static const withFittingOnly = 'С примеркой и без частичного выкупа';
+  static const withoutFitting = 'Без примерки';
   static const pickupRequired =
       'Чтобы продолжить оформление заказа, необходимо выбрать пункт выдачи';
   static const storeRequired =

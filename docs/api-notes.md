@@ -283,6 +283,10 @@ The pasted response matches `OrderFieldsResponse` except `shipments[].availableO
 
 `POST /api/order` is not called.
 
+## Courier intervals
+
+2026-12-02. Saved addresses are `GET /api/account/profile?filter=true`. `properties[].value` is not a field on the generated profile property, so the checkout reads the JSON itself. `POST /api/delivery/intervals?myCard=false` sends `deliveryTypes` for every cart shipment code. Two parcels are `delivery_sf` and `delivery_sfs`, each with its own `byShipments` list. `combined` is one shared window (`from`/`to`/`date`) whose `shipments` still carry both parcel ids and their own hours. A `deliveryCode` or `service` containing `express` is the express row. A new street asks DaData `POST https://suggestions.dadata.ru/suggestions/api/4_1/rs/suggest/address` after 3 characters and a 400 ms pause, with `query`, `cityKladrId` and `region`, plus `locations.kladr_id` when the kladr is numeric. The checkout city label «Санкт-Петербург и ЛО» is not a DaData city: that query returns no rows, so the label's tail after « и » is dropped. The sample left `type` empty, so it is not sent. `buildingId` is `house_kladr_id`, or `kladr_id` when the house has none. Entrance, floor and comment are not in that body. Russian Post is cart code `post` and uses this same call with its own shipment codes.
+
 ## Generator input
 
 `swagger_parser` 2.4.0 does not accept `docs/api/openapi.json` as written. `tool/prepare_openapi.py` writes `build/openapi.web.json` for the generator. The source file is not edited. The generated client is the web store only: `/api/mobile`, admin, import, ESB, and market exports are not included.
