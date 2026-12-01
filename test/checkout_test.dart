@@ -492,33 +492,52 @@ void main() {
 
   test('pickup detail is the checkout card and the warehouse', () {
     final detail = readPickupDetail({
-      'name': 'Пункт выдачи «CDEK»',
-      'id': 'cdek-SPB61',
-      'address': 'ул. Караваевская, 28к1',
+      'name': 'Постамат «5POST»',
+      'id': '5post-649cd971-65ab-497e-a29b-4cb48ea25bfd',
+      'address': 'Солнечная ул, 42',
       'metro': '',
-      'workTime': 'ПН-ПТ – c 10:00 до 21:00',
+      'workTime': 'Ежедневно: с 08:00 до 22:00',
+      'deliveryDateMin': '2026-12-06',
+      'deliveryDateMax': '2026-12-06',
       'payAttentionText':
           'Для получения товара необходимо предоставить паспорт',
       'additionalInfo': {
         'dispatchWarehouse': 'ID0000002',
-        'deliveryRules': 'с примеркой, бесплатная доставка от 1 ₽',
+        'deliveryRules': 'без примерки примерки и частичного выкупа 14 500 ₽',
+        'payments': 'на сайте, при получении наличными или банковской картой',
+        'storeDays': '7 дней',
       },
     });
     expect(detail?.warehouse, 'ID0000002');
     expect(detail?.metro, isNull);
     const picked = SavedPoint(
-      id: 'cdek-SPB61',
+      id: '5post-649cd971-65ab-497e-a29b-4cb48ea25bfd',
       shipmentCode: 'pickup_sf',
       deliveryCode: 'pickup',
-      title: 'CDEK',
+      title: '5POST',
       address: '',
+      note: 'Доступны все товары',
     );
     final shown = pointWithDetail(picked, detail!);
-    expect(shown.title, 'Пункт выдачи «CDEK»');
-    expect(shown.hours, 'ПН-ПТ – c 10:00 до 21:00');
-    expect(shown.note, 'с примеркой, бесплатная доставка от 1 ₽');
+    expect(shown.title, 'Постамат «5POST»');
+    expect(shown.address, 'Солнечная ул, 42');
+    expect(shown.hours, 'Ежедневно: с 08:00 до 22:00');
+    expect(shown.note, 'Доступны все товары');
+    expect(
+      shown.deliveryLine,
+      'Доставка: 06 декабря, вс, срок хранения: 7 дней',
+    );
+    expect(shown.rules, 'без примерки примерки и частичного выкупа 14 500 ₽');
+    expect(
+      shown.payments,
+      'на сайте, при получении наличными или банковской картой',
+    );
     expect(shown.attention, contains('паспорт'));
     expect(shown.dispatchWarehouse, 'ID0000002');
+    expect(
+      pickupDeliveryLine('2026-12-06', '2026-12-08', null),
+      'Доставка: 06 декабря, вс – 08 декабря, вт',
+    );
 
     final place = readPickupGroups([
       {
@@ -536,6 +555,50 @@ void main() {
     expect(place.warehouse, 'ID0000002');
     expect(place.fitting, isTrue);
     expect(place.shipmentCode, 'pickup_sf');
+  });
+
+  testWidgets('a chosen pickup shows the detail lines', (tester) async {
+    const point = SavedPoint(
+      id: '5post',
+      shipmentCode: 'pickup_sf',
+      deliveryCode: 'pickup',
+      title: 'Постамат «5POST»',
+      address: 'Солнечная ул, 42',
+      hours: 'Ежедневно: с 08:00 до 22:00',
+      deliveryLine: 'Доставка: 06 декабря, вс, срок хранения: 7 дней',
+      rules: 'без примерки примерки и частичного выкупа 14 500 ₽',
+      payments: 'на сайте, при получении наличными или банковской картой',
+    );
+    final filled = _filled();
+    await tester.pumpWidget(
+      _app(
+        CheckoutState(
+          data: filled.data,
+          draft: filled.draft.copy(points: const {'pickup_sf': '5post'}),
+          saved: const [point],
+        ),
+      ),
+    );
+
+    expect(find.text('ПОСТАМАТ «5POST»'), findsOneWidget);
+    expect(find.text('Солнечная ул, 42'), findsOneWidget);
+    expect(find.text('Ежедневно: с 08:00 до 22:00'), findsOneWidget);
+    expect(
+      find.text('Доставка: 06 декабря, вс, срок хранения: 7 дней'),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        '${AppText.deliveryTerms}без примерки примерки и частичного выкупа 14 500 ₽',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        '${AppText.payMethods}на сайте, при получении наличными или банковской картой',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets(

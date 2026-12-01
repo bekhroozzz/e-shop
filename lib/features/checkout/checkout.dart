@@ -369,11 +369,14 @@ const _weekdays = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
 String? pickupDeliveryLine(String? from, String? to, String? storeDays) {
   final start = _dated(from);
   final end = _dated(to);
-  final when = start == null
-      ? null
-      : (end == null || start == end)
-      ? start
-      : '$start – $end';
+  final String? when;
+  if (start == null) {
+    when = null;
+  } else if (end == null || start == end) {
+    when = start;
+  } else {
+    when = '$start – $end';
+  }
   final days = storeDays?.trim();
   final storage = days == null || days.isEmpty ? null : days;
   if (when == null && storage == null) return null;

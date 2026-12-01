@@ -834,9 +834,15 @@ class _PointSlot extends StatelessWidget {
           if (chosen.note != null)
             Text(chosen.note!, style: AppTextStyles.textM),
           if (chosen.rules != null)
-            Text('${AppText.deliveryTerms}${chosen.rules}', style: _pointDetail),
+            Text(
+              '${AppText.deliveryTerms}${chosen.rules}',
+              style: _pointDetail,
+            ),
           if (chosen.payments != null)
-            Text('${AppText.payMethods}${chosen.payments}', style: _pointDetail),
+            Text(
+              '${AppText.payMethods}${chosen.payments}',
+              style: _pointDetail,
+            ),
           if (chosen.attention != null) ...[
             const SizedBox(height: AppSpacing.s8),
             _Callout(text: Text(chosen.attention!, style: AppTextStyles.textS)),
