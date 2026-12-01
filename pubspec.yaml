@@ -20,6 +20,7 @@ dependencies:
   material_ui: ^1.1.0
   url_launcher: ^6.3.3
   webview_flutter: ^4.14.1
+  yandex_mapkit: ^4.3.0
 
 dev_dependencies:
   flutter_test:
@@ -33,6 +34,7 @@ flutter:
   assets:
     - .env
     - assets/icons/
+    - assets/icons/map/
   fonts:
     - family: Montserrat
       fonts:

@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../core/format.dart';
 import '../../web_pages.dart';
+import 'pickup_points.dart';
 
 /// One recalculation of `POST /api/cart`. The generated client is not used:
 /// `shipments[].availableOffers` is a product-id map in the live body, and the
@@ -195,6 +196,7 @@ class CheckoutDraft {
     this.cardId,
     this.promoCode = '',
     this.points = const {},
+    this.warehouses = const {},
     this.saveCard = false,
   });
 
@@ -203,6 +205,9 @@ class CheckoutDraft {
   final String? cardId;
   final String promoCode;
   final Map<String, String> points;
+
+  /// `shipmentCode` → `dispatchWarehouse` of the chosen point.
+  final Map<String, String> warehouses;
 
   /// Local only. The cart body has no field for it.
   /// shortcut: send this with the order once `POST /api/order` is allowed.
@@ -215,6 +220,7 @@ class CheckoutDraft {
     bool keepCard = true,
     String? promoCode,
     Map<String, String>? points,
+    Map<String, String>? warehouses,
     bool? saveCard,
   }) {
     return CheckoutDraft(
@@ -223,6 +229,7 @@ class CheckoutDraft {
       cardId: keepCard ? (cardId ?? this.cardId) : cardId,
       promoCode: promoCode ?? this.promoCode,
       points: points ?? this.points,
+      warehouses: warehouses ?? this.warehouses,
       saveCard: saveCard ?? this.saveCard,
     );
   }
@@ -236,7 +243,15 @@ class SavedPoint {
     required this.title,
     required this.address,
     this.metro,
+    this.metroColor,
     this.hours,
+    this.note,
+    this.deliveryLine,
+    this.rules,
+    this.payments,
+    this.availableIds = const [],
+    this.dispatchWarehouse,
+    this.attention,
   });
 
   final String id;
@@ -245,7 +260,27 @@ class SavedPoint {
   final String title;
   final String address;
   final String? metro;
+  final String? metroColor;
   final String? hours;
+  final String? note;
+
+  /// `Доставка: 06 декабря, вс, срок хранения: 7 дней` from the point detail.
+  final String? deliveryLine;
+
+  /// `additionalInfo.deliveryRules` from the point detail.
+  final String? rules;
+
+  /// `additionalInfo.payments` from the point detail.
+  final String? payments;
+
+  /// Product ids this store can hand over. Empty for a pickup point.
+  final List<String> availableIds;
+
+  /// From the point detail. The cart shipment is ignored without it.
+  final String? dispatchWarehouse;
+
+  /// `payAttentionText` from the point detail.
+  final String? attention;
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -254,7 +289,15 @@ class SavedPoint {
     'title': title,
     'address': address,
     'metro': metro,
+    'metroColor': metroColor,
     'hours': hours,
+    'note': note,
+    'deliveryLine': deliveryLine,
+    'rules': rules,
+    'payments': payments,
+    'availableIds': availableIds,
+    'dispatchWarehouse': dispatchWarehouse,
+    'attention': attention,
   };
 
   static SavedPoint? fromJson(Object? json) {
@@ -273,9 +316,93 @@ class SavedPoint {
       title: json['title'] is String ? json['title'] as String : '',
       address: json['address'] is String ? json['address'] as String : '',
       metro: json['metro'] is String ? json['metro'] as String : null,
+      metroColor: json['metroColor'] is String
+          ? json['metroColor'] as String
+          : null,
       hours: json['hours'] is String ? json['hours'] as String : null,
+      note: json['note'] is String ? json['note'] as String : null,
+      deliveryLine: json['deliveryLine'] is String
+          ? json['deliveryLine'] as String
+          : null,
+      rules: json['rules'] is String ? json['rules'] as String : null,
+      payments: json['payments'] is String ? json['payments'] as String : null,
+      availableIds: [
+        if (json['availableIds'] is List)
+          for (final id in json['availableIds'] as List)
+            if (id is String) id,
+      ],
+      dispatchWarehouse: json['dispatchWarehouse'] is String
+          ? json['dispatchWarehouse'] as String
+          : null,
+      attention: json['attention'] is String
+          ? json['attention'] as String
+          : null,
     );
   }
+}
+
+SavedPoint pointWithDetail(SavedPoint point, PickupDetail detail) {
+  return SavedPoint(
+    id: point.id,
+    shipmentCode: point.shipmentCode,
+    deliveryCode: point.deliveryCode,
+    title: detail.name ?? point.title,
+    address: detail.address ?? point.address,
+    metro: detail.metro ?? point.metro,
+    metroColor: point.metroColor,
+    hours: detail.hours ?? point.hours,
+    note: point.note,
+    deliveryLine:
+        pickupDeliveryLine(detail.dateFrom, detail.dateTo, detail.storeDays) ??
+        point.deliveryLine,
+    rules: detail.rules ?? point.rules,
+    payments: detail.payments ?? point.payments,
+    availableIds: point.availableIds,
+    dispatchWarehouse: detail.warehouse ?? point.dispatchWarehouse,
+    attention: detail.attention ?? point.attention,
+  );
+}
+
+const _weekdays = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
+
+/// `Доставка: 06 декабря, вс, срок хранения: 7 дней`.
+String? pickupDeliveryLine(String? from, String? to, String? storeDays) {
+  final start = _dated(from);
+  final end = _dated(to);
+  final when = start == null
+      ? null
+      : (end == null || start == end)
+      ? start
+      : '$start – $end';
+  final days = storeDays?.trim();
+  final storage = days == null || days.isEmpty ? null : days;
+  if (when == null && storage == null) return null;
+  if (when == null) return '${AppText.storageLead}$storage';
+  if (storage == null) return '${AppText.deliveryLead}$when';
+  return '${AppText.deliveryLead}$when, ${AppText.storageLead}$storage';
+}
+
+/// `06 декабря, вс` from `2026-12-06`.
+String? _dated(String? raw) {
+  if (raw == null || raw.length < 10) return null;
+  final parts = raw.substring(0, 10).split('-');
+  if (parts.length != 3) return null;
+  final year = int.tryParse(parts[0]);
+  final month = int.tryParse(parts[1]);
+  final day = int.tryParse(parts[2]);
+  if (year == null ||
+      month == null ||
+      day == null ||
+      month < 1 ||
+      month > 12 ||
+      day < 1 ||
+      day > 31) {
+    return null;
+  }
+  final date = DateTime.utc(year, month, day);
+  if (date.month != month || date.day != day) return null;
+  final dd = day.toString().padLeft(2, '0');
+  return '$dd ${_months[month - 1]}, ${_weekdays[date.weekday - 1]}';
 }
 
 class PickupSpot {
@@ -294,7 +421,8 @@ class PickupSpot {
   final String? hours;
 }
 
-/// Remembers the last pickup so the next checkout can send it again.
+/// Pickup chosen during this checkout. Cleared when the screen closes,
+/// so the next visit does not open on the old point.
 class CheckoutStore {
   CheckoutStore({FlutterSecureStorage? storage})
     : _storage = storage ?? const FlutterSecureStorage();
@@ -305,21 +433,33 @@ class CheckoutStore {
 
   final FlutterSecureStorage? _storage;
   String? _memory;
+  var _empty = false;
+  Future<void> _tail = Future.value();
 
   Future<List<SavedPoint>> read() async {
+    if (_empty) return const [];
     final storage = _storage;
     final raw = storage == null ? _memory : await storage.read(key: key);
     return decodePoints(raw);
   }
 
   Future<void> write(List<SavedPoint> points) {
-    final raw = jsonEncode([for (final point in points) point.toJson()]);
+    _empty = points.isEmpty;
+    final raw = points.isEmpty
+        ? null
+        : jsonEncode([for (final point in points) point.toJson()]);
     final storage = _storage;
     if (storage == null) {
       _memory = raw;
       return Future.value();
     }
-    return storage.write(key: key, value: raw);
+    // Writes run in order, so leaving cannot be overwritten by an older save.
+    final done = _tail.then((_) {
+      if (raw == null) return storage.delete(key: key);
+      return storage.write(key: key, value: raw);
+    });
+    _tail = done.then((_) {}, onError: (_, _) {});
+    return done;
   }
 }
 
@@ -392,22 +532,17 @@ CheckoutData readCheckout(Object? data) {
 }
 
 List<PickupSpot> readPickupSpots(Object? data) {
-  if (data is! List) return const [];
-  final spots = <PickupSpot>[];
-  for (final group in data) {
-    if (group is! Map) continue;
-    final nested = group['pickupPoints'];
-    if (nested is List) {
-      for (final item in nested) {
-        final spot = _spot(item, group);
-        if (spot != null) spots.add(spot);
-      }
-      continue;
-    }
-    final spot = _spot(group, const {});
-    if (spot != null) spots.add(spot);
-  }
-  return spots;
+  return [
+    for (final group in readPickupGroups(data))
+      for (final place in group.places)
+        PickupSpot(
+          id: place.id,
+          title: place.slotTitle(store: false),
+          address: place.address,
+          metro: place.metro,
+          hours: place.hours,
+        ),
+  ];
 }
 
 CheckoutDelivery? chosenDelivery(CheckoutData data, CheckoutDraft draft) {
@@ -457,6 +592,14 @@ List<CheckoutShipment> activeShipments(CheckoutDelivery delivery) {
 
 bool blocksCash(CheckoutDelivery? delivery) => delivery?.code == 'pickup';
 
+bool asksForPoint(String? code) => code == 'pickup' || code == 'omni';
+
+String pointButtonLabel(String code, {required bool chosen}) {
+  final store = code == 'omni';
+  if (chosen) return store ? AppText.otherStore : AppText.otherPoint;
+  return store ? AppText.chooseStore : AppText.choosePoint;
+}
+
 bool showsSaveCard(CheckoutPayment? payment) {
   if (payment == null || payment.code != 'sber') return false;
   final card = payment.cardId;
@@ -497,10 +640,12 @@ String shipmentTitle(
 
 String? firstMissing(CheckoutData data, CheckoutDraft draft) {
   final delivery = chosenDelivery(data, draft);
-  if (delivery == null || delivery.code != 'pickup') return null;
+  if (delivery == null || !asksForPoint(delivery.code)) return null;
   final shipments = activeShipments(delivery);
-  if (shipments.isEmpty) {
-    return draft.points.isEmpty ? 'pickup' : null;
+  final filled = draft.points.values.any((id) => id.isNotEmpty);
+  if (shipments.isEmpty) return filled ? null : delivery.code;
+  if (delivery.code == 'omni' && !splitDelivery(delivery)) {
+    return filled ? null : shipments.first.code;
   }
   for (final shipment in shipments) {
     final id = draft.points[shipment.code];
@@ -575,8 +720,78 @@ SavedPoint? pointFor(List<SavedPoint> saved, String shipment, String? id) {
   return null;
 }
 
+/// One store covers both `omni` and `omni2` when the goods are the same.
+bool oneStore(CheckoutData data, String deliveryCode) {
+  if (deliveryCode != 'omni') return false;
+  final delivery = chosenDelivery(
+    data,
+    CheckoutDraft(deliveryCode: deliveryCode),
+  );
+  if (delivery == null) return true;
+  return !splitDelivery(delivery);
+}
+
+List<SavedPoint> rememberPoint(
+  List<SavedPoint> saved,
+  SavedPoint next, {
+  required bool shareStore,
+}) {
+  return [
+    for (final item in saved)
+      if (!_replaced(item.shipmentCode, item.deliveryCode, next, shareStore))
+        item,
+    next,
+  ];
+}
+
+Map<String, String> rememberChoice(
+  Map<String, String> values,
+  SavedPoint next,
+  String? value, {
+  required bool shareStore,
+}) {
+  return {
+    for (final entry in values.entries)
+      if (!_replaced(entry.key, next.deliveryCode, next, shareStore))
+        entry.key: entry.value,
+    if (value != null && value.isNotEmpty) next.shipmentCode: value,
+  };
+}
+
+bool _replaced(
+  String shipment,
+  String delivery,
+  SavedPoint next,
+  bool shareStore,
+) {
+  if (shareStore &&
+      next.deliveryCode == 'omni' &&
+      delivery == 'omni' &&
+      (shipment == 'omni' || shipment == 'omni2')) {
+    return true;
+  }
+  return shipment == next.shipmentCode;
+}
+
+/// One store covers both `omni` and `omni2` when the goods are the same.
+SavedPoint? selectedPoint(
+  List<SavedPoint> saved,
+  CheckoutDraft draft,
+  String shipment,
+  String deliveryCode, {
+  bool shareStore = false,
+}) {
+  final direct = pointFor(saved, shipment, draft.points[shipment]);
+  if (direct != null || !shareStore) return direct;
+  for (final code in const ['omni', 'omni2']) {
+    final point = pointFor(saved, code, draft.points[code]);
+    if (point != null && point.deliveryCode == deliveryCode) return point;
+  }
+  return null;
+}
+
 CheckoutDraft adoptDraft(CheckoutDraft draft, CheckoutData data) {
-  final delivery = data.selectedDelivery;
+  final delivery = chosenDelivery(data, draft);
   var payment = data.selectedPayment;
   if (blocksCash(delivery) && payment?.code == 'cash') {
     payment = null;
@@ -592,6 +807,7 @@ CheckoutDraft adoptDraft(CheckoutDraft draft, CheckoutData data) {
     cardId: payment?.cardId,
     promoCode: data.promoCode ?? draft.promoCode,
     points: draft.points,
+    warehouses: draft.warehouses,
     saveCard: draft.saveCard,
   );
 }
@@ -601,6 +817,7 @@ Map<String, Object?> checkoutRequest({
   String? deliveryCode,
   List<CheckoutShipment> shipments = const [],
   Map<String, String> points = const {},
+  Map<String, String> warehouses = const {},
   String? paymentCode,
   String? cardId,
 }) {
@@ -617,8 +834,10 @@ Map<String, Object?> checkoutRequest({
           for (final shipment in shipments)
             {
               'shipmentCode': shipment.code,
-              if (points[shipment.code] != null)
+              if ((points[shipment.code] ?? '').isNotEmpty)
                 'pickupPointId': points[shipment.code],
+              if ((warehouses[shipment.code] ?? '').isNotEmpty)
+                'dispatchWarehouse': warehouses[shipment.code],
             },
         ],
       },
@@ -636,8 +855,10 @@ List<CheckoutShipment> outgoingShipments(
 ) {
   if (data != null && draft.deliveryCode != null) {
     final delivery = chosenDelivery(data, draft);
-    if (delivery != null && delivery.code == draft.deliveryCode) {
-      return activeShipments(delivery);
+    if (delivery != null &&
+        delivery.code == draft.deliveryCode &&
+        delivery.shipments.isNotEmpty) {
+      return delivery.shipments;
     }
   }
   return [
@@ -769,35 +990,6 @@ CheckoutPayment? _payment(Map item) {
     cardName: _str(extra['cardName']),
     inactiveReason: _str(item['inactiveReason']),
   );
-}
-
-PickupSpot? _spot(Object? item, Map group) {
-  if (item is! Map) return null;
-  final id = item['id'];
-  if (id == null) return null;
-  final info = item['additionalInfo'];
-  final extra = info is Map ? info : const {};
-  final service =
-      _str(item['tkName']) ??
-      _str(item['deliveryService']) ??
-      _str(group['tkName']) ??
-      '';
-  final name = _str(item['name']) ?? '';
-  return PickupSpot(
-    id: '$id',
-    title: service.isEmpty ? name : 'Пункт выдачи «$service»',
-    address: _str(item['address']) ?? '',
-    metro: _metro(extra),
-    hours: _str(item['workTime']),
-  );
-}
-
-String? _metro(Map extra) {
-  for (final key in ['metro', 'metroStation', 'station', 'subway']) {
-    final value = extra[key];
-    if (value is String && value.trim().isNotEmpty) return value.trim();
-  }
-  return null;
 }
 
 String? _str(Object? value) {

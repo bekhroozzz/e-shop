@@ -12,6 +12,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_loader.dart';
+import '../../core/widgets/app_refresh.dart';
 import '../../web_pages.dart';
 import '../auth/auth_controller.dart';
 import '../product/product_info.dart';
@@ -77,6 +78,7 @@ class PersonalScreen extends ConsumerWidget {
       onDelete: () => _delete(context, ref),
       onSave: notifier.save,
       onConfirmPhone: () => _confirmPhone(context, ref),
+      onRefresh: () => refreshPage(ref, () => notifier.load()),
     );
   }
 
@@ -163,6 +165,7 @@ class PersonalView extends StatefulWidget {
     required this.onDelete,
     required this.onSave,
     required this.onConfirmPhone,
+    this.onRefresh,
   });
 
   final PersonalDraft draft;
@@ -186,6 +189,7 @@ class PersonalView extends StatefulWidget {
   final VoidCallback onDelete;
   final VoidCallback onSave;
   final VoidCallback onConfirmPhone;
+  final Future<void> Function()? onRefresh;
 
   @override
   State<PersonalView> createState() => _PersonalViewState();
@@ -196,7 +200,6 @@ class _PersonalViewState extends State<PersonalView> {
   Widget build(BuildContext context) {
     final action = personalAction(widget.draft, widget.saved);
     final phoneDirty = widget.draft.phoneDigits != widget.saved.phoneDigits;
-    final phoneBlocked = phoneDirty && action != PersonalAction.confirmPhone;
     final bottom = MediaQuery.paddingOf(context).bottom;
     return Scaffold(
       backgroundColor: AppColors.backgroundBase,
@@ -206,148 +209,144 @@ class _PersonalViewState extends State<PersonalView> {
           children: [
             const _Bar(),
             Expanded(
-              child: ListView(
-                padding: EdgeInsets.only(bottom: bottom + AppSpacing.s24),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.s16,
-                      AppSpacing.s24,
-                      AppSpacing.s16,
-                      0,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _CityLine(name: widget.cityName, onTap: widget.onCity),
-                        const SizedBox(height: AppSpacing.s16),
-                        _NameField(
-                          text: widget.draft.fullName,
-                          onChanged: widget.onName,
-                        ),
-                        const SizedBox(height: AppSpacing.s16),
-                        _BirthdayField(
-                          text: widget.draft.birthday,
-                          onChanged: widget.onBirthday,
-                        ),
-                        const SizedBox(height: AppSpacing.s16),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _PhoneField(
-                                digits: widget.draft.phoneDigits,
-                                emphasize: phoneDirty,
-                                onChanged: widget.onPhoneDigits,
-                              ),
-                            ),
-                            if (action == PersonalAction.confirmPhone) ...[
-                              const SizedBox(width: AppSpacing.s8),
-                              _ConfirmChip(onTap: widget.onConfirmPhone),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: AppSpacing.s16),
-                        _EmailField(
-                          text: widget.draft.email,
-                          onChanged: widget.onEmail,
-                        ),
-                        const SizedBox(height: AppSpacing.s16),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _SizeField(
-                                hint: AppText.clothingSize,
-                                value: widget.clothingLabel,
-                                onTap: widget.onClothing,
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.s16),
-                            Expanded(
-                              child: _SizeField(
-                                hint: AppText.shoeSize,
-                                value: widget.shoeLabel,
-                                onTap: widget.onShoe,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: AppSpacing.s16),
-                        Padding(
-                          padding: const EdgeInsets.only(top: AppSpacing.s8),
-                          child: Row(
-                            children: [
-                              _Gender(
-                                label: AppText.woman,
-                                selected: widget.draft.gender == 'F',
-                                onTap: () => widget.onGender('F'),
-                              ),
-                              const SizedBox(width: AppSpacing.s24),
-                              _Gender(
-                                label: AppText.man,
-                                selected: widget.draft.gender == 'M',
-                                onTap: () => widget.onGender('M'),
-                              ),
-                            ],
+              child: AppRefresh(
+                onRefresh: widget.onRefresh ?? () async {},
+                child: ListView(
+                  physics: appRefreshPhysics,
+                  padding: EdgeInsets.only(bottom: bottom + AppSpacing.s24),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.s16,
+                        AppSpacing.s24,
+                        AppSpacing.s16,
+                        0,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _CityLine(
+                            name: widget.cityName,
+                            onTap: widget.onCity,
                           ),
-                        ),
-                        if (widget.error != null) ...[
                           const SizedBox(height: AppSpacing.s16),
-                          Text(
-                            widget.error!,
-                            style: AppTextStyles.textM.copyWith(
-                              color: AppColors.error,
-                            ),
+                          _NameField(
+                            text: widget.draft.fullName,
+                            onChanged: widget.onName,
                           ),
-                        ],
-                        Padding(
-                          padding: const EdgeInsets.only(top: AppSpacing.s24),
-                          child: GestureDetector(
-                            onTap: widget.onDelete,
-                            behavior: HitTestBehavior.opaque,
+                          const SizedBox(height: AppSpacing.s16),
+                          _BirthdayField(
+                            text: widget.draft.birthday,
+                            onChanged: widget.onBirthday,
+                          ),
+                          const SizedBox(height: AppSpacing.s16),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _PhoneField(
+                                  digits: widget.draft.phoneDigits,
+                                  emphasize: phoneDirty,
+                                  onChanged: widget.onPhoneDigits,
+                                ),
+                              ),
+                              if (action == PersonalAction.confirmPhone) ...[
+                                const SizedBox(width: AppSpacing.s8),
+                                _ConfirmChip(onTap: widget.onConfirmPhone),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.s16),
+                          _EmailField(
+                            text: widget.draft.email,
+                            onChanged: widget.onEmail,
+                          ),
+                          const SizedBox(height: AppSpacing.s16),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _SizeField(
+                                  hint: AppText.clothingSize,
+                                  value: widget.clothingLabel,
+                                  onTap: widget.onClothing,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.s16),
+                              Expanded(
+                                child: _SizeField(
+                                  hint: AppText.shoeSize,
+                                  value: widget.shoeLabel,
+                                  onTap: widget.onShoe,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.s16),
+                          Padding(
+                            padding: const EdgeInsets.only(top: AppSpacing.s8),
                             child: Row(
                               children: [
-                                SvgPicture.asset(
-                                  'assets/icons/trash.svg',
-                                  width: 16,
-                                  height: 16,
+                                _Gender(
+                                  label: AppText.woman,
+                                  selected: widget.draft.gender == 'F',
+                                  onTap: () => widget.onGender('F'),
                                 ),
-                                const SizedBox(width: AppSpacing.s8),
-                                Text(
-                                  AppText.deleteAccount,
-                                  style: AppTextStyles.textM,
+                                const SizedBox(width: AppSpacing.s24),
+                                _Gender(
+                                  label: AppText.man,
+                                  selected: widget.draft.gender == 'M',
+                                  onTap: () => widget.onGender('M'),
                                 ),
                               ],
                             ),
                           ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(top: AppSpacing.s24),
-                          child: AppButton(
-                            label: action == PersonalAction.confirmPhone
-                                ? AppText.confirmPhone
-                                : AppText.save,
-                            expand: true,
-                            loading: widget.saving,
-                            onPressed: widget.saving || phoneBlocked
-                                ? null
-                                : action == PersonalAction.confirmPhone
-                                ? widget.onConfirmPhone
-                                : widget.onSave,
+                          if (widget.error != null) ...[
+                            const SizedBox(height: AppSpacing.s16),
+                            Text(
+                              widget.error!,
+                              style: AppTextStyles.textM.copyWith(
+                                color: AppColors.error,
+                              ),
+                            ),
+                          ],
+                          Padding(
+                            padding: const EdgeInsets.only(top: AppSpacing.s24),
+                            child: GestureDetector(
+                              onTap: widget.onDelete,
+                              behavior: HitTestBehavior.opaque,
+                              child: Row(
+                                children: [
+                                  SvgPicture.asset(
+                                    'assets/icons/trash.svg',
+                                    width: 16,
+                                    height: 16,
+                                  ),
+                                  const SizedBox(width: AppSpacing.s8),
+                                  Text(
+                                    AppText.deleteAccount,
+                                    style: AppTextStyles.textM,
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
+                          Padding(
+                            padding: const EdgeInsets.only(top: AppSpacing.s24),
+                            child: AppButton(
+                              label: action == PersonalAction.confirmPhone
+                                  ? AppText.confirmPhone
+                                  : AppText.save,
+                              expand: true,
+                              loading: widget.saving,
+                              onPressed: widget.saving || action == null
+                                  ? null
+                                  : action == PersonalAction.confirmPhone
+                                  ? widget.onConfirmPhone
+                                  : widget.onSave,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(
-                    height: 49,
-                    child: Divider(
-                      height: 49,
-                      thickness: 1,
-                      color: AppColors.controlBorder,
-                    ),
-                  ),
-                  _Addresses(addresses: widget.addresses),
-                  if (widget.cards.isNotEmpty) ...[
                     const SizedBox(
                       height: 49,
                       child: Divider(
@@ -356,34 +355,45 @@ class _PersonalViewState extends State<PersonalView> {
                         color: AppColors.controlBorder,
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.s16,
-                        AppSpacing.s16,
-                        AppSpacing.s16,
-                        AppSpacing.s24,
+                    _Addresses(addresses: widget.addresses),
+                    if (widget.cards.isNotEmpty) ...[
+                      const SizedBox(
+                        height: 49,
+                        child: Divider(
+                          height: 49,
+                          thickness: 1,
+                          color: AppColors.controlBorder,
+                        ),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            AppText.savedCards.toUpperCase(),
-                            style: AppTextStyles.h2,
-                          ),
-                          const SizedBox(height: AppSpacing.s16),
-                          for (var i = 0; i < widget.cards.length; i++) ...[
-                            if (i > 0) const SizedBox(height: AppSpacing.s16),
-                            _CardRow(
-                              card: widget.cards[i],
-                              onDelete: () =>
-                                  widget.onDeleteCard(widget.cards[i].id),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.s16,
+                          AppSpacing.s16,
+                          AppSpacing.s16,
+                          AppSpacing.s24,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppText.savedCards.toUpperCase(),
+                              style: AppTextStyles.h2,
                             ),
+                            const SizedBox(height: AppSpacing.s16),
+                            for (var i = 0; i < widget.cards.length; i++) ...[
+                              if (i > 0) const SizedBox(height: AppSpacing.s16),
+                              _CardRow(
+                                card: widget.cards[i],
+                                onDelete: () =>
+                                    widget.onDeleteCard(widget.cards[i].id),
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ],

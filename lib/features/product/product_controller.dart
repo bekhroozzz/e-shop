@@ -28,6 +28,11 @@ class ProductController extends AsyncNotifier<ProductPage> {
     ref.watch(cityProvider);
     return ref.read(productLoaderProvider)(code);
   }
+
+  /// Pull-to-refresh. A failed load keeps the open product.
+  Future<void> reload() async {
+    state = AsyncData(await ref.read(productLoaderProvider)(code));
+  }
 }
 
 Future<ProductPage> loadProduct(Dio dio, String code) async {

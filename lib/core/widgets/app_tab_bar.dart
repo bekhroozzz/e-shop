@@ -20,6 +20,19 @@ final chromeHiddenProvider = NotifierProvider<ChromeHidden, bool>(
   ChromeHidden.new,
 );
 
+/// Bumped when a navbar branch is shown again. Cart and wishlist stay
+/// mounted, so they listen and reopen the tab that belongs to the branch.
+class ShellReselect extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void ping() => state++;
+}
+
+final shellReselectProvider = NotifierProvider<ShellReselect, int>(
+  ShellReselect.new,
+);
+
 class AppTabBar extends StatefulWidget {
   const AppTabBar({
     super.key,
@@ -97,7 +110,6 @@ class _AppTabBarState extends State<AppTabBar>
           key: AppTabBar.pillKey,
           width: AppSpacing.tabBarWidth,
           height: AppSpacing.tabBarHeight,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
           decoration: BoxDecoration(
             color: AppColors.tabBar,
             borderRadius: BorderRadius.circular(AppRadius.tabBar),
@@ -107,36 +119,41 @@ class _AppTabBarState extends State<AppTabBar>
               return AnimatedBuilder(
                 animation: _move,
                 builder: (context, _) {
+                  // 4px inset: radius 30 on the 40px slot clamps to 20,
+                  // which sits inside the bar's radius 40 on 48px.
+                  const inset = AppSpacing.s4;
                   final pos = _position;
-                  final slot = constraints.maxWidth / _items.length;
-                  final left =
-                      slot * pos + (slot - AppSpacing.tabBarHeight) / 2;
+                  final slot =
+                      (constraints.maxWidth - inset * 2) / _items.length;
                   final active = pos.round().clamp(0, _items.length - 1);
                   return Stack(
                     children: [
                       Positioned(
                         key: AppTabBar.indicatorKey,
-                        left: left,
-                        top: 0,
-                        width: AppSpacing.tabBarHeight,
-                        height: AppSpacing.tabBarHeight,
+                        left: inset + slot * pos,
+                        top: inset,
+                        width: slot,
+                        height: constraints.maxHeight - inset * 2,
                         child: const DecoratedBox(
                           decoration: BoxDecoration(
                             color: AppColors.tabSelected,
-                            shape: BoxShape.circle,
+                            borderRadius: BorderRadius.all(
+                              Radius.circular(AppRadius.tabItem),
+                            ),
                             border: Border.fromBorderSide(
                               BorderSide(color: AppColors.tabSelectedBorder),
                             ),
                           ),
                         ),
                       ),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (var i = 0; i < _items.length; i++)
-                            Expanded(child: _tab(i, i == active)),
-                        ],
-                      ),
+                      for (var i = 0; i < _items.length; i++)
+                        Positioned(
+                          left: inset + slot * i,
+                          top: 0,
+                          width: slot,
+                          height: constraints.maxHeight,
+                          child: _tab(i, i == active),
+                        ),
                     ],
                   );
                 },

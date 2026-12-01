@@ -13,9 +13,17 @@ final basketProvider = AsyncNotifierProvider<BasketController, BasketView>(
   retry: (count, error) => null,
 );
 
+/// Navbar count. Loaded at startup and again after login or logout.
+/// The cart screen is the only reader of [basketProvider].
+final smallBasketProvider =
+    AsyncNotifierProvider<SmallBasketController, SmallBasket>(
+      SmallBasketController.new,
+      retry: (count, error) => null,
+    );
+
 final basketCountProvider = Provider<int>((ref) {
   return ref
-      .watch(basketProvider)
+      .watch(smallBasketProvider)
       .maybeWhen(data: (basket) => basket.count, orElse: () => 0);
 });
 
@@ -31,6 +39,93 @@ class BasketSyncFlag extends Notifier<bool> {
   void set(bool busy) {
     if (state == busy) return;
     state = busy;
+  }
+}
+
+class SmallBasketController extends AsyncNotifier<SmallBasket> {
+  var _token = 0;
+
+  @override
+  Future<SmallBasket> build() async {
+    final token = _token;
+    final session = ref.read(apiSessionProvider);
+    final refresh = _refresh;
+    session.whenAuthorized(refresh);
+    session.whenLoggedOut(refresh);
+    ref.onDispose(() {
+      session.dropAuthorized(refresh);
+      session.dropLoggedOut(refresh);
+    });
+    try {
+      final basket = await _load();
+      // An add that landed while this request was in flight keeps its count.
+      if (token != _token && state.hasValue) return state.value!;
+      return basket;
+    } on DioException {
+      if (token != _token && state.hasValue) return state.value!;
+      rethrow;
+    }
+  }
+
+  /// Pull-to-refresh. A failed call keeps the last badge.
+  Future<void> reload() async {
+    final token = ++_token;
+    try {
+      final next = await _load();
+      if (!ref.mounted || token != _token) return;
+      state = AsyncData(next);
+    } on DioException {
+      // The badge keeps the last count.
+    }
+    if (!ref.mounted || token != _token) return;
+    if (ref.read(basketProvider.exists)) {
+      await ref.read(basketProvider.notifier).reload();
+    }
+  }
+
+  /// `POST /api/basket/add` already returns the basket, so the badge
+  /// changes without `GET /api/basket/full`.
+  Future<void> add(int productId) async {
+    final dio = ref.read(dioProvider);
+    try {
+      final response = await dio.post<Object>(
+        '/api/basket/add',
+        data: {'productId': productId, 'quantity': 1},
+      );
+      final view = readBasket(response.data);
+      adopt(view);
+      if (ref.read(basketProvider.exists)) {
+        ref.read(basketProvider.notifier).replace(view);
+      }
+    } on DioException catch (error) {
+      final current = state.value ?? const SmallBasket();
+      state = AsyncData(current.copy(notice: _error(error).message));
+    }
+  }
+
+  void adopt(BasketView view) {
+    final ids = [for (final line in view.lines) line.productId];
+    final current = state.value;
+    if (current != null &&
+        current.notice == null &&
+        current.count == ids.length &&
+        _sameIds(current.productIds, ids)) {
+      return;
+    }
+    _token++;
+    state = AsyncData(SmallBasket(count: ids.length, productIds: ids));
+  }
+
+  Future<void> _refresh() async {
+    if (!ref.mounted) return;
+    ref.invalidateSelf();
+  }
+
+  Future<SmallBasket> _load() async {
+    final response = await ref
+        .read(dioProvider)
+        .get<Object>('/api/basket/small');
+    return readSmallBasket(response.data);
   }
 }
 
@@ -85,8 +180,37 @@ class BasketController extends AsyncNotifier<BasketView> {
         selected: selected,
       );
     }
-    state = AsyncData(applyEdits(_base!, _pending));
+    _show(applyEdits(_base!, _pending));
     _arm();
+  }
+
+  /// Pull-to-refresh. Pending edits are sent first. A failed load keeps the list.
+  Future<void> reload() async {
+    if (_pending.isNotEmpty) {
+      _timer?.cancel();
+      await _flush();
+      return;
+    }
+    if (_syncing > 0) return;
+    try {
+      final next = await _load();
+      if (!ref.mounted) return;
+      _show(adoptSelection(next, state.value));
+    } on DioException {
+      // The list stays. The badge was already refreshed on its own.
+    }
+  }
+
+  /// Keeps an open cart in step with an add that did not go through this
+  /// controller. A load still in flight is dropped and started again.
+  void replace(BasketView next) {
+    if (!state.hasValue) {
+      ref.invalidateSelf();
+      return;
+    }
+    final merged = adoptSelection(next, state.value);
+    _base = _pending.isEmpty ? null : merged;
+    _show(_pending.isEmpty ? merged : applyEdits(merged, _pending));
   }
 
   void note(String message) {
@@ -130,8 +254,14 @@ class BasketController extends AsyncNotifier<BasketView> {
       selected: selected,
       delete: delete,
     );
-    state = AsyncData(applyEdits(_base!, _pending));
+    _show(applyEdits(_base!, _pending));
     _arm();
+  }
+
+  void _show(BasketView view) {
+    state = AsyncData(view);
+    if (!ref.read(smallBasketProvider.exists)) return;
+    ref.read(smallBasketProvider.notifier).adopt(view);
   }
 
   void _arm() {
@@ -156,7 +286,7 @@ class BasketController extends AsyncNotifier<BasketView> {
       if (generation != _generation || request != _request) return;
       final next = adoptSelection(readBasket(response.data), state.value);
       _base = _pending.isEmpty ? null : next;
-      state = AsyncData(_pending.isEmpty ? next : applyEdits(next, _pending));
+      _show(_pending.isEmpty ? next : applyEdits(next, _pending));
       if (_pending.isNotEmpty) _arm();
     } on DioException catch (error) {
       if (generation != _generation || request != _request) return;
@@ -169,7 +299,7 @@ class BasketController extends AsyncNotifier<BasketView> {
         _base = newer.isEmpty ? null : fresh;
         _pending = newer;
         final painted = newer.isEmpty ? fresh : applyEdits(fresh, newer);
-        state = AsyncData(painted.copy(notice: failure.message));
+        _show(painted.copy(notice: failure.message));
         if (newer.isNotEmpty) _arm();
       } on DioException {
         final current = state.value;
@@ -204,7 +334,7 @@ class BasketController extends AsyncNotifier<BasketView> {
     try {
       final next = adoptSelection(await action(dio), state.value);
       _base = _pending.isEmpty ? null : next;
-      state = AsyncData(_pending.isEmpty ? next : applyEdits(next, _pending));
+      _show(_pending.isEmpty ? next : applyEdits(next, _pending));
       if (_pending.isNotEmpty) _arm();
     } on DioException catch (error) {
       final current = state.value;
@@ -237,4 +367,12 @@ ApiException _error(DioException error) {
   final parsed = error.error;
   if (parsed is ApiException) return parsed;
   return ApiException(AppText.requestFailed);
+}
+
+bool _sameIds(List<int> a, List<int> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }

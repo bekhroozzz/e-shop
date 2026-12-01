@@ -155,6 +155,44 @@ void main() {
     expect(savedTap, isTrue);
   });
 
+  testWidgets('save is disabled until the form changes', (tester) async {
+    const saved = PersonalDraft(name: 'Анна');
+    await tester.binding.setSurfaceSize(const Size(390, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      _app(
+        PersonalView(
+          draft: saved,
+          saved: saved,
+          cityName: 'Москва',
+          onCity: () {},
+          saving: false,
+          error: null,
+          addresses: const [],
+          cards: const [],
+          clothingLabel: null,
+          shoeLabel: null,
+          onName: (_) {},
+          onBirthday: (_) {},
+          onEmail: (_) {},
+          onPhoneDigits: (_) {},
+          onGender: (_) {},
+          onClothing: () {},
+          onShoe: () {},
+          onDeleteCard: (_) {},
+          onDelete: () {},
+          onSave: () {},
+          onConfirmPhone: () {},
+        ),
+      ),
+    );
+
+    final button = tester.widget<TextButton>(
+      find.widgetWithText(TextButton, 'СОХРАНИТЬ'),
+    );
+    expect(button.onPressed, isNull);
+  });
+
   testWidgets('a new phone asks for a code', (tester) async {
     const saved = PersonalDraft(phoneDigits: '9000000000', gender: 'F');
     var confirmed = false;

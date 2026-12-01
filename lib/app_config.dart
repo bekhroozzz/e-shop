@@ -8,4 +8,10 @@ class AppConfig {
     }
     return value;
   }
+
+  /// MapKit Mobile SDK key. Empty until it is set; the list still works.
+  static String get yandexMapApiKey {
+    if (!dotenv.isInitialized) return '';
+    return dotenv.env['YANDEX_MAP_API_KEY']?.trim() ?? '';
+  }
 }

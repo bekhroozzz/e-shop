@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_refresh.dart';
 import '../../core/widgets/app_button.dart';
 import '../../web_pages.dart';
 import 'catalog_controller.dart';
@@ -83,56 +84,63 @@ class _FiltersScreenState extends ConsumerState<FiltersScreen> {
             ),
           ),
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.only(bottom: AppSpacing.s24),
-              children: [
-                if (sorts.isNotEmpty)
-                  _Section(
-                    title: AppText.sort,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (final option in sorts)
-                          _Hit(
-                            selected: option.selected,
-                            label: option.name,
-                            onTap: view.refreshing
-                                ? null
-                                : () => _apply(
-                                    CatalogSelection(
-                                      path: view.selection.path,
-                                      sort: option.sort,
-                                      order: option.order,
-                                      filters: view.selection.filters,
-                                      priceFrom: view.selection.priceFrom,
-                                      priceTo: view.selection.priceTo,
-                                      q: view.selection.q,
+            child: AppRefresh(
+              onRefresh: () => refreshPage(
+                ref,
+                () => ref.read(catalogProvider(widget.scope).notifier).reload(),
+              ),
+              child: ListView(
+                physics: appRefreshPhysics,
+                padding: const EdgeInsets.only(bottom: AppSpacing.s24),
+                children: [
+                  if (sorts.isNotEmpty)
+                    _Section(
+                      title: AppText.sort,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final option in sorts)
+                            _Hit(
+                              selected: option.selected,
+                              label: option.name,
+                              onTap: view.refreshing
+                                  ? null
+                                  : () => _apply(
+                                      CatalogSelection(
+                                        path: view.selection.path,
+                                        sort: option.sort,
+                                        order: option.order,
+                                        filters: view.selection.filters,
+                                        priceFrom: view.selection.priceFrom,
+                                        priceTo: view.selection.priceTo,
+                                        q: view.selection.q,
+                                      ),
                                     ),
-                                  ),
-                          ),
-                      ],
-                    ),
-                  ),
-                for (final facet in facets)
-                  if (facet.type == 'range' &&
-                      facet.min != null &&
-                      facet.max != null)
-                    _Price(scope: widget.scope, view: view, facet: facet)
-                  else if (facet.items.isNotEmpty)
-                    _Choices(
-                      title: facet.name,
-                      items: _visible(facet),
-                      more:
-                          facet.items.length > 8 &&
-                          !_expanded.contains(facet.code),
-                      onMore: () => setState(() => _expanded.add(facet.code)),
-                      onTap: view.refreshing
-                          ? null
-                          : (value) => _apply(
-                              view.selection.toggle(facet.code, value),
                             ),
+                        ],
+                      ),
                     ),
-              ],
+                  for (final facet in facets)
+                    if (facet.type == 'range' &&
+                        facet.min != null &&
+                        facet.max != null)
+                      _Price(scope: widget.scope, view: view, facet: facet)
+                    else if (facet.items.isNotEmpty)
+                      _Choices(
+                        title: facet.name,
+                        items: _visible(facet),
+                        more:
+                            facet.items.length > 8 &&
+                            !_expanded.contains(facet.code),
+                        onMore: () => setState(() => _expanded.add(facet.code)),
+                        onTap: view.refreshing
+                            ? null
+                            : (value) => _apply(
+                                view.selection.toggle(facet.code, value),
+                              ),
+                      ),
+                ],
+              ),
             ),
           ),
           Padding(

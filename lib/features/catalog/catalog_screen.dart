@@ -10,6 +10,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_badge.dart';
 import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_loader.dart';
+import '../../core/widgets/app_refresh.dart';
 import '../../web_pages.dart';
 import '../cart/basket_controller.dart';
 import '../cart/size_sheet.dart';
@@ -117,12 +118,21 @@ class _CatalogBodyState extends ConsumerState<_CatalogBody> {
             child: ClipRect(
               child: Stack(
                 children: [
-                  ListView(
-                    clipBehavior: Clip.hardEdge,
-                    padding: EdgeInsets.only(
-                      bottom: AppSpacing.tabBarHeight + bottom,
+                  AppRefresh(
+                    onRefresh: () => refreshPage(
+                      ref,
+                      () => ref
+                          .read(catalogProvider(widget.scope).notifier)
+                          .reload(),
                     ),
-                    children: _blocks(view, _layout),
+                    child: ListView(
+                      physics: appRefreshPhysics,
+                      clipBehavior: Clip.hardEdge,
+                      padding: EdgeInsets.only(
+                        bottom: AppSpacing.tabBarHeight + bottom,
+                      ),
+                      children: _blocks(view, _layout),
+                    ),
                   ),
                   if (view.refreshing)
                     const Align(
@@ -497,7 +507,7 @@ class _Card extends ConsumerWidget {
         ),
     ]);
     if (!context.mounted || id == null) return;
-    await ref.read(basketProvider.notifier).add(id);
+    await ref.read(smallBasketProvider.notifier).add(id);
   }
 }
 

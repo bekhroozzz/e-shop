@@ -11,6 +11,7 @@ import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_loader.dart';
+import '../../core/widgets/app_refresh.dart';
 import '../../core/widgets/app_tab_bar.dart';
 import '../../core/widgets/product_card.dart';
 import '../../web_pages.dart';
@@ -39,6 +40,20 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   late final _pages = PageController(initialPage: widget.wishlist ? 1 : 0);
   var _promoOpen = false;
   final _promo = TextEditingController();
+  var _onScreen = false;
+  var _cartLive = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final onScreen =
+        TickerMode.valuesOf(context).enabled &&
+        ModalRoute.isCurrentOf(context) != false;
+    if (_onScreen && !onScreen) _openRouteTab();
+    if (onScreen == _onScreen) return;
+    setState(() => _onScreen = onScreen);
+    _onCartShown();
+  }
 
   @override
   void dispose() {
@@ -55,10 +70,40 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       duration: _chrome,
       curve: Curves.easeOut,
     );
+    _onCartShown();
+  }
+
+  /// Fresh `GET /api/basket/full` each time the cart tab is shown again.
+  /// The list already on screen stays until that response arrives.
+  void _onCartShown() {
+    final live = _onScreen && !_wishlist;
+    if (live == _cartLive) return;
+    _cartLive = live;
+    if (!live || !ref.read(basketProvider.exists)) return;
+    final current = ref.read(basketProvider);
+    if (!current.hasValue) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_onScreen || _wishlist) return;
+      ref.read(basketProvider.notifier).reload();
+    });
+  }
+
+  void _openRouteTab() {
+    final page = widget.wishlist ? 1 : 0;
+    final here = _pages.hasClients ? _pages.page : page.toDouble();
+    if (_wishlist == widget.wishlist && here == page) return;
+    if (_wishlist != widget.wishlist) {
+      setState(() => _wishlist = widget.wishlist);
+    }
+    if (_pages.hasClients) _pages.jumpToPage(page);
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(shellReselectProvider, (previous, next) {
+      _openRouteTab();
+      _onCartShown();
+    });
     final hidden = ref.watch(chromeHiddenProvider);
     final bottom = _navInset(context, hidden);
     return ColoredBox(
@@ -89,9 +134,14 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           Expanded(
             child: PageView(
               controller: _pages,
-              onPageChanged: (index) => setState(() => _wishlist = index == 1),
+              onPageChanged: (index) {
+                final wishlist = index == 1;
+                if (_wishlist != wishlist) setState(() => _wishlist = wishlist);
+                _onCartShown();
+              },
               children: [
                 _Basket(
+                  live: _onScreen && !_wishlist,
                   bottom: bottom,
                   promo: _promo,
                   promoOpen: _promoOpen,
@@ -112,6 +162,13 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   }
 }
 
+Future<void> _refreshCart(WidgetRef ref) {
+  return Future.wait([
+    refreshShared(ref),
+    ref.read(basketProvider.notifier).reload(),
+  ]);
+}
+
 /// Space the floating pill occupies, plus the 16px gap on the checkout button.
 double _navInset(BuildContext context, bool hidden) {
   final safe = MediaQuery.paddingOf(context).bottom;
@@ -122,6 +179,7 @@ double _navInset(BuildContext context, bool hidden) {
 
 class _Basket extends ConsumerWidget {
   const _Basket({
+    required this.live,
     required this.bottom,
     required this.promo,
     required this.promoOpen,
@@ -129,6 +187,7 @@ class _Basket extends ConsumerWidget {
     required this.onApply,
   });
 
+  final bool live;
   final double bottom;
   final TextEditingController promo;
   final bool promoOpen;
@@ -137,8 +196,13 @@ class _Basket extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (!live && !ref.read(basketProvider.exists)) {
+      return const SizedBox.shrink();
+    }
     final basket = ref.watch(basketProvider);
     return basket.when(
+      skipLoadingOnRefresh: true,
+      skipError: true,
       loading: () => const Center(child: AppLoader()),
       error: (error, _) => AppErrorState(
         message: error is ApiException ? error.message : AppText.requestFailed,
@@ -150,6 +214,7 @@ class _Basket extends ConsumerWidget {
             bottom: bottom,
             icon: 'assets/icons/tab_cart.svg',
             message: AppText.cartEmpty,
+            cart: true,
           );
         }
         final chosen = [
@@ -161,69 +226,77 @@ class _Basket extends ConsumerWidget {
         return Column(
           children: [
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: AppSpacing.s16),
-                children: [
-                  if (view.notice != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.s20,
-                        AppSpacing.s20,
-                        AppSpacing.s20,
-                        0,
-                      ),
-                      child: Text(view.notice!, style: AppTextStyles.textS),
-                    ),
-                  _SelectRow(
-                    chosen: chosen,
-                    onAll: () {
-                      final every = view.lines.every((line) => line.selected);
-                      ref.read(basketProvider.notifier).selectAll(!every);
-                    },
-                    onMove: chosen == 0 ? null : () => _moveSelected(ref, view),
-                  ),
-                  for (var i = 0; i < view.available.length; i++)
-                    Padding(
-                      padding: EdgeInsets.only(
-                        bottom: i == view.available.length - 1
-                            ? AppSpacing.s40
-                            : AppSpacing.s16,
-                      ),
-                      child: _Line(line: view.available[i]),
-                    ),
-                  if (view.unavailable.isNotEmpty) ...[
-                    const Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: AppColors.controlBorder,
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.s20,
-                        AppSpacing.s20,
-                        AppSpacing.s20,
-                        AppSpacing.s20,
-                      ),
-                      child: Text(
-                        AppText.unavailable.toUpperCase(),
-                        style: AppTextStyles.buttonS,
-                      ),
-                    ),
-                    for (final line in view.unavailable)
+              child: AppRefresh(
+                onRefresh: () => _refreshCart(ref),
+                child: ListView(
+                  physics: appRefreshPhysics,
+                  padding: const EdgeInsets.only(bottom: AppSpacing.s16),
+                  children: [
+                    if (view.notice != null)
                       Padding(
-                        padding: const EdgeInsets.only(bottom: AppSpacing.s16),
-                        child: _Line(line: line),
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.s20,
+                          AppSpacing.s20,
+                          AppSpacing.s20,
+                          0,
+                        ),
+                        child: Text(view.notice!, style: AppTextStyles.textS),
                       ),
+                    _SelectRow(
+                      chosen: chosen,
+                      onAll: () {
+                        final every = view.lines.every((line) => line.selected);
+                        ref.read(basketProvider.notifier).selectAll(!every);
+                      },
+                      onMove: chosen == 0
+                          ? null
+                          : () => _moveSelected(ref, view),
+                    ),
+                    for (var i = 0; i < view.available.length; i++)
+                      Padding(
+                        padding: EdgeInsets.only(
+                          bottom: i == view.available.length - 1
+                              ? AppSpacing.s40
+                              : AppSpacing.s16,
+                        ),
+                        child: _Line(line: view.available[i]),
+                      ),
+                    if (view.unavailable.isNotEmpty) ...[
+                      const Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: AppColors.controlBorder,
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.s20,
+                          AppSpacing.s20,
+                          AppSpacing.s20,
+                          AppSpacing.s20,
+                        ),
+                        child: Text(
+                          AppText.unavailable.toUpperCase(),
+                          style: AppTextStyles.buttonS,
+                        ),
+                      ),
+                      for (final line in view.unavailable)
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            bottom: AppSpacing.s16,
+                          ),
+                          child: _Line(line: line),
+                        ),
+                    ],
+                    _Summary(
+                      view: view,
+                      promo: promo,
+                      promoOpen: promoOpen,
+                      onPromo: onPromo,
+                      onApply: onApply,
+                    ),
+                    const _Novelties(),
                   ],
-                  _Summary(
-                    view: view,
-                    promo: promo,
-                    promoOpen: promoOpen,
-                    onPromo: onPromo,
-                    onApply: onApply,
-                  ),
-                  const _Novelties(),
-                ],
+                ),
               ),
             ),
             AnimatedPadding(
@@ -812,25 +885,29 @@ class _Wishlist extends ConsumerWidget {
       error: (error, _) => empty,
       data: (items) {
         if (items.isEmpty) return empty;
-        return ListView(
-          padding: EdgeInsets.only(bottom: bottom),
-          children: [
-            for (var i = 0; i < items.length; i += 2)
-              Padding(
-                padding: const EdgeInsets.all(AppSpacing.s20),
-                child: Row(
-                  children: [
-                    Expanded(child: _WishCard(item: items[i])),
-                    const SizedBox(width: AppSpacing.s20),
-                    Expanded(
-                      child: i + 1 < items.length
-                          ? _WishCard(item: items[i + 1])
-                          : const SizedBox.shrink(),
-                    ),
-                  ],
+        return AppRefresh(
+          onRefresh: () => refreshShared(ref),
+          child: ListView(
+            physics: appRefreshPhysics,
+            padding: EdgeInsets.only(bottom: bottom),
+            children: [
+              for (var i = 0; i < items.length; i += 2)
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.s20),
+                  child: Row(
+                    children: [
+                      Expanded(child: _WishCard(item: items[i])),
+                      const SizedBox(width: AppSpacing.s20),
+                      Expanded(
+                        child: i + 1 < items.length
+                            ? _WishCard(item: items[i + 1])
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         );
       },
     );
@@ -892,54 +969,60 @@ class _Empty extends ConsumerWidget {
     required this.bottom,
     required this.icon,
     required this.message,
+    this.cart = false,
   });
 
   final double bottom;
   final String icon;
   final String message;
+  final bool cart;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ListView(
-      padding: EdgeInsets.only(bottom: bottom),
-      children: [
-        const SizedBox(height: AppSpacing.s40),
-        Center(
-          child: Container(
-            padding: const EdgeInsets.all(AppSpacing.s20),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: AppColors.controlPrimary),
-            ),
-            child: SvgPicture.asset(
-              icon,
-              width: 24,
-              height: 24,
-              colorFilter: const ColorFilter.mode(
-                AppColors.textPrimary,
-                BlendMode.srcIn,
+    return AppRefresh(
+      onRefresh: () => cart ? _refreshCart(ref) : refreshShared(ref),
+      child: ListView(
+        physics: appRefreshPhysics,
+        padding: EdgeInsets.only(bottom: bottom),
+        children: [
+          const SizedBox(height: AppSpacing.s40),
+          Center(
+            child: Container(
+              padding: const EdgeInsets.all(AppSpacing.s20),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.controlPrimary),
+              ),
+              child: SvgPicture.asset(
+                icon,
+                width: 24,
+                height: 24,
+                colorFilter: const ColorFilter.mode(
+                  AppColors.textPrimary,
+                  BlendMode.srcIn,
+                ),
               ),
             ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.s16),
-        Text(
-          message.toUpperCase(),
-          style: AppTextStyles.textS,
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: AppSpacing.s40),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
-          child: _WideButton(
-            label: AppText.goCatalog,
-            border: true,
-            onPressed: () => context.go('/catalog'),
+          const SizedBox(height: AppSpacing.s16),
+          Text(
+            message.toUpperCase(),
+            style: AppTextStyles.textS,
+            textAlign: TextAlign.center,
           ),
-        ),
-        const SizedBox(height: AppSpacing.s40),
-        const _Novelties(),
-      ],
+          const SizedBox(height: AppSpacing.s40),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
+            child: _WideButton(
+              label: AppText.goCatalog,
+              border: true,
+              onPressed: () => context.go('/catalog'),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.s40),
+          const _Novelties(),
+        ],
+      ),
     );
   }
 }
@@ -1090,7 +1173,7 @@ class _Novelty extends ConsumerWidget {
         ),
     ]);
     if (!context.mounted || id == null) return;
-    await ref.read(basketProvider.notifier).add(id);
+    await ref.read(smallBasketProvider.notifier).add(id);
   }
 }
 

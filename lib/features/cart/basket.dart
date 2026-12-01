@@ -15,7 +15,7 @@ class BasketView {
   final String? promoError;
   final String? notice;
 
-  /// Lines, not units. The reference badge matches the line count.
+  /// Lines, not units. The navbar badge uses the same count.
   int get count => lines.length;
 
   List<BasketLine> get available => [
@@ -163,6 +163,32 @@ BasketView applyEdits(BasketView view, Map<int, BasketEdit> pending) {
 BasketLine _edited(BasketLine line, BasketEdit? edit) {
   if (edit == null || edit.delete) return line;
   return line.copy(quantity: edit.quantity, selected: edit.selected);
+}
+
+/// Navbar badge. `GET /api/basket/small` is `{ count, productsIds }`.
+class SmallBasket {
+  const SmallBasket({this.count = 0, this.productIds = const [], this.notice});
+
+  final int count;
+  final List<int> productIds;
+  final String? notice;
+
+  SmallBasket copy({String? notice}) {
+    return SmallBasket(count: count, productIds: productIds, notice: notice);
+  }
+}
+
+SmallBasket readSmallBasket(Object? data) {
+  if (data is! Map) return const SmallBasket();
+  final raw = data['productsIds'];
+  final ids = <int>[];
+  if (raw is List) {
+    for (final item in raw) {
+      final id = _int(item);
+      if (id != null) ids.add(id);
+    }
+  }
+  return SmallBasket(count: _int(data['count']) ?? ids.length, productIds: ids);
 }
 
 BasketView readBasket(Object? data) {

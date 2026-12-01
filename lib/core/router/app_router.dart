@@ -235,6 +235,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         ref.read(chromeHiddenProvider.notifier).hide(false);
+        ref.read(shellReselectProvider.notifier).ping();
       });
     }
   }
@@ -266,7 +267,11 @@ class _AppShellState extends ConsumerState<AppShell> {
                 child: AppTabBar(
                   index: shell.currentIndex,
                   cartCount: count,
-                  onTap: shell.goBranch,
+                  onTap: (index) {
+                    final same = index == shell.currentIndex;
+                    shell.goBranch(index);
+                    if (same) ref.read(shellReselectProvider.notifier).ping();
+                  },
                 ),
               ),
             ),

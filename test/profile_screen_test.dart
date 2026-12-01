@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:idol/core/api/api_client.dart';
@@ -15,6 +19,30 @@ void main() {
     );
     addTearDown(container.dispose);
     expect(await container.read(cabinetProvider.future), isNull);
+  });
+
+  test('launch fetches the user once and the cabinet reuses it', () async {
+    final session = ApiSession.memory();
+    await session.writeJwt('jwt');
+    final dio = buildDio(session, baseUrl: 'https://example.test');
+    final adapter = _Users();
+    dio.httpClientAdapter = adapter;
+    final container = ProviderContainer(
+      overrides: [
+        apiSessionProvider.overrideWithValue(session),
+        dioProvider.overrideWithValue(dio),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final loaded = await container.read(sessionUserProvider.future);
+    expect(loaded?.name, 'Анна');
+    expect(await container.read(sessionUserProvider.future), loaded);
+    expect(adapter.users, 1);
+
+    final cabinet = await container.read(cabinetProvider.future);
+    expect(cabinet?.name, 'Анна Иванова');
+    expect(adapter.users, 1);
   });
 
   test('profile pages keep the short query', () {
@@ -35,6 +63,7 @@ void main() {
           onWeb: (title, path) => opened = path,
           onRoute: (_) {},
           onExternal: (_) {},
+          onRefresh: () async {},
         ),
       ),
     );
@@ -67,6 +96,7 @@ void main() {
           onWeb: (_, _) {},
           onRoute: (_) {},
           onExternal: (_) {},
+          onRefresh: () async {},
         ),
       ),
     );
@@ -82,4 +112,43 @@ void main() {
 
 Widget _app(Widget home) {
   return MaterialApp(theme: AppTheme.light, home: home);
+}
+
+class _Users implements HttpClientAdapter {
+  var users = 0;
+
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final path = options.uri.path;
+    if (path == '/api/fuser') {
+      return _json({'token': 'fuser', 'success': true});
+    }
+    if (path == '/api/user/current') {
+      users++;
+      return _json({
+        'id': 1,
+        'name': 'Анна',
+        'lastName': 'Иванова',
+        'mailing': false,
+      });
+    }
+    return _json({'message': 'no'}, 500);
+  }
+
+  ResponseBody _json(Object body, [int status = 200]) {
+    return ResponseBody.fromString(
+      jsonEncode(body),
+      status,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
 }

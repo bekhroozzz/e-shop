@@ -99,6 +99,16 @@ class CatalogController extends AsyncNotifier<CatalogView> {
     return apply(CatalogSelection(path: path, q: state.value?.selection.q));
   }
 
+  /// Pull-to-refresh. Filters stay. A failed load keeps the list.
+  Future<void> reload() async {
+    final current = state.value;
+    final next = await _load(
+      current?.selection ?? _initial(scope),
+      sectionTitle: current?.sectionTitle,
+    );
+    state = AsyncData(next);
+  }
+
   Future<CatalogView> _load(
     CatalogSelection selection, {
     String? sectionTitle,

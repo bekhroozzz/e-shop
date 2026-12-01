@@ -148,6 +148,7 @@ class AuthController extends Notifier<AuthState> {
             ),
           );
       await session.writeJwt(checked.token);
+      await session.writeUser(checked.user);
       if (!ref.mounted) return false;
       state = state.copyWith(loading: false);
       return true;

@@ -6,6 +6,7 @@ import '../../core/api/api_error.dart';
 import '../../web_pages.dart';
 import '../profile/personal_controller.dart';
 import 'checkout.dart';
+import 'pickup_points.dart';
 
 final checkoutStoreProvider = Provider<CheckoutStore>((ref) => CheckoutStore());
 
@@ -57,10 +58,15 @@ class CheckoutState {
 class CheckoutController extends AsyncNotifier<CheckoutState> {
   var _ticket = 0;
 
+  /// One list per shipment. Dropped on a city change; leaving checkout
+  /// disposes this notifier.
+  final _points = <String, Future<List<PickupGroup>>>{};
+
   @override
   Future<CheckoutState> build() async {
     ref.listen(cityProvider.select((city) => city.id), (previous, next) {
       if (previous == null || previous == next) return;
+      _points.clear();
       final current = state.value;
       if (current == null) return;
       _reload(current.draft);
@@ -69,6 +75,7 @@ class CheckoutController extends AsyncNotifier<CheckoutState> {
     final draft = CheckoutDraft(
       deliveryCode: saved.isEmpty ? null : saved.first.deliveryCode,
       points: {for (final point in saved) point.shipmentCode: point.id},
+      warehouses: _warehouses(saved),
     );
     final data = await _withProfile(await _fetch(draft, null));
     return CheckoutState(
@@ -81,12 +88,17 @@ class CheckoutController extends AsyncNotifier<CheckoutState> {
   Future<void> selectDelivery(String code) async {
     final current = state.value;
     if (current == null || current.draft.deliveryCode == code) return;
-    var draft = current.draft.copy(deliveryCode: code, points: const {});
+    var draft = current.draft.copy(
+      deliveryCode: code,
+      points: const {},
+      warehouses: const {},
+    );
     if (current.saved.isNotEmpty && code == current.saved.first.deliveryCode) {
       draft = draft.copy(
         points: {
           for (final point in current.saved) point.shipmentCode: point.id,
         },
+        warehouses: _warehouses(current.saved),
       );
     }
     if (code == 'pickup' && draft.paymentCode == 'cash') {
@@ -140,18 +152,26 @@ class CheckoutController extends AsyncNotifier<CheckoutState> {
     await _reload(draft);
   }
 
-  Future<void> choosePoint(SavedPoint point) async {
+  Future<void> choosePoint(SavedPoint point, {String? pickupType}) async {
     final current = state.value;
     if (current == null) return;
-    final saved = [
-      for (final item in current.saved)
-        if (item.shipmentCode != point.shipmentCode) item,
-      point,
-    ];
+    final shareStore = oneStore(current.data, point.deliveryCode);
+    final saved = rememberPoint(current.saved, point, shareStore: shareStore);
     await ref.read(checkoutStoreProvider).write(saved);
     final draft = current.draft.copy(
       deliveryCode: point.deliveryCode,
-      points: {...current.draft.points, point.shipmentCode: point.id},
+      points: rememberChoice(
+        current.draft.points,
+        point,
+        point.id,
+        shareStore: shareStore,
+      ),
+      warehouses: rememberChoice(
+        current.draft.warehouses,
+        point,
+        point.dispatchWarehouse,
+        shareStore: shareStore,
+      ),
     );
     state = AsyncData(
       current.copy(
@@ -162,7 +182,55 @@ class CheckoutController extends AsyncNotifier<CheckoutState> {
         keepNotice: false,
       ),
     );
+    final deliveryId = chosenDelivery(current.data, draft)?.id;
+    // Detail and cart together. A second cart follows only when the warehouse
+    // arrives with the detail and was not already on the list item.
+    final detailFuture = deliveryId == null
+        ? Future<PickupDetail?>.value(null)
+        : _loadDetail(deliveryId, point, pickupType);
     await _reload(draft);
+    final detail = await detailFuture;
+    if (!ref.mounted || detail == null) return;
+    final latest = state.value;
+    if (latest == null || latest.draft.points[point.shipmentCode] != point.id) {
+      return;
+    }
+    final nextPoint = pointWithDetail(point, detail);
+    final nextSaved = rememberPoint(
+      latest.saved,
+      nextPoint,
+      shareStore: shareStore,
+    );
+    await ref.read(checkoutStoreProvider).write(nextSaved);
+    final nextDraft = latest.draft.copy(
+      deliveryCode: point.deliveryCode,
+      points: rememberChoice(
+        latest.draft.points,
+        nextPoint,
+        nextPoint.id,
+        shareStore: shareStore,
+      ),
+      warehouses: rememberChoice(
+        latest.draft.warehouses,
+        nextPoint,
+        nextPoint.dispatchWarehouse,
+        shareStore: shareStore,
+      ),
+    );
+    state = AsyncData(latest.copy(draft: nextDraft, saved: nextSaved));
+    final warehouse = nextDraft.warehouses[point.shipmentCode];
+    if ((warehouse ?? '').isNotEmpty &&
+        warehouse != draft.warehouses[point.shipmentCode]) {
+      await _reload(nextDraft);
+    }
+  }
+
+  /// Pull-to-refresh. The chosen delivery and point stay; prices are loaded again.
+  Future<void> reload() {
+    _points.clear();
+    final current = state.value;
+    if (current == null) return Future.value();
+    return _reload(current.draft);
   }
 
   /// Returns the shipment that still needs a point, and reveals the error.
@@ -176,19 +244,74 @@ class CheckoutController extends AsyncNotifier<CheckoutState> {
     return code;
   }
 
-  Future<List<PickupSpot>> loadPoints(
+  Future<List<PickupGroup>> loadPoints(
     int deliveryId,
-    String shipmentCode,
-  ) async {
+    String shipmentCode, {
+    required List<CheckoutItem> items,
+    required bool store,
+  }) {
+    final cached = _points[shipmentCode];
+    if (cached != null) return cached;
+    late final Future<List<PickupGroup>> future;
+    future = _readPoints(deliveryId, shipmentCode, items: items, store: store)
+        .onError((Object error, StackTrace stack) {
+          if (identical(_points[shipmentCode], future)) {
+            _points.remove(shipmentCode);
+          }
+          Error.throwWithStackTrace(error, stack);
+        });
+    _points[shipmentCode] = future;
+    return future;
+  }
+
+  Future<List<PickupGroup>> _readPoints(
+    int deliveryId,
+    String shipmentCode, {
+    required List<CheckoutItem> items,
+    required bool store,
+  }) async {
     final dio = ref.read(dioProvider);
     try {
       final response = await dio.get<Object>(
         '/api/delivery/pickup-points/$deliveryId',
-        queryParameters: {'shipmentDeliveryCode': shipmentCode},
+        queryParameters: {
+          'shipmentDeliveryCode': shipmentCode,
+          'myCard': 'false',
+        },
       );
-      return readPickupSpots(response.data);
+      return readPickupGroups(
+        response.data,
+        items: [
+          for (final item in items)
+            PickupStockItem('${item.productId}', item.picture),
+        ],
+        store: store,
+        shipmentCode: shipmentCode,
+      );
     } on DioException catch (error) {
       throw _failure(error);
+    }
+  }
+
+  Future<PickupDetail?> _loadDetail(
+    int deliveryId,
+    SavedPoint point,
+    String? pickupType,
+  ) async {
+    final dio = ref.read(dioProvider);
+    try {
+      final response = await dio.get<Object>(
+        '/api/delivery/pickup-point/$deliveryId/${point.id}',
+        queryParameters: {
+          'shipmentDeliveryCode': point.shipmentCode,
+          'myCard': 'false',
+          if (pickupType != null && pickupType.isNotEmpty)
+            'pickupPointType': pickupType,
+        },
+      );
+      return readPickupDetail(response.data);
+    } on DioException {
+      return null;
     }
   }
 
@@ -224,8 +347,10 @@ class CheckoutController extends AsyncNotifier<CheckoutState> {
   }
 
   Future<CheckoutData> _withProfile(CheckoutData data) async {
+    await ref.read(sessionUserProvider.future);
+    final user = await ref.read(apiSessionProvider).readUser();
+    if (user == null) return data;
     try {
-      final user = await ref.read(idolApiProvider).user.getCurrentUser();
       final profile = draftFromUser(user);
       final phone = profile.phoneDigits.isEmpty
           ? ''
@@ -253,6 +378,7 @@ class CheckoutController extends AsyncNotifier<CheckoutState> {
           deliveryCode: draft.deliveryCode,
           shipments: outgoingShipments(draft, known),
           points: draft.points,
+          warehouses: draft.warehouses,
           paymentCode: draft.paymentCode,
           cardId: draft.cardId,
         ),
@@ -262,6 +388,14 @@ class CheckoutController extends AsyncNotifier<CheckoutState> {
       throw _failure(error);
     }
   }
+}
+
+Map<String, String> _warehouses(List<SavedPoint> points) {
+  return {
+    for (final point in points)
+      if ((point.dispatchWarehouse ?? '').isNotEmpty)
+        point.shipmentCode: point.dispatchWarehouse!,
+  };
 }
 
 CheckoutPayment? _otherThanCash(CheckoutData data) {

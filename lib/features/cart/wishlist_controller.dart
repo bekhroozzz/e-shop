@@ -29,14 +29,18 @@ class FavoriteController extends AsyncNotifier<List<int>> {
   @override
   Future<List<int>> build() async {
     final session = ref.read(apiSessionProvider);
-    final hook = pushAll;
-    session.onAuthorized = hook;
+    final login = pushAll;
+    final logout = _reload;
+    session.whenAuthorized(login);
+    session.whenLoggedOut(logout);
     ref.onDispose(() {
-      if (identical(session.onAuthorized, hook)) session.onAuthorized = null;
+      session.dropAuthorized(login);
+      session.dropLoggedOut(logout);
     });
     try {
       return await _load();
     } on DioException catch (error) {
+      if (state.hasValue) return state.value!;
       throw favoriteError(error);
     }
   }
@@ -51,18 +55,30 @@ class FavoriteController extends AsyncNotifier<List<int>> {
     return add([id]);
   }
 
-  /// Copies the ids already loaded for this fuser onto the account.
-  /// `writeJwt` calls this. Ids still loading are skipped.
+  /// Copies loaded guest ids onto the account, then reloads.
+  /// `writeJwt` calls this. Ids still loading are not copied.
   Future<void> pushAll() async {
     if (_pushing) return;
     final ids = state.value;
-    if (ids == null || ids.isEmpty) return;
     _pushing = true;
     try {
-      await _send('POST', ids);
+      if (ids != null && ids.isNotEmpty) {
+        try {
+          await _send('POST', ids, store: false);
+        } on ApiException {
+          // The account list is loaded next.
+        }
+      }
     } finally {
       _pushing = false;
     }
+    if (!ref.mounted) return;
+    ref.invalidateSelf();
+  }
+
+  Future<void> _reload() async {
+    if (!ref.mounted) return;
+    ref.invalidateSelf();
   }
 
   Future<List<int>> _load() async {
@@ -72,7 +88,7 @@ class FavoriteController extends AsyncNotifier<List<int>> {
     return readFavoriteIds(response.data);
   }
 
-  Future<void> _send(String method, List<int> ids) async {
+  Future<void> _send(String method, List<int> ids, {bool store = true}) async {
     if (ids.isEmpty) return;
     final dio = ref.read(dioProvider);
     try {
@@ -81,12 +97,14 @@ class FavoriteController extends AsyncNotifier<List<int>> {
         queryParameters: {'ids[]': ListParam(ids, ListFormat.multi)},
         options: Options(method: method),
       );
+      if (!store || !ref.mounted) return;
       final data = response.data;
       final next = data is List ? readFavoriteIds(data) : await _load();
+      if (!ref.mounted) return;
       state = AsyncData(next);
     } on DioException catch (error) {
       final failure = favoriteError(error);
-      if (state.value == null) {
+      if (store && state.value == null && ref.mounted) {
         state = AsyncError(failure, StackTrace.current);
       }
       throw failure;

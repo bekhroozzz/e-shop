@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -18,18 +19,34 @@ class ApiSession {
   static const jwtKey = 'jwt';
   static const fuserKey = 'fuser';
   static const cookiesKey = 'cookies';
+  static const userKey = 'user';
+  static const cityKey = 'city';
 
   final FlutterSecureStorage? _storage;
   final Map<String, String> _memory = {};
   List<_Cookie>? _cookies;
+  UserResponse? _user;
 
-  /// Moscow. The city picker will replace this.
+  /// Moscow until the user picks a city. A pick is kept in [cityKey].
   int locationId = 216;
+  String locationName = 'Москва и область';
   String? locationFiasId;
+  bool locationChosen = false;
 
-  /// Runs after the first user token is stored, so the guest wishlist
-  /// can be copied.
-  Future<void> Function()? onAuthorized;
+  /// First login only. A refreshed token must not run these again.
+  final List<Future<void> Function()> _authorized = [];
+
+  /// After the access token is dropped.
+  final List<Future<void> Function()> _loggedOut = [];
+  var _clearing = false;
+
+  void whenAuthorized(Future<void> Function() hook) => _authorized.add(hook);
+
+  void dropAuthorized(Future<void> Function() hook) => _authorized.remove(hook);
+
+  void whenLoggedOut(Future<void> Function() hook) => _loggedOut.add(hook);
+
+  void dropLoggedOut(Future<void> Function() hook) => _loggedOut.remove(hook);
 
   Future<void>? _fuserLoad;
 
@@ -65,22 +82,99 @@ class ApiSession {
     final previous = await readJwt();
     await _write(jwtKey, token);
     if (previous != null && previous.isNotEmpty) return;
-    final hook = onAuthorized;
-    if (hook == null) return;
-    try {
-      await hook();
-    } on Object {
-      // The token is saved even when the wishlist copy fails.
-    }
+    await _fan(_authorized);
   }
 
   Future<void> clearJwt() => _delete(jwtKey);
 
-  /// Drops the access token and every cookie. The anonymous fuser token stays.
+  /// Drops the access token, cookies, and cached user. The fuser token stays.
   Future<void> clearSession() async {
     await clearJwt();
     _cookies = [];
+    _user = null;
     await _delete(cookiesKey);
+    await _delete(userKey);
+    if (_clearing) return;
+    _clearing = true;
+    try {
+      await _fan(_loggedOut);
+    } finally {
+      _clearing = false;
+    }
+  }
+
+  Future<void> _fan(List<Future<void> Function()> hooks) async {
+    for (final hook in List<Future<void> Function()>.of(hooks)) {
+      try {
+        await hook();
+      } on Object {
+        // One listener does not undo the session change.
+      }
+    }
+  }
+
+  Future<UserResponse?> readUser() async {
+    final cached = _user;
+    if (cached != null) return cached;
+    final raw = await _read(userKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      return _user = UserResponse.fromJson(Map<String, Object?>.from(decoded));
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<void> writeUser(UserResponse user) {
+    _user = user;
+    return _write(userKey, jsonEncode(user.toJson()));
+  }
+
+  /// Reads the city picked in the modal. No saved city leaves Moscow in place.
+  Future<void> restoreCity() async {
+    final String? raw;
+    try {
+      raw = await _read(cityKey);
+    } on Object {
+      return;
+    }
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return;
+      final id = decoded['id'];
+      final name = decoded['name'];
+      if (id is! num || name is! String || name.isEmpty) return;
+      final fias = decoded['fias'];
+      locationId = id.toInt();
+      locationName = name;
+      locationFiasId = fias is String && fias.isNotEmpty ? fias : null;
+      locationChosen = true;
+    } on Object {
+      return;
+    }
+  }
+
+  /// Remembers the city until the user picks another one. Logout keeps it.
+  Future<void> writeCity({
+    required int id,
+    required String name,
+    String? fias,
+  }) {
+    locationId = id;
+    locationName = name;
+    locationFiasId = fias != null && fias.isNotEmpty ? fias : null;
+    locationChosen = true;
+    return _write(
+      cityKey,
+      jsonEncode({
+        'id': id,
+        'name': name,
+        if (locationFiasId != null) 'fias': locationFiasId,
+      }),
+    );
   }
 
   Future<void> storeSetCookies(Uri uri, List<String>? lines) async {
@@ -198,6 +292,21 @@ bool _fuserUsable(String token) {
 
 final apiSessionProvider = Provider<ApiSession>((ref) => ApiSession());
 
+/// `GET /api/user/current` when the app starts. Pull-to-refresh loads it again.
+final sessionUserProvider = FutureProvider<UserResponse?>((ref) async {
+  final session = ref.read(apiSessionProvider);
+  final jwt = await session.readJwt();
+  if (jwt == null || jwt.isEmpty) return null;
+  try {
+    final user = await ref.read(idolApiProvider).user.getCurrentUser();
+    if ((await session.readJwt())?.isNotEmpty != true) return null;
+    await session.writeUser(user);
+    return user;
+  } on DioException {
+    return session.readUser();
+  }
+});
+
 class AppCity {
   const AppCity({
     required this.id,
@@ -220,16 +329,21 @@ class CityController extends Notifier<AppCity> {
     final session = ref.read(apiSessionProvider);
     return AppCity(
       id: session.locationId,
-      name: 'Москва и область',
+      name: session.locationName,
       fias: session.locationFiasId,
+      chosen: session.locationChosen,
     );
   }
 
   void select({required int id, required String name, String? fias}) {
     final session = ref.read(apiSessionProvider);
-    session.locationId = id;
-    session.locationFiasId = fias;
-    state = AppCity(id: id, name: name, fias: fias, chosen: true);
+    session.writeCity(id: id, name: name, fias: fias).ignore();
+    state = AppCity(
+      id: session.locationId,
+      name: session.locationName,
+      fias: session.locationFiasId,
+      chosen: true,
+    );
   }
 }
 

@@ -20,32 +20,27 @@ final cabinetProvider = AsyncNotifierProvider<CabinetController, Cabinet?>(
 class CabinetController extends AsyncNotifier<Cabinet?> {
   @override
   Future<Cabinet?> build() async {
-    final jwt = await ref.read(apiSessionProvider).readJwt();
+    await ref.watch(sessionUserProvider.future);
+    final session = ref.read(apiSessionProvider);
+    final jwt = await session.readJwt();
     if (jwt == null || jwt.isEmpty) return null;
-    final api = ref.read(idolApiProvider);
+    final user = await session.readUser();
+    final name = [user?.name, user?.lastName]
+        .whereType<String>()
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .join(' ');
+    CustomerInfoResponse? loyalty;
     try {
-      final user = await api.user.getCurrentUser();
-      final name = [user.name, user.lastName]
-          .whereType<String>()
-          .map((part) => part.trim())
-          .where((part) => part.isNotEmpty)
-          .join(' ');
-      CustomerInfoResponse? loyalty;
-      try {
-        loyalty = await api.loyalty.getIdolLoyaltyInfo();
-      } on DioException {
-        loyalty = null;
-      }
-      return Cabinet(
-        name: name.isEmpty ? AppText.cabinet : name,
-        loyalty: loyalty,
-      );
+      loyalty = await ref.read(idolApiProvider).loyalty.getIdolLoyaltyInfo();
     } on DioException catch (error) {
       final parsed = error.error;
       if (parsed is ApiException && parsed.statusCode == 401) return null;
-      if (parsed is ApiException) throw parsed;
-      throw ApiException(AppText.requestFailed);
     }
+    return Cabinet(
+      name: name.isEmpty ? AppText.cabinet : name,
+      loyalty: loyalty,
+    );
   }
 
   Future<void> logout() async {

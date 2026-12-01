@@ -10,6 +10,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_badge.dart';
 import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_loader.dart';
+import '../../core/widgets/app_refresh.dart';
 import '../../web_pages.dart';
 import '../cart/basket.dart';
 import '../cart/basket_controller.dart';
@@ -84,34 +85,43 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
                     if (past != _pastPhoto) setState(() => _pastPhoto = past);
                     return false;
                   },
-                  child: ListView(
-                    children: [
-                      _Gallery(
-                        images: details.images,
-                        lookTitle: _lookTitle(),
-                        onLook: _scrollToLook,
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.s40,
-                          AppSpacing.s40,
-                          AppSpacing.s40,
-                          0,
+                  child: AppRefresh(
+                    onRefresh: () => refreshPage(
+                      ref,
+                      () => ref
+                          .read(productProvider(widget.code).notifier)
+                          .reload(),
+                    ),
+                    child: ListView(
+                      physics: appRefreshPhysics,
+                      children: [
+                        _Gallery(
+                          images: details.images,
+                          lookTitle: _lookTitle(),
+                          onLook: _scrollToLook,
                         ),
-                        child: _Description(details: details),
-                      ),
-                      const SizedBox(height: AppSpacing.s40),
-                      ProductInfo(code: widget.code, details: details),
-                      for (final rail in widget.page.rails) ...[
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.s40,
+                            AppSpacing.s40,
+                            AppSpacing.s40,
+                            0,
+                          ),
+                          child: _Description(details: details),
+                        ),
                         const SizedBox(height: AppSpacing.s40),
-                        _Rail(
-                          key: _rails.putIfAbsent(rail.title, GlobalKey.new),
-                          rail: rail,
-                          onAdd: _addFromRail,
-                        ),
+                        ProductInfo(code: widget.code, details: details),
+                        for (final rail in widget.page.rails) ...[
+                          const SizedBox(height: AppSpacing.s40),
+                          _Rail(
+                            key: _rails.putIfAbsent(rail.title, GlobalKey.new),
+                            rail: rail,
+                            onAdd: _addFromRail,
+                          ),
+                        ],
+                        const SizedBox(height: AppSpacing.s24),
                       ],
-                      const SizedBox(height: AppSpacing.s24),
-                    ],
+                    ),
                   ),
                 ),
                 Positioned(
@@ -130,7 +140,7 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
           _ActionBar(
             details: details,
             notice: _notice,
-            inCart: _inCart(details, ref.watch(basketProvider).value),
+            inCart: _inCart(details, ref.watch(smallBasketProvider).value),
             favorite: _saved(details, ref.watch(favoriteIdsProvider).value),
             onAdd: details.canBuy ? _add : null,
             onCart: () => context.go('/cart'),
@@ -141,7 +151,7 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
     );
   }
 
-  bool _inCart(ProductDetails details, BasketView? basket) {
+  bool _inCart(ProductDetails details, SmallBasket? basket) {
     if (basket == null) return false;
     final ids = <int>{
       for (final size in details.sizes)
@@ -149,7 +159,10 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
       for (final color in details.colors)
         if (color.productId != null) color.productId!,
     };
-    return basket.lines.any((line) => ids.contains(line.productId));
+    for (final id in basket.productIds) {
+      if (ids.contains(id)) return true;
+    }
+    return false;
   }
 
   bool _saved(ProductDetails details, List<int>? ids) {
@@ -197,9 +210,9 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
   }
 
   Future<void> _send(int id) async {
-    await ref.read(basketProvider.notifier).add(id);
+    await ref.read(smallBasketProvider.notifier).add(id);
     if (!mounted) return;
-    setState(() => _notice = ref.read(basketProvider).value?.notice);
+    setState(() => _notice = ref.read(smallBasketProvider).value?.notice);
   }
 
   Future<void> _favorite() async {

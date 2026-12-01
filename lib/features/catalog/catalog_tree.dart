@@ -10,6 +10,7 @@ import '../../core/api/generated/menu/models/menu_item2.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_loader.dart';
+import '../../core/widgets/app_refresh.dart';
 import '../../web_pages.dart';
 import 'catalog_query.dart';
 
@@ -50,6 +51,7 @@ class _CatalogTreeScreenState extends ConsumerState<CatalogTreeScreen> {
     return ColoredBox(
       color: AppColors.backgroundBase,
       child: menu.when(
+        skipLoadingOnReload: true,
         loading: () => const Center(child: AppLoader()),
         error: (error, _) => AppErrorState(
           message: error is ApiException
@@ -73,7 +75,15 @@ class _CatalogTreeScreenState extends ConsumerState<CatalogTreeScreen> {
                 index: index,
                 onTap: (value) => setState(() => _tab = value),
               ),
-              Expanded(child: _Branch(item: tabs[index])),
+              Expanded(
+                child: AppRefresh(
+                  onRefresh: () => refreshPage(
+                    ref,
+                    () => ref.refresh(menuProvider.future).then((_) {}),
+                  ),
+                  child: _Branch(item: tabs[index]),
+                ),
+              ),
             ],
           );
         },
@@ -176,6 +186,7 @@ class _Branch extends StatelessWidget {
     final children = item.menuItems ?? const <MenuItem2>[];
     final bottom = MediaQuery.paddingOf(context).bottom;
     return ListView(
+      physics: appRefreshPhysics,
       padding: EdgeInsets.only(bottom: AppSpacing.tabBarHeight + bottom),
       children: [
         if (banners.isNotEmpty)

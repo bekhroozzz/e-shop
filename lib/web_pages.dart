@@ -97,11 +97,30 @@ class AppText {
   static const saveCard = 'Сохранить карту для будущих покупок';
   static const choosePoint = 'Выбрать пункт выдачи';
   static const otherPoint = 'Другой пункт выдачи';
+  static const chooseStore = 'Выбрать магазин';
+  static const otherStore = 'Другой магазин';
+  static const selectPlace = 'Выбрать';
+  static const mapTab = 'карта';
+  static const listTab = 'список';
+  static const withFitting = 'С примеркой';
+  static const pointSearch = 'Поиск';
+  static const lastItem = 'Последний товар';
+  static const payMethod = 'Способ оплаты: ';
+  static const payMethods = 'Способы оплаты: ';
+  static const deliveryLead = 'Доставка: ';
+  static const storageLead = 'срок хранения: ';
+  static const deliveryTerms = 'Условия доставки: ';
+  static const expectedDate = 'Ожидаемая дата доставки: ';
+  static const noStores = 'Магазины не найдены';
+  static const mapKeyMissing =
+      'Добавьте ключ Яндекс MapKit в .env, чтобы открыть карту';
   static const cashAtPickup = 'Недоступно для пунктов выдачи';
   static const parcelsRest =
       ' — отправка с разных складов, оплата каждого отправления отдельно';
   static const pickupRequired =
       'Чтобы продолжить оформление заказа, необходимо выбрать пункт выдачи';
+  static const storeRequired =
+      'Чтобы продолжить оформление заказа, необходимо выбрать магазин';
   static const placeOrder = 'Оформить заказ';
   static const pay = 'Оплатить';
   static const passportLead = 'При получении товара необходимо предоставить ';

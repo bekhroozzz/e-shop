@@ -24,6 +24,11 @@ void main() {
     expect(hit.height, greaterThanOrEqualTo(44));
 
     final pill = tester.getRect(find.byKey(AppTabBar.pillKey));
+    final indicator = tester.getRect(find.byKey(AppTabBar.indicatorKey));
+    expect(indicator.height, 40);
+    expect(indicator.width, closeTo((280 - 8) / 5, 0.01));
+    expect(indicator.left, closeTo(pill.left + 4, 0.01));
+    expect(indicator.top, closeTo(pill.top + 4, 0.01));
     expect(_viewHeight(tester) - pill.bottom, AppSpacing.tabBarBottom);
 
     await expectLater(
@@ -64,6 +69,9 @@ void main() {
     await tester.pumpAndSettle();
     final end = tester.getTopLeft(find.byKey(AppTabBar.indicatorKey)).dx;
     expect(end, greaterThan(mid));
+    final pill = tester.getRect(find.byKey(AppTabBar.pillKey));
+    final indicator = tester.getRect(find.byKey(AppTabBar.indicatorKey));
+    expect(indicator.right, closeTo(pill.right - 4, 0.01));
   });
 
   testWidgets('a taller system bar lifts the pill above the design gap', (

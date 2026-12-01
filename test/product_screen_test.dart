@@ -506,7 +506,7 @@ void main() {
 
 Widget _app(
   Future<ProductPage> Function() load, {
-  BasketController Function()? basket,
+  SmallBasketController Function()? basket,
 }) {
   final router = GoRouter(
     routes: [
@@ -528,16 +528,16 @@ Widget _app(
   return ProviderScope(
     overrides: [
       productLoaderProvider.overrideWithValue((code) => load()),
-      basketProvider.overrideWith(basket ?? _EmptyBasket.new),
+      smallBasketProvider.overrideWith(basket ?? _EmptyBasket.new),
       favoriteIdsProvider.overrideWith(_EmptyFavorites.new),
     ],
     child: MaterialApp.router(theme: ThemeData(), routerConfig: router),
   );
 }
 
-class _EmptyBasket extends BasketController {
+class _EmptyBasket extends SmallBasketController {
   @override
-  Future<BasketView> build() async => const BasketView(lines: [], sum: 0);
+  Future<SmallBasket> build() async => const SmallBasket();
 }
 
 class _EmptyFavorites extends FavoriteController {
@@ -545,36 +545,19 @@ class _EmptyFavorites extends FavoriteController {
   Future<List<int>> build() async => const [];
 }
 
-class _StockedBasket extends BasketController {
+class _StockedBasket extends SmallBasketController {
   @override
-  Future<BasketView> build() async => const BasketView(
-    lines: [
-      BasketLine(
-        basketId: 1,
-        productId: 11,
-        name: 'топ',
-        picture: '',
-        price: 1000,
-        basePrice: 1000,
-        quantity: 1,
-        canBuy: true,
-        article: '',
-        size: 'S',
-        color: '',
-        limit: null,
-      ),
-    ],
-    sum: 1000,
-  );
+  Future<SmallBasket> build() async =>
+      const SmallBasket(count: 1, productIds: [11]);
 }
 
-class _RecordingBasket extends BasketController {
+class _RecordingBasket extends SmallBasketController {
   _RecordingBasket(this.added);
 
   final List<int> added;
 
   @override
-  Future<BasketView> build() async => const BasketView(lines: [], sum: 0);
+  Future<SmallBasket> build() async => const SmallBasket();
 
   @override
   Future<void> add(int productId) async {

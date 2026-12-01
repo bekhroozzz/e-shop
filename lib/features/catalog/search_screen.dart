@@ -10,6 +10,7 @@ import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_loader.dart';
+import '../../core/widgets/app_refresh.dart';
 import '../../core/widgets/product_card.dart';
 import '../../web_pages.dart';
 import 'catalog_controller.dart';
@@ -133,56 +134,73 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   Widget _idle(List<String> history) {
     final popular = ref.watch(popularProvider);
-    return ListView(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.paddingOf(context).bottom + AppSpacing.tabBarHeight,
+    return AppRefresh(
+      onRefresh: () => refreshPage(
+        ref,
+        () => ref.refresh(popularProvider.future).then((_) {}),
       ),
-      children: [
-        if (history.isNotEmpty) ...[
-          _heading(AppText.youSearched),
-          for (final item in history) _line(item, () => _openResults(item)),
-          _line(AppText.clearHistory, () {
-            ref.read(searchHistoryProvider.notifier).clear();
-          }),
-        ],
-        popular.when(
-          loading: () => const Padding(
-            padding: EdgeInsets.all(AppSpacing.s40),
-            child: Center(child: AppLoader()),
-          ),
-          error: (error, _) => AppErrorState(
-            message: error is ApiException
-                ? error.message
-                : AppText.requestFailed,
-            onRetry: () => ref.invalidate(popularProvider),
-          ),
-          data: (products) => _products(AppText.interesting, products),
+      child: ListView(
+        physics: appRefreshPhysics,
+        padding: EdgeInsets.only(
+          bottom:
+              MediaQuery.paddingOf(context).bottom + AppSpacing.tabBarHeight,
         ),
-      ],
+        children: [
+          if (history.isNotEmpty) ...[
+            _heading(AppText.youSearched),
+            for (final item in history) _line(item, () => _openResults(item)),
+            _line(AppText.clearHistory, () {
+              ref.read(searchHistoryProvider.notifier).clear();
+            }),
+          ],
+          popular.when(
+            skipLoadingOnReload: true,
+            loading: () => const Padding(
+              padding: EdgeInsets.all(AppSpacing.s40),
+              child: Center(child: AppLoader()),
+            ),
+            error: (error, _) => AppErrorState(
+              message: error is ApiException
+                  ? error.message
+                  : AppText.requestFailed,
+              onRetry: () => ref.invalidate(popularProvider),
+            ),
+            data: (products) => _products(AppText.interesting, products),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _typing() {
     final suggest = ref.watch(suggestProvider(_query));
     return suggest.when(
+      skipLoadingOnReload: true,
       loading: () => const Center(child: AppLoader()),
       error: (error, _) => AppErrorState(
         message: error is ApiException ? error.message : AppText.requestFailed,
         onRetry: () => ref.invalidate(suggestProvider(_query)),
       ),
       data: (hit) {
-        if (hit.isEmpty) return const SizedBox.expand();
-        return ListView(
-          padding: EdgeInsets.only(
-            bottom:
-                MediaQuery.paddingOf(context).bottom + AppSpacing.tabBarHeight,
+        return AppRefresh(
+          onRefresh: () => refreshPage(
+            ref,
+            () => ref.refresh(suggestProvider(_query).future).then((_) {}),
           ),
-          children: [
-            for (final section in hit.sections)
-              _line(section.name, () => _openSection(section.url)),
-            if (hit.products.isNotEmpty)
-              _products(AppText.interesting, hit.products),
-          ],
+          child: ListView(
+            physics: appRefreshPhysics,
+            padding: EdgeInsets.only(
+              bottom:
+                  MediaQuery.paddingOf(context).bottom +
+                  AppSpacing.tabBarHeight,
+            ),
+            children: [
+              for (final section in hit.sections)
+                _line(section.name, () => _openSection(section.url)),
+              if (hit.products.isNotEmpty)
+                _products(AppText.interesting, hit.products),
+            ],
+          ),
         );
       },
     );

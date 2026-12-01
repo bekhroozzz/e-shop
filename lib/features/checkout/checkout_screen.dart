@@ -6,16 +6,20 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app_config.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_loader.dart';
+import '../../core/widgets/app_refresh.dart';
 import '../../web_pages.dart';
 import '../product/product_info.dart';
 import 'checkout.dart';
 import 'checkout_controller.dart';
+import 'pickup_map_screen.dart';
+import 'pickup_points.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
   const CheckoutScreen({super.key});
@@ -26,6 +30,13 @@ class CheckoutScreen extends ConsumerStatefulWidget {
 
 class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   var _shown = false;
+
+  @override
+  void dispose() {
+    // The next checkout starts clean. The provider drops with this screen.
+    ref.read(checkoutStoreProvider).write(const []);
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -76,6 +87,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         },
         onPoint: (shipment) => _pickPoint(context, ref, state, shipment),
         onMissing: () => ref.read(checkoutProvider.notifier).markMissing(),
+        onRefresh: () => refreshPage(
+          ref,
+          () => ref.read(checkoutProvider.notifier).reload(),
+        ),
       ),
     );
   }
@@ -109,28 +124,46 @@ Future<void> _pickPoint(
 ) async {
   final delivery = chosenDelivery(state.data, state.draft);
   if (delivery == null) return;
-  final spot = await showModalBottomSheet<PickupSpot>(
-    context: context,
-    backgroundColor: AppColors.backgroundBase,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
-    builder: (context) => _PointSheet(
-      load: () =>
-          ref.read(checkoutProvider.notifier).loadPoints(delivery.id, shipment),
+  final store = delivery.code == 'omni';
+  final place = await Navigator.of(context).push<PickupPlace>(
+    MaterialPageRoute(
+      builder: (context) => PickupMapPage(
+        store: store,
+        showMap: AppConfig.yandexMapApiKey.isNotEmpty,
+        load: () => ref
+            .read(checkoutProvider.notifier)
+            .loadPoints(
+              delivery.id,
+              shipment,
+              items: state.data.items,
+              store: store,
+            ),
+      ),
     ),
   );
-  if (spot == null || !context.mounted) return;
+  if (place == null || !context.mounted) return;
   await ref
       .read(checkoutProvider.notifier)
       .choosePoint(
         SavedPoint(
-          id: spot.id,
-          shipmentCode: shipment,
+          id: place.id,
+          shipmentCode: place.shipmentCode.isEmpty
+              ? shipment
+              : place.shipmentCode,
           deliveryCode: delivery.code,
-          title: spot.title,
-          address: spot.address,
-          metro: spot.metro,
-          hours: spot.hours,
+          title: place.slotTitle(store: store),
+          address: place.address,
+          metro: place.metro,
+          metroColor: place.metroColor,
+          hours: place.hours,
+          note: place.availability.isEmpty ? null : place.availability,
+          availableIds: [
+            for (final product in place.products)
+              if (product.available) product.id,
+          ],
+          dispatchWarehouse: place.warehouse,
         ),
+        pickupType: place.fitting ? 'fitting' : null,
       );
 }
 
@@ -146,6 +179,7 @@ class CheckoutPage extends StatefulWidget {
     required this.onPromo,
     required this.onPoint,
     required this.onMissing,
+    this.onRefresh,
   });
 
   final CheckoutState state;
@@ -157,6 +191,7 @@ class CheckoutPage extends StatefulWidget {
   final ValueChanged<String> onPromo;
   final ValueChanged<String> onPoint;
   final String? Function() onMissing;
+  final Future<void> Function()? onRefresh;
 
   @override
   State<CheckoutPage> createState() => _CheckoutPageState();
@@ -257,97 +292,101 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 }
                 return false;
               },
-              child: SingleChildScrollView(
-                controller: _scroll,
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.paddingOf(context).bottom,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (data.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.all(AppSpacing.s20),
-                        child: Text(
-                          AppText.checkoutEmpty,
-                          style: AppTextStyles.textM,
-                        ),
-                      )
-                    else ...[
-                      if (state.notice != null)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.s20,
-                            AppSpacing.s8,
-                            AppSpacing.s20,
-                            0,
-                          ),
+              child: AppRefresh(
+                onRefresh: widget.onRefresh ?? () async {},
+                child: SingleChildScrollView(
+                  controller: _scroll,
+                  physics: appRefreshPhysics,
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.paddingOf(context).bottom,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (data.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.all(AppSpacing.s20),
                           child: Text(
-                            state.notice!,
-                            style: AppTextStyles.textS.copyWith(
-                              color: AppColors.error,
+                            AppText.checkoutEmpty,
+                            style: AppTextStyles.textM,
+                          ),
+                        )
+                      else ...[
+                        if (state.notice != null)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.s20,
+                              AppSpacing.s8,
+                              AppSpacing.s20,
+                              0,
+                            ),
+                            child: Text(
+                              state.notice!,
+                              style: AppTextStyles.textS.copyWith(
+                                color: AppColors.error,
+                              ),
                             ),
                           ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.s16,
+                            AppSpacing.s8,
+                            AppSpacing.s16,
+                            0,
+                          ),
+                          child: _DeliveryBlock(
+                            state: state,
+                            delivery: delivery,
+                            onCity: widget.onCity,
+                            onDelivery: widget.onDelivery,
+                            onPoint: widget.onPoint,
+                            onTip: _toggleTip,
+                            pointKey: _keyFor,
+                          ),
                         ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.s16,
-                          AppSpacing.s8,
-                          AppSpacing.s16,
-                          0,
+                        const SizedBox(height: AppSpacing.s40),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.s20,
+                          ),
+                          child: _Recipient(
+                            name: _name,
+                            phone: _phone,
+                            email: _email,
+                            mailing: data.user.mailing,
+                            checked: _mailing,
+                            onMailing: (value) =>
+                                setState(() => _mailing = value),
+                          ),
                         ),
-                        child: _DeliveryBlock(
-                          state: state,
-                          delivery: delivery,
-                          onCity: widget.onCity,
-                          onDelivery: widget.onDelivery,
-                          onPoint: widget.onPoint,
-                          onTip: _toggleTip,
-                          pointKey: _keyFor,
+                        const SizedBox(height: AppSpacing.s40),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.s20,
+                          ),
+                          child: _Payments(
+                            payments: data.payments,
+                            chosen: payment,
+                            cashBlocked: cashBlocked,
+                            saveCard: state.draft.saveCard,
+                            onPayment: widget.onPayment,
+                            onSaveCard: widget.onSaveCard,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: AppSpacing.s40),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.s20,
+                        const SizedBox(height: AppSpacing.s40),
+                        _Summary(
+                          data: data,
+                          draft: state.draft,
+                          refreshing: state.refreshing,
+                          promo: _promo,
+                          promoOpen: _promoOpen,
+                          onPromoOpen: () => setState(() => _promoOpen = true),
+                          onPromo: () => widget.onPromo(_promo.text),
+                          onPay: _pay,
                         ),
-                        child: _Recipient(
-                          name: _name,
-                          phone: _phone,
-                          email: _email,
-                          mailing: data.user.mailing,
-                          checked: _mailing,
-                          onMailing: (value) =>
-                              setState(() => _mailing = value),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.s40),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.s20,
-                        ),
-                        child: _Payments(
-                          payments: data.payments,
-                          chosen: payment,
-                          cashBlocked: cashBlocked,
-                          saveCard: state.draft.saveCard,
-                          onPayment: widget.onPayment,
-                          onSaveCard: widget.onSaveCard,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.s40),
-                      _Summary(
-                        data: data,
-                        draft: state.draft,
-                        refreshing: state.refreshing,
-                        promo: _promo,
-                        promoOpen: _promoOpen,
-                        onPromoOpen: () => setState(() => _promoOpen = true),
-                        onPromo: () => widget.onPromo(_promo.text),
-                        onPay: _pay,
-                      ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -491,30 +530,53 @@ class _DeliveryBlock extends StatelessWidget {
               items: itemsFor(shipments[i], data.items),
               shipment: shipments[i].code,
               onTip: onTip,
+              dimIds: _dimIds(
+                delivery!,
+                selectedPoint(
+                  state.saved,
+                  state.draft,
+                  shipments[i].code,
+                  delivery!.code,
+                  shareStore: delivery!.code == 'omni' && !split,
+                ),
+              ),
             ),
-            if (delivery!.code == 'pickup') ...[
+            if (asksForPoint(delivery!.code)) ...[
               const SizedBox(height: AppSpacing.s12),
               _PointSlot(
                 key: pointKey(shipments[i].code),
-                point: pointFor(
+                store: delivery!.code == 'omni',
+                loading: state.refreshing,
+                point: selectedPoint(
                   state.saved,
+                  state.draft,
                   shipments[i].code,
-                  state.draft.points[shipments[i].code],
+                  delivery!.code,
+                  shareStore: delivery!.code == 'omni' && !split,
                 ),
                 showError:
                     state.showPickupError &&
-                    (state.draft.points[shipments[i].code] ?? '').isEmpty,
+                    selectedPoint(
+                          state.saved,
+                          state.draft,
+                          shipments[i].code,
+                          delivery!.code,
+                          shareStore: delivery!.code == 'omni' && !split,
+                        ) ==
+                        null,
                 onTap: () => onPoint(shipments[i].code),
               ),
             ],
           ],
-        if (delivery?.code == 'pickup' && shipments.isEmpty) ...[
+        if (asksForPoint(delivery?.code) && shipments.isEmpty) ...[
           const SizedBox(height: AppSpacing.s12),
           _PointSlot(
-            key: pointKey('pickup'),
+            key: pointKey(delivery!.code),
+            store: delivery!.code == 'omni',
+            loading: state.refreshing,
             point: null,
             showError: state.showPickupError && state.draft.points.isEmpty,
-            onTap: () => onPoint('pickup'),
+            onTap: () => onPoint(delivery!.code),
           ),
         ],
         if (!split && data.unavailable.isNotEmpty) ...[
@@ -541,6 +603,7 @@ class _Goods extends StatelessWidget {
     required this.onTip,
     this.note,
     this.faded = false,
+    this.dimIds,
   });
 
   final String title;
@@ -548,6 +611,9 @@ class _Goods extends StatelessWidget {
   final List<CheckoutItem> items;
   final String shipment;
   final bool faded;
+
+  /// Ids the chosen store can hand over. Anything else is drawn at 10%.
+  final Set<String>? dimIds;
   final void Function(BuildContext anchor, String key, String size) onTip;
 
   @override
@@ -573,6 +639,8 @@ class _Goods extends StatelessWidget {
                 key: Key('item-$shipment-${item.productId}'),
                 item: item,
                 faded: faded,
+                dimmed:
+                    dimIds != null && !dimIds!.contains('${item.productId}'),
                 onTip: item.size.isEmpty
                     ? null
                     : (anchor) => onTip(
@@ -593,11 +661,13 @@ class _Thumb extends StatelessWidget {
     super.key,
     required this.item,
     required this.faded,
+    required this.dimmed,
     required this.onTip,
   });
 
   final CheckoutItem item;
   final bool faded;
+  final bool dimmed;
   final void Function(BuildContext anchor)? onTip;
 
   @override
@@ -610,7 +680,10 @@ class _Thumb extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            _Photo(url: item.picture),
+            Opacity(
+              opacity: dimmed ? 0.1 : 1,
+              child: _Photo(url: item.picture),
+            ),
             if (faded) const ColoredBox(color: AppColors.imageWash),
             if (item.quantity > 1)
               Positioned(
@@ -710,11 +783,15 @@ class _PointSlot extends StatelessWidget {
     required this.point,
     required this.showError,
     required this.onTap,
+    required this.store,
+    this.loading = false,
   });
 
   final SavedPoint? point;
   final bool showError;
   final VoidCallback onTap;
+  final bool store;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -731,8 +808,8 @@ class _PointSlot extends StatelessWidget {
                 Container(
                   width: AppSpacing.s8,
                   height: AppSpacing.s8,
-                  decoration: const BoxDecoration(
-                    color: AppColors.textSecondary,
+                  decoration: BoxDecoration(
+                    color: _metroPaint(chosen.metroColor),
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -752,33 +829,50 @@ class _PointSlot extends StatelessWidget {
                 color: AppColors.textSecondary,
               ),
             ),
-          const SizedBox(height: AppSpacing.s8),
-          _Callout(
-            text: Text.rich(
-              TextSpan(
-                style: AppTextStyles.textS,
-                children: [
-                  const TextSpan(text: AppText.passportLead),
-                  TextSpan(text: AppText.passportWord, style: _mediumS),
-                ],
+          if (chosen.deliveryLine != null)
+            Text(chosen.deliveryLine!, style: _pointDetail),
+          if (chosen.note != null)
+            Text(chosen.note!, style: AppTextStyles.textM),
+          if (chosen.rules != null)
+            Text('${AppText.deliveryTerms}${chosen.rules}', style: _pointDetail),
+          if (chosen.payments != null)
+            Text('${AppText.payMethods}${chosen.payments}', style: _pointDetail),
+          if (chosen.attention != null) ...[
+            const SizedBox(height: AppSpacing.s8),
+            _Callout(text: Text(chosen.attention!, style: AppTextStyles.textS)),
+          ] else if (!store) ...[
+            const SizedBox(height: AppSpacing.s8),
+            _Callout(
+              text: Text.rich(
+                TextSpan(
+                  style: AppTextStyles.textS,
+                  children: [
+                    const TextSpan(text: AppText.passportLead),
+                    TextSpan(text: AppText.passportWord, style: _mediumS),
+                  ],
+                ),
               ),
             ),
-          ),
+          ],
           const SizedBox(height: AppSpacing.s8),
         ],
         AppButton(
-          label: chosen == null ? AppText.choosePoint : AppText.otherPoint,
+          label: pointButtonLabel(
+            store ? 'omni' : 'pickup',
+            chosen: chosen != null,
+          ),
           view: chosen == null
               ? AppButtonView.primary
               : AppButtonView.secondary,
           small: true,
           expand: true,
+          loading: loading,
           onPressed: onTap,
         ),
         if (showError) ...[
           const SizedBox(height: AppSpacing.s8),
           Text(
-            AppText.pickupRequired,
+            store ? AppText.storeRequired : AppText.pickupRequired,
             style: AppTextStyles.textM.copyWith(color: AppColors.error),
           ),
         ],
@@ -1449,108 +1543,20 @@ class _Field extends StatelessWidget {
   }
 }
 
-class _PointSheet extends StatefulWidget {
-  const _PointSheet({required this.load});
-
-  final Future<List<PickupSpot>> Function() load;
-
-  @override
-  State<_PointSheet> createState() => _PointSheetState();
+Set<String>? _dimIds(CheckoutDelivery delivery, SavedPoint? point) {
+  if (delivery.code != 'omni') return null;
+  final ids = point?.availableIds ?? const <String>[];
+  if (ids.isEmpty) return null;
+  return ids.toSet();
 }
 
-class _PointSheetState extends State<_PointSheet> {
-  List<PickupSpot>? _spots;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    setState(() {
-      _spots = null;
-      _error = null;
-    });
-    try {
-      final spots = await widget.load();
-      if (!mounted) return;
-      setState(() => _spots = spots);
-    } on Object catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _error = error is ApiException ? error.message : AppText.requestFailed;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final spots = _spots;
-    final height = MediaQuery.sizeOf(context).height * 0.7;
-    return SizedBox(
-      height: height,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.s20),
-            child: Text(
-              AppText.choosePoint.toUpperCase(),
-              style: AppTextStyles.textMSemibold,
-            ),
-          ),
-          Expanded(
-            child: spots == null
-                ? _error == null
-                      ? const Center(child: AppLoader())
-                      : AppErrorState(message: _error!, onRetry: _load)
-                : spots.isEmpty
-                ? const Center(
-                    child: Text(AppText.noPoints, style: AppTextStyles.textM),
-                  )
-                : ListView.separated(
-                    itemCount: spots.length,
-                    separatorBuilder: (context, index) => const Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: AppColors.controlBorder,
-                    ),
-                    itemBuilder: (context, index) {
-                      final spot = spots[index];
-                      return GestureDetector(
-                        onTap: () => Navigator.of(context).pop(spot),
-                        behavior: HitTestBehavior.opaque,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.s20,
-                            vertical: AppSpacing.s16,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(spot.title.toUpperCase(), style: _mediumS),
-                              if (spot.address.isNotEmpty)
-                                Text(spot.address, style: AppTextStyles.textM),
-                              if (spot.hours != null)
-                                Text(
-                                  spot.hours!,
-                                  style: AppTextStyles.textM.copyWith(
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
+Color _metroPaint(String? raw) {
+  if (raw == null) return AppColors.textSecondary;
+  var hex = raw.replaceFirst('#', '');
+  if (hex.length == 6) hex = 'FF$hex';
+  final value = int.tryParse(hex, radix: 16);
+  if (value == null) return AppColors.textSecondary;
+  return Color(value);
 }
 
 void _open(BuildContext context, String title, String path) {
@@ -1564,4 +1570,8 @@ void _open(BuildContext context, String title, String path) {
 
 final _mediumS = AppTextStyles.textS.copyWith(
   fontVariations: const [FontVariation.weight(500)],
+);
+
+final _pointDetail = AppTextStyles.textM.copyWith(
+  color: AppColors.textSecondary,
 );

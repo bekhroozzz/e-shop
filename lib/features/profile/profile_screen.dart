@@ -12,6 +12,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_loader.dart';
+import '../../core/widgets/app_refresh.dart';
 import '../../web_pages.dart';
 import '../product/product_info.dart';
 import 'profile_controller.dart';
@@ -32,6 +33,7 @@ class ProfileScreen extends ConsumerWidget {
       child: SafeArea(
         bottom: false,
         child: cabinet.when(
+          skipLoadingOnReload: true,
           loading: () => const Column(
             children: [
               _Bar(AppText.cabinet),
@@ -58,6 +60,10 @@ class ProfileScreen extends ConsumerWidget {
             onWeb: (title, path) =>
                 context.push(profileWebLocation(title, path)),
             onRoute: context.push,
+            onRefresh: () => refreshPage(
+              ref,
+              () => ref.refresh(cabinetProvider.future).then((_) {}),
+            ),
             onExternal: (uri) {
               launchUrl(uri, mode: LaunchMode.externalApplication);
             },
@@ -78,6 +84,7 @@ class ProfileView extends StatelessWidget {
     required this.onLogout,
     required this.onWeb,
     required this.onRoute,
+    required this.onRefresh,
     required this.onExternal,
   });
 
@@ -88,6 +95,7 @@ class ProfileView extends StatelessWidget {
   final VoidCallback onLogout;
   final void Function(String title, String path) onWeb;
   final ValueChanged<String> onRoute;
+  final Future<void> Function() onRefresh;
   final ValueChanged<Uri> onExternal;
 
   @override
@@ -99,122 +107,134 @@ class ProfileView extends StatelessWidget {
       children: [
         _Bar(cabinet?.name ?? AppText.cabinet),
         Expanded(
-          child: ListView(
-            padding: EdgeInsets.only(
-              bottom: AppSpacing.tabBarHeight + inset + AppSpacing.s16,
-            ),
-            children: [
-              _Hero(
-                loyalty: cabinet?.loyalty,
-                onJoin: signedIn ? () => onRoute('/loyalty') : onSignIn,
+          child: AppRefresh(
+            onRefresh: onRefresh,
+            child: ListView(
+              physics: appRefreshPhysics,
+              padding: EdgeInsets.only(
+                bottom: AppSpacing.tabBarHeight + inset + AppSpacing.s16,
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.s20,
-                  AppSpacing.s16,
-                  AppSpacing.s20,
-                  AppSpacing.s16,
+              children: [
+                _Hero(
+                  loyalty: cabinet?.loyalty,
+                  onJoin: signedIn ? () => onRoute('/loyalty') : onSignIn,
                 ),
-                child: Column(
-                  children: [
-                    _Section(
-                      rows: [
-                        _Row(profilePin, cityName, onTap: onCity),
-                        if (signedIn) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.s20,
+                    AppSpacing.s16,
+                    AppSpacing.s20,
+                    AppSpacing.s16,
+                  ),
+                  child: Column(
+                    children: [
+                      _Section(
+                        rows: [
+                          _Row(profilePin, cityName, onTap: onCity),
+                          if (signedIn) ...[
+                            _Row(
+                              profileUser,
+                              AppText.personalData,
+                              route: '/personal',
+                            ),
+                            _Row(
+                              profileOrders,
+                              AppText.myOrders,
+                              route: '/orders',
+                            ),
+                            _Row(
+                              profileNotification,
+                              AppText.notifications,
+                              route: '/notifications',
+                            ),
+                            _Row(
+                              profileBonus,
+                              AppText.loyaltyTerms,
+                              webTitle: AppText.loyaltyTerms,
+                            ),
+                            _Row(
+                              profileMail,
+                              AppText.mailing,
+                              route: '/mailing',
+                            ),
+                            _Row(profileCard, AppText.myCard, route: '/card'),
+                          ],
                           _Row(
-                            profileUser,
-                            AppText.personalData,
-                            route: '/personal',
+                            profileStore,
+                            AppText.shops,
+                            webTitle: AppText.shops,
                           ),
-                          _Row(
-                            profileOrders,
-                            AppText.myOrders,
-                            route: '/orders',
-                          ),
-                          _Row(
-                            profileNotification,
-                            AppText.notifications,
-                            route: '/notifications',
-                          ),
-                          _Row(
-                            profileBonus,
-                            AppText.loyaltyTerms,
-                            webTitle: AppText.loyaltyTerms,
-                          ),
-                          _Row(profileMail, AppText.mailing, route: '/mailing'),
-                          _Row(profileCard, AppText.myCard, route: '/card'),
                         ],
-                        _Row(
-                          profileStore,
-                          AppText.shops,
-                          webTitle: AppText.shops,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.s16),
-                    _Section(
-                      title: AppText.helpSection,
-                      rows: [
-                        _Row(
-                          profileDelivery,
-                          AppText.deliveryAndPayment,
-                          webTitle: AppText.paymentAndDelivery,
-                        ),
-                        _Row(
-                          profileReturn,
-                          AppText.exchange,
-                          webTitle: AppText.exchange,
-                        ),
-                        _Row(profileCare, AppText.care, webTitle: AppText.care),
-                        _Row(
-                          profileBrand,
-                          AppText.aboutCompany,
-                          webTitle: AppText.brand,
-                        ),
-                        _Row(
-                          profileDoc,
-                          AppText.giftCardRules,
-                          webTitle: AppText.giftCardRules,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.s16),
-                    _Section(
-                      title: AppText.contactsSection,
-                      rows: [
-                        _Row(
-                          profileTelegram,
-                          signedIn ? AppText.telegramShort : AppText.telegram,
-                          chevron: false,
-                        ),
-                        _Row(
-                          profilePhone,
-                          AppText.callPhone,
-                          external: Uri.parse(supportPhone),
-                          chevron: false,
-                        ),
-                        _Row(
-                          profileMail,
-                          AppText.writeMail,
-                          external: Uri.parse(supportMail),
-                          chevron: false,
-                        ),
-                      ],
-                    ),
-                    if (signedIn) const SizedBox(height: AppSpacing.s16),
-                    if (signedIn)
-                      AppButton(
-                        label: AppText.logout,
-                        view: AppButtonView.secondary,
-                        small: true,
-                        expand: true,
-                        icon: SvgPicture.asset(profileLogout),
-                        onPressed: onLogout,
                       ),
-                  ],
+                      const SizedBox(height: AppSpacing.s16),
+                      _Section(
+                        title: AppText.helpSection,
+                        rows: [
+                          _Row(
+                            profileDelivery,
+                            AppText.deliveryAndPayment,
+                            webTitle: AppText.paymentAndDelivery,
+                          ),
+                          _Row(
+                            profileReturn,
+                            AppText.exchange,
+                            webTitle: AppText.exchange,
+                          ),
+                          _Row(
+                            profileCare,
+                            AppText.care,
+                            webTitle: AppText.care,
+                          ),
+                          _Row(
+                            profileBrand,
+                            AppText.aboutCompany,
+                            webTitle: AppText.brand,
+                          ),
+                          _Row(
+                            profileDoc,
+                            AppText.giftCardRules,
+                            webTitle: AppText.giftCardRules,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.s16),
+                      _Section(
+                        title: AppText.contactsSection,
+                        rows: [
+                          _Row(
+                            profileTelegram,
+                            signedIn ? AppText.telegramShort : AppText.telegram,
+                            chevron: false,
+                          ),
+                          _Row(
+                            profilePhone,
+                            AppText.callPhone,
+                            external: Uri.parse(supportPhone),
+                            chevron: false,
+                          ),
+                          _Row(
+                            profileMail,
+                            AppText.writeMail,
+                            external: Uri.parse(supportMail),
+                            chevron: false,
+                          ),
+                        ],
+                      ),
+                      if (signedIn) const SizedBox(height: AppSpacing.s16),
+                      if (signedIn)
+                        AppButton(
+                          label: AppText.logout,
+                          view: AppButtonView.secondary,
+                          small: true,
+                          expand: true,
+                          icon: SvgPicture.asset(profileLogout),
+                          onPressed: onLogout,
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ],

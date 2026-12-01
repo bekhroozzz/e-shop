@@ -23,6 +23,7 @@ import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_error_state.dart';
 import '../../../core/widgets/app_loader.dart';
+import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/home_header.dart';
 import '../../../core/widgets/product_card.dart';
 import '../../../web_pages.dart';
@@ -110,6 +111,25 @@ class _HomePagerState extends ConsumerState<_HomePager>
 
   void _keep(MainPageSlide slide) {
     _ready[slide.page] = Future.value(slide);
+  }
+
+  Future<void> _reload() async {
+    final page = _current.page;
+    final fresh = ref.read(homeLoaderProvider)(page);
+    await refreshShared(ref);
+    try {
+      final slide = await fresh;
+      if (!mounted || _current.page != page) return;
+      setState(() {
+        _current = slide;
+        _leaving = null;
+      });
+      _ready.clear();
+      _keep(slide);
+      _warm(slide);
+    } on Exception {
+      // The visible slide stays.
+    }
   }
 
   /// Previous first, then next. Both start immediately and are reused on tap.
@@ -207,6 +227,7 @@ class _HomePagerState extends ConsumerState<_HomePager>
           parallax: shift.parallax * width,
           onPrevious: () => _go(-1),
           onNext: () => _go(1),
+          onRefresh: _reload,
         ),
       ),
     );
@@ -219,34 +240,40 @@ class _SlideBody extends StatelessWidget {
     required this.parallax,
     required this.onPrevious,
     required this.onNext,
+    required this.onRefresh,
   });
 
   final MainPageSlide slide;
   final double parallax;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
+  final Future<void> Function() onRefresh;
 
   @override
   Widget build(BuildContext context) {
     final blocks = slide.blocks ?? const <MainPageSlideBlocksItem>[];
     final safe = MediaQuery.paddingOf(context).bottom;
     final nav = safe > 0 ? safe : AppSpacing.tabBarBottom;
-    return ListView(
-      padding: EdgeInsets.only(
-        bottom: AppSpacing.tabBarHeight + nav + AppSpacing.s16,
+    return AppRefresh(
+      onRefresh: onRefresh,
+      child: ListView(
+        physics: appRefreshPhysics,
+        padding: EdgeInsets.only(
+          bottom: AppSpacing.tabBarHeight + nav + AppSpacing.s16,
+        ),
+        children: [
+          for (var i = 0; i < blocks.length; i++)
+            _Block(
+              block: blocks[i],
+              hero: i == 0,
+              parallax: i == 0 ? parallax : 0,
+              previous: slide.previous.name,
+              next: slide.next.name,
+              onPrevious: onPrevious,
+              onNext: onNext,
+            ),
+        ],
       ),
-      children: [
-        for (var i = 0; i < blocks.length; i++)
-          _Block(
-            block: blocks[i],
-            hero: i == 0,
-            parallax: i == 0 ? parallax : 0,
-            previous: slide.previous.name,
-            next: slide.next.name,
-            onPrevious: onPrevious,
-            onNext: onNext,
-          ),
-      ],
     );
   }
 }

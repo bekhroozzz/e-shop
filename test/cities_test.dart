@@ -1,4 +1,6 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:idol/core/api/api_client.dart';
 import 'package:idol/features/product/product_info.dart';
 
 void main() {
@@ -39,5 +41,42 @@ void main() {
     expect(citySearchQuery('мо'), isNull);
     expect(citySearchQuery('  аб '), isNull);
     expect(citySearchQuery('Моск'), 'Моск');
+  });
+
+  test('no saved city stays Moscow', () async {
+    final session = ApiSession.memory();
+    await session.restoreCity();
+    expect(session.locationId, 216);
+    expect(session.locationName, 'Москва и область');
+    expect(session.locationChosen, isFalse);
+  });
+
+  test('a chosen city is still there on the next launch', () async {
+    final session = ApiSession.memory();
+    final container = ProviderContainer(
+      overrides: [apiSessionProvider.overrideWithValue(session)],
+    );
+    addTearDown(container.dispose);
+
+    container
+        .read(cityProvider.notifier)
+        .select(id: 136, name: 'Истра', fias: 'istra');
+    expect(container.read(cityProvider).name, 'Истра');
+
+    session.locationId = 216;
+    session.locationName = 'Москва и область';
+    session.locationFiasId = null;
+    session.locationChosen = false;
+    await session.restoreCity();
+
+    final next = ProviderContainer(
+      overrides: [apiSessionProvider.overrideWithValue(session)],
+    );
+    addTearDown(next.dispose);
+    final city = next.read(cityProvider);
+    expect(city.id, 136);
+    expect(city.name, 'Истра');
+    expect(city.fias, 'istra');
+    expect(city.chosen, isTrue);
   });
 }

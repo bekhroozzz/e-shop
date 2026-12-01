@@ -1,10 +1,20 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:idol/core/api/api_client.dart';
+import 'package:idol/core/api/api_error.dart';
 import 'package:idol/core/theme/app_theme.dart';
 import 'package:idol/features/checkout/checkout.dart';
 import 'package:idol/features/checkout/checkout_controller.dart';
 import 'package:idol/features/checkout/checkout_screen.dart';
+import 'package:idol/features/checkout/pickup_map_screen.dart';
+import 'package:idol/features/checkout/pickup_points.dart';
 import 'package:idol/web_pages.dart';
+import 'package:yandex_mapkit/yandex_mapkit.dart';
 
 void main() {
   test('reads the live cart shape, including offer maps', () {
@@ -251,6 +261,20 @@ void main() {
     expect(missing, 'pickup_sf');
   });
 
+  test('the point button follows the delivery', () {
+    expect(pointButtonLabel('omni', chosen: false), AppText.chooseStore);
+    expect(pointButtonLabel('omni', chosen: true), AppText.otherStore);
+    expect(pointButtonLabel('pickup', chosen: false), AppText.choosePoint);
+    expect(pointButtonLabel('pickup', chosen: true), AppText.otherPoint);
+  });
+
+  testWidgets('the point button spins while the cart reloads', (tester) async {
+    await tester.pumpWidget(_app(_filled(refreshing: true)));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsNWidgets(2));
+    expect(find.text(AppText.choosePoint.toUpperCase()), findsNothing);
+  });
+
   testWidgets('the error sits under the point button', (tester) async {
     await tester.pumpWidget(_app(_filled(showError: true)));
     expect(find.text(AppText.pickupRequired), findsOneWidget);
@@ -267,6 +291,469 @@ void main() {
     await tester.pumpWidget(_app(_filled(), textScale: 1.3));
     await tester.pump();
     expect(tester.takeException(), isNull);
+  });
+
+  test('a store with more stock is listed first', () {
+    const items = [PickupStockItem('43525', ''), PickupStockItem('9', '')];
+    final groups = readPickupGroups(
+      _stores,
+      items: items,
+      store: true,
+      shipmentCode: 'omni',
+    );
+    final places = byStock(
+      visiblePlaces(groups, fittingOnly: false, brands: const {}),
+    );
+    expect(places.first.name, 'Афимолл');
+    expect(places.first.availability, 'Доступно 1 товар из 2');
+    expect(places.last.shipmentCode, 'omni2');
+    expect(places.last.products.last.available, isFalse);
+    expect(numberMarkers(places.length), isFalse);
+    expect(numberMarkers(41), isTrue);
+    expect(searchPlaces(places, 'салар').single.name, 'Саларис');
+  });
+
+  test('fitting keeps carriers that allow it, including points without their own services', () {
+    final groups = readPickupGroups([
+      {
+        'tkName': 'CDEK',
+        'services': ['fitting'],
+        'pickupPoints': [
+          {'id': 'a', 'name': 'Постамат', 'latitude': 1, 'longitude': 2},
+        ],
+      },
+      {
+        'tkName': 'BOX',
+        'services': ['partialDelivery'],
+        'pickupPoints': [
+          {'id': 'b', 'name': 'Склад', 'latitude': 1, 'longitude': 2},
+        ],
+      },
+    ], shipmentCode: 'pickup_sf');
+    final fitted = visiblePlaces(groups, fittingOnly: true, brands: const {});
+    expect(fitted.single.id, 'a');
+    expect(fitted.single.shipmentCode, 'pickup_sf');
+    expect(kmLabel(6.8), '6,8 км');
+    expect(kmLabel(0), isNull);
+    final piled = readPickupGroups([
+      {
+        'tkName': 'CDEK',
+        'services': <String>[],
+        'pickupPoints': [
+          {'id': 'a', 'name': 'A', 'latitude': 55.75, 'longitude': 37.62},
+          {'id': 'b', 'name': 'B', 'latitude': 55.75, 'longitude': 37.62},
+          {'id': 'c', 'name': 'C', 'latitude': 55.76, 'longitude': 37.64},
+        ],
+      },
+    ]);
+    final spots = piled.single.places;
+    expect(sameSpot(spots.take(2).toList()), isTrue);
+    expect(sameSpot(spots), isFalse);
+    expect(markerAsset('cdek'), 'assets/icons/map/marker-cdek.png');
+    expect(markerAsset('omni'), 'assets/icons/map/marker.png');
+  });
+
+  test('a store that only has later stock is sent as omni2', () {
+    final data = readCheckout(_live);
+    const draft = CheckoutDraft(
+      deliveryCode: 'omni',
+      points: {'omni2': '000004063'},
+      warehouses: {'omni2': 'ID0000002'},
+    );
+    final body = checkoutRequest(
+      promoCode: '',
+      deliveryCode: draft.deliveryCode,
+      shipments: outgoingShipments(draft, data),
+      points: draft.points,
+      warehouses: draft.warehouses,
+    );
+    expect((body['delivery']! as Map)['shipments'], [
+      {'shipmentCode': 'omni'},
+      {
+        'shipmentCode': 'omni2',
+        'pickupPointId': '000004063',
+        'dispatchWarehouse': 'ID0000002',
+      },
+    ]);
+    expect(
+      firstMissing(data, const CheckoutDraft(deliveryCode: 'omni')),
+      'omni',
+    );
+    expect(firstMissing(data, draft), isNull);
+  });
+
+  test('a new store replaces the previous one even as omni2', () {
+    const atrium = SavedPoint(
+      id: '000004077',
+      shipmentCode: 'omni',
+      deliveryCode: 'omni',
+      title: 'Атриум',
+      address: 'Земляной Вал',
+    );
+    const salaris = SavedPoint(
+      id: '000004069',
+      shipmentCode: 'omni2',
+      deliveryCode: 'omni',
+      title: 'Саларис',
+      address: 'Киевское шоссе',
+    );
+    final saved = rememberPoint([atrium], salaris, shareStore: true);
+    final points = rememberChoice(
+      const {'omni': '000004077'},
+      salaris,
+      salaris.id,
+      shareStore: true,
+    );
+    expect(saved.single.title, 'Саларис');
+    expect(points, {'omni2': '000004069'});
+    final shown = selectedPoint(
+      saved,
+      CheckoutDraft(deliveryCode: 'omni', points: points),
+      'omni',
+      'omni',
+      shareStore: true,
+    );
+    expect(shown?.id, '000004069');
+
+    const firstParcel = SavedPoint(
+      id: 'a',
+      shipmentCode: 'pickup_sf',
+      deliveryCode: 'pickup',
+      title: 'Первый',
+      address: '',
+    );
+    const secondParcel = SavedPoint(
+      id: 'b',
+      shipmentCode: 'pickup_sfs',
+      deliveryCode: 'pickup',
+      title: 'Второй',
+      address: '',
+    );
+    expect(
+      rememberPoint([firstParcel], secondParcel, shareStore: false),
+      hasLength(2),
+    );
+  });
+
+  test('requested omni stays when the cart still marks pickup', () {
+    final data = readCheckout(_live);
+    final asked = adoptDraft(
+      const CheckoutDraft(deliveryCode: 'omni'),
+      _asPickup(data),
+    );
+    expect(asked.deliveryCode, 'omni');
+  });
+
+  test('the cart sends the chosen point and the other shipment', () {
+    const delivery = CheckoutDelivery(
+      name: 'Пункт выдачи',
+      id: 7,
+      code: 'pickup',
+      price: 300,
+      selected: false,
+      shipments: [
+        CheckoutShipment(code: 'pickup_sf', name: '', offers: {'1': 1}),
+        CheckoutShipment(code: 'pickup_sfs', name: '', offers: {'1': 1}),
+      ],
+    );
+    final data = _data(deliveries: const [delivery]);
+    const draft = CheckoutDraft(
+      deliveryCode: 'pickup',
+      paymentCode: 'sber_sbp',
+      points: {'pickup_sf': 'cdek-SPB61'},
+      warehouses: {'pickup_sf': 'ID0000002'},
+    );
+    expect(
+      checkoutRequest(
+        promoCode: '',
+        deliveryCode: draft.deliveryCode,
+        shipments: outgoingShipments(draft, data),
+        points: draft.points,
+        warehouses: draft.warehouses,
+        paymentCode: draft.paymentCode,
+      ),
+      {
+        'promotions': {'myCard': 'false', 'promoCode': '', 'loyalty': 'false'},
+        'delivery': {
+          'deliveryCode': 'pickup',
+          'shipments': [
+            {
+              'dispatchWarehouse': 'ID0000002',
+              'shipmentCode': 'pickup_sf',
+              'pickupPointId': 'cdek-SPB61',
+            },
+            {'shipmentCode': 'pickup_sfs'},
+          ],
+        },
+        'payment': {'paymentCode': 'sber_sbp'},
+      },
+    );
+  });
+
+  test('pickup detail is the checkout card and the warehouse', () {
+    final detail = readPickupDetail({
+      'name': 'Пункт выдачи «CDEK»',
+      'id': 'cdek-SPB61',
+      'address': 'ул. Караваевская, 28к1',
+      'metro': '',
+      'workTime': 'ПН-ПТ – c 10:00 до 21:00',
+      'payAttentionText':
+          'Для получения товара необходимо предоставить паспорт',
+      'additionalInfo': {
+        'dispatchWarehouse': 'ID0000002',
+        'deliveryRules': 'с примеркой, бесплатная доставка от 1 ₽',
+      },
+    });
+    expect(detail?.warehouse, 'ID0000002');
+    expect(detail?.metro, isNull);
+    const picked = SavedPoint(
+      id: 'cdek-SPB61',
+      shipmentCode: 'pickup_sf',
+      deliveryCode: 'pickup',
+      title: 'CDEK',
+      address: '',
+    );
+    final shown = pointWithDetail(picked, detail!);
+    expect(shown.title, 'Пункт выдачи «CDEK»');
+    expect(shown.hours, 'ПН-ПТ – c 10:00 до 21:00');
+    expect(shown.note, 'с примеркой, бесплатная доставка от 1 ₽');
+    expect(shown.attention, contains('паспорт'));
+    expect(shown.dispatchWarehouse, 'ID0000002');
+
+    final place = readPickupGroups([
+      {
+        'tkName': 'CDEK',
+        'services': ['fitting'],
+        'pickupPoints': [
+          {
+            'id': 'cdek-SPB61',
+            'name': 'CDEK',
+            'additionalInfo': {'dispatchWarehouse': 'ID0000002'},
+          },
+        ],
+      },
+    ], shipmentCode: 'pickup_sf').single.places.single;
+    expect(place.warehouse, 'ID0000002');
+    expect(place.fitting, isTrue);
+    expect(place.shipmentCode, 'pickup_sf');
+  });
+
+  testWidgets(
+    'the list selects the fuller store and search only moves the map',
+    (tester) async {
+      PickupPlace? picked;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                picked = await Navigator.of(context).push<PickupPlace>(
+                  MaterialPageRoute(
+                    builder: (context) => PickupMapPage(
+                      store: true,
+                      showMap: false,
+                      load: () async => readPickupGroups(
+                        _stores,
+                        items: const [PickupStockItem('43525', '')],
+                        store: true,
+                        shipmentCode: 'omni',
+                      ),
+                    ),
+                  ),
+                );
+              },
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byKey(const Key('pickup-search')), 'Салар');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('suggest-000004069')));
+      await tester.pump();
+      expect(find.byKey(const Key('pickup-select')), findsOneWidget);
+      expect(picked, isNull);
+
+      await tester.tap(find.byKey(const Key('pane-список')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('place-000004077')));
+      await tester.pumpAndSettle();
+      expect(picked?.id, '000004077');
+    },
+  );
+
+  testWidgets('a pickup list keeps the same fields with fitting on', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PickupMapPage(
+          store: false,
+          showMap: false,
+          origin: const Point(latitude: 1.05, longitude: 2),
+          load: () async => readPickupGroups([
+            {
+              'tkName': 'CDEK',
+              'services': ['fitting'],
+              'pickupPoints': [
+                {
+                  'id': 'cdek-1',
+                  'name': 'CDEK Постамат | длинное имя',
+                  'address': 'ш. Петергофское, 98',
+                  'workTime': 'Ежедневно: с 00:00 до 23:59',
+                  'latitude': 1,
+                  'longitude': 2,
+                  'additionalInfo': {
+                    'payments': 'на сайте, при получении картой',
+                    'metro': 'Киевская',
+                    'metroColor': '#008000',
+                  },
+                },
+              ],
+            },
+          ], shipmentCode: 'pickup_sf'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pane-список')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ПУНКТ ВЫДАЧИ «CDEK»'), findsOneWidget);
+    expect(find.text('Киевская'), findsOneWidget);
+    expect(find.text('ш. Петергофское, 98'), findsOneWidget);
+    expect(find.text('Ежедневно: с 00:00 до 23:59'), findsOneWidget);
+    expect(
+      find.textContaining('на сайте, при получении картой'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('CDEK Постамат'), findsNothing);
+    expect(find.text(kmLabel(kmBetween(1.05, 2, 1, 2))!), findsOneWidget);
+  });
+
+  test('hours and payment come from additionalInfo when the point omits them', () {
+    final groups = readPickupGroups([
+      {
+        'tkName': 'CDEK',
+        'services': ['fitting'],
+        'pickupPoints': [
+          {
+            'name': 'CDEK Постамат | Россия, Санкт-Петербург, Санкт-Петербург, ш. Петергофское, 98',
+            'deliveryService': 'fulfillment',
+            'id': 'cdek-SPB405',
+            'latitude': 59.851666,
+            'longitude': 30.093589,
+            'address':
+                'Россия, Санкт-Петербург, Санкт-Петербург, ш. Петергофское, 98',
+            'tkName': 'cdek',
+            'services': null,
+            'additionalInfo': {
+              'payments': 'на сайте, при получении картой',
+              'workTime': 'Ежедневно: с 00:00 до 23:59',
+              'storeDays': '3 дней',
+            },
+          },
+        ],
+      },
+    ], shipmentCode: 'pickup_sf');
+    final place = visiblePlaces(
+      groups,
+      fittingOnly: true,
+      brands: const {},
+    ).single;
+    expect(place.slotTitle(store: false), 'Пункт выдачи «CDEK»');
+    expect(
+      place.address,
+      'Россия, Санкт-Петербург, Санкт-Петербург, ш. Петергофское, 98',
+    );
+    expect(place.hours, 'Ежедневно: с 00:00 до 23:59');
+    expect(place.payments, 'на сайте, при получении картой');
+    expect(place.metro, isNull);
+  });
+
+  test('a shipment list is requested once until the city changes', () async {
+    final api = _CheckoutApi();
+    final container = _checkoutContainer(api);
+    addTearDown(container.dispose);
+    final checkout = await _checkout(container);
+
+    await checkout.loadPoints(7, 'pickup_sf', items: const [], store: false);
+    await checkout.loadPoints(7, 'pickup_sf', items: const [], store: false);
+    expect(api.pointCalls, 1);
+
+    await checkout.loadPoints(8, 'omni', items: const [], store: true);
+    expect(api.pointCalls, 2);
+
+    container.read(cityProvider.notifier).select(id: 10, name: 'Казань');
+    await checkout.loadPoints(7, 'pickup_sf', items: const [], store: false);
+    expect(api.pointCalls, 3);
+  });
+
+  test('a failed shipment list can be requested again', () async {
+    final api = _CheckoutApi()..failPoints = true;
+    final container = _checkoutContainer(api);
+    addTearDown(container.dispose);
+    final checkout = await _checkout(container);
+
+    await expectLater(
+      checkout.loadPoints(7, 'pickup_sf', items: const [], store: false),
+      throwsA(isA<ApiException>()),
+    );
+    expect(api.pointCalls, 1);
+
+    api.failPoints = false;
+    final groups = await checkout.loadPoints(
+      7,
+      'pickup_sf',
+      items: const [],
+      store: false,
+    );
+    expect(groups, isNotEmpty);
+    expect(api.pointCalls, 2);
+  });
+
+  test(
+    'the next checkout does not restore a pickup cleared on leave',
+    () async {
+      final store = CheckoutStore.memory();
+      const point = SavedPoint(
+        id: 'point-1',
+        shipmentCode: 'pickup_sf',
+        deliveryCode: 'pickup',
+        title: 'ПВЗ',
+        address: 'ул. 1',
+      );
+      await store.write([point]);
+      final api = _CheckoutApi();
+      final first = _checkoutContainer(api, store: store);
+      final checkout = await _checkout(first);
+      expect(checkout.state.requireValue.draft.points['pickup_sf'], 'point-1');
+      first.dispose();
+
+      await store.write(const []);
+      final second = _checkoutContainer(api, store: store);
+      addTearDown(second.dispose);
+      final again = await _checkout(second);
+      expect(again.state.requireValue.draft.points, isEmpty);
+      expect(again.state.requireValue.draft.deliveryCode, isNull);
+    },
+  );
+
+  test('leaving checkout drops shipment lists', () async {
+    final api = _CheckoutApi();
+    final first = _checkoutContainer(api);
+    final checkout = await _checkout(first);
+    await checkout.loadPoints(7, 'pickup_sf', items: const [], store: false);
+    first.dispose();
+
+    final second = _checkoutContainer(api);
+    addTearDown(second.dispose);
+    final again = await _checkout(second);
+    await again.loadPoints(7, 'pickup_sf', items: const [], store: false);
+    expect(api.pointCalls, 2);
   });
 }
 
@@ -303,6 +790,7 @@ CheckoutState _filled({
   String size = 'XS',
   String? cardId,
   bool showError = false,
+  bool refreshing = false,
 }) {
   return CheckoutState(
     data: _data(
@@ -358,6 +846,7 @@ CheckoutState _filled({
       cardId: cardId,
     ),
     showPickupError: showError,
+    refreshing: refreshing,
   );
 }
 
@@ -464,6 +953,55 @@ CheckoutData _asPickup(CheckoutData data) {
     loyaltyToAdd: data.loyaltyToAdd,
   );
 }
+
+const _stores = [
+  {
+    'tkName': 'omni',
+    'services': <String>[],
+    'pickupPoints': [
+      {
+        'name': 'Атриум',
+        'id': '000004066',
+        'latitude': 55.75,
+        'longitude': 37.65,
+        'address': 'Земляной Вал',
+        'workTime': 'Ежедневно: с 10:00 до 23:00',
+        'availableOffers': {
+          'omni': {'43525': 1},
+        },
+        'productStocks': {'43525': 2},
+        'additionalInfo': {'metro': 'Курская', 'metroColor': '#4169E1'},
+      },
+      {
+        'name': 'Афимолл',
+        'id': '000004077',
+        'latitude': 55.74,
+        'longitude': 37.53,
+        'address': 'Пресненская наб.',
+        'availableOffers': {
+          'omni': {'43525': 1},
+        },
+        'productStocks': {'43525': 3},
+        'additionalInfo': {'metro': 'Деловой центр'},
+      },
+      {
+        'name': 'Саларис',
+        'id': '000004069',
+        'latitude': 55.62,
+        'longitude': 37.42,
+        'address': 'Киевское шоссе',
+        'availableOffers': {
+          'omni2': {'43525': 1},
+        },
+        'productStocks': null,
+        'additionalInfo': {
+          'dateFromFormatted': '2026-12-08',
+          'payments': 'на сайте',
+        },
+      },
+    ],
+  },
+];
 
 const _live = {
   'cityName': 'Москва и область',
@@ -581,3 +1119,75 @@ const _live = {
   'totalDiscount': 1498,
   'totalProducts': 2,
 };
+
+ProviderContainer _checkoutContainer(_CheckoutApi api, {CheckoutStore? store}) {
+  final session = ApiSession.memory();
+  final dio = buildDio(session, baseUrl: 'https://example.test');
+  dio.httpClientAdapter = api;
+  return ProviderContainer(
+    overrides: [
+      apiSessionProvider.overrideWithValue(session),
+      dioProvider.overrideWithValue(dio),
+      checkoutStoreProvider.overrideWithValue(store ?? CheckoutStore.memory()),
+    ],
+  );
+}
+
+Future<CheckoutController> _checkout(ProviderContainer container) async {
+  // The screen watches checkout. A bare read lets autoDispose drop the lists.
+  container.listen(checkoutProvider, (_, _) {});
+  await container.read(checkoutProvider.future);
+  return container.read(checkoutProvider.notifier);
+}
+
+class _CheckoutApi implements HttpClientAdapter {
+  var pointCalls = 0;
+  var failPoints = false;
+
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final path = options.uri.path;
+    if (path == '/api/fuser') {
+      return _json({'token': 'fuser', 'success': true});
+    }
+    if (path == '/api/cart') {
+      return _json({
+        'cityName': 'Москва',
+        'basket': {'products': <Object>[], 'cantBuyProducts': <Object>[]},
+        'deliveries': <Object>[],
+        'payments': <Object>[],
+      });
+    }
+    if (path.startsWith('/api/delivery/pickup-points/')) {
+      pointCalls++;
+      if (failPoints) return _json({'message': 'no'}, 500);
+      return _json([
+        {
+          'tkName': '5post',
+          'services': <String>[],
+          'pickupPoints': [
+            {'id': '42', 'name': 'ПВЗ', 'address': 'ул. 1'},
+          ],
+        },
+      ]);
+    }
+    return _json({'message': 'no'}, 500);
+  }
+
+  ResponseBody _json(Object body, [int status = 200]) {
+    return ResponseBody.fromString(
+      jsonEncode(body),
+      status,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+}

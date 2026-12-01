@@ -45,6 +45,21 @@ void main() {
     expect(await session.readFuser(), 'fuser');
   });
 
+  test('the first token and logout notify their own listeners', () async {
+    final session = ApiSession.memory();
+    var logins = 0;
+    var logouts = 0;
+    session.whenAuthorized(() async => logins++);
+    session.whenLoggedOut(() async => logouts++);
+
+    await session.writeJwt('access');
+    await session.writeJwt('refreshed');
+    await session.clearSession();
+
+    expect(logins, 1);
+    expect(logouts, 1);
+  });
+
   test('logout posts /api/token/clear and drops the local session', () async {
     final session = ApiSession.memory();
     final dio = buildDio(session, baseUrl: 'https://example.test');

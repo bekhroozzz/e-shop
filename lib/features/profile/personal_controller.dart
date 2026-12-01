@@ -143,6 +143,7 @@ class PersonalController extends Notifier<PersonalState> {
     final sizesFuture = _sizes();
     try {
       final user = await api.user.getCurrentUser();
+      await ref.read(apiSessionProvider).writeUser(user);
       final cards = await cardsFuture;
       final addresses = await addressesFuture;
       final sizes = await sizesFuture;
@@ -158,7 +159,12 @@ class PersonalController extends Notifier<PersonalState> {
       );
     } on DioException catch (error) {
       if (!ref.mounted) return;
-      state = PersonalState(error: authFailure(error).message);
+      final message = authFailure(error).message;
+      if (state.draft != null) {
+        state = state.copyWith(loading: false, error: message);
+        return;
+      }
+      state = PersonalState(error: message);
     }
   }
 
@@ -255,7 +261,12 @@ class PersonalController extends Notifier<PersonalState> {
           .read(dioProvider)
           .post<Object?>('/api/user/update', data: personalUpdateBody(draft));
       if (!ref.mounted) return;
-      final next = _draftFromUpdate(response.data) ?? draft;
+      final updated = _userFromUpdate(response.data);
+      if (updated != null) {
+        await ref.read(apiSessionProvider).writeUser(updated);
+      }
+      if (!ref.mounted) return;
+      final next = updated == null ? draft : draftFromUser(updated);
       state = state.copyWith(
         saving: false,
         draft: next,
@@ -308,12 +319,10 @@ class PersonalController extends Notifier<PersonalState> {
     state = state.copyWith(draft: change(draft), clearError: true);
   }
 
-  PersonalDraft? _draftFromUpdate(Object? data) {
+  UserResponse? _userFromUpdate(Object? data) {
     if (data is! Map) return null;
     try {
-      final user = SuccessUserResponse.fromJson(Map<String, Object?>.from(data))
-          .user;
-      return draftFromUser(user);
+      return SuccessUserResponse.fromJson(Map<String, Object?>.from(data)).user;
     } catch (_) {
       return null;
     }

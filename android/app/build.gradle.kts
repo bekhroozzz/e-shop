@@ -1,3 +1,23 @@
+val mapEnvFile = rootProject.file("../.env")
+
+fun dotenv(name: String): String {
+    val text = providers.fileContents(
+        rootProject.layout.projectDirectory.file("../.env"),
+    ).asText.orElse("").get()
+    val line = text.lineSequence().firstOrNull {
+        it.trim().startsWith("$name=")
+    } ?: return ""
+    return line.substringAfter("=").trim().trim('"').trim('\'')
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+}
+
+tasks.configureEach {
+    if (name.contains("BuildConfig")) {
+        inputs.file(mapEnvFile).optional()
+    }
+}
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -14,12 +34,18 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "ru.idol"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        minSdk = maxOf(flutter.minSdkVersion, 26)
+        val mapKey = dotenv("YANDEX_MAP_API_KEY")
+        buildConfigField("String", "YANDEX_MAP_API_KEY", "\"$mapKey\"")
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
@@ -49,4 +75,9 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    val mapkitVariant = (findProperty("yandexMapkit.variant") as String?) ?: "lite"
+    implementation("com.yandex.android:maps.mobile:4.39.1-$mapkitVariant")
 }

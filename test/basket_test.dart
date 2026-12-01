@@ -2,6 +2,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:idol/features/cart/basket.dart';
 
 void main() {
+  test('reads the small basket used by the navbar', () {
+    final basket = readSmallBasket({
+      'count': 12,
+      'productsIds': [7498, 2076],
+    });
+    expect(basket.count, 12);
+    expect(basket.productIds, [7498, 2076]);
+    expect(readSmallBasket(null).count, 0);
+  });
+
   test('reads the live basket shape', () {
     final basket = readBasket({
       'success': true,
