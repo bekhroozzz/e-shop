@@ -1072,6 +1072,18 @@ void main() {
     expect(api.pointCalls, 2);
   });
 
+  test('checkout starts with the promo code applied in the cart', () async {
+    final api = _CheckoutApi();
+    final container = _checkoutContainer(api);
+    addTearDown(container.dispose);
+    container.read(promoCodeProvider.notifier).set('tenn');
+    final checkout = await _checkout(container);
+
+    final first = jsonDecode(api.carts.first) as Map;
+    expect((first['promotions'] as Map)['promoCode'], 'tenn');
+    expect(checkout.state.requireValue.draft.promoCode, 'tenn');
+  });
+
   test('a city change drops the old points and the saved list', () async {
     final store = CheckoutStore.memory();
     await store.write(const [
@@ -1630,6 +1642,7 @@ Future<CheckoutController> _checkout(ProviderContainer container) async {
 class _CheckoutApi implements HttpClientAdapter {
   var pointCalls = 0;
   var failPoints = false;
+  final carts = <String>[];
 
   @override
   void close({bool force = false}) {}
@@ -1645,6 +1658,11 @@ class _CheckoutApi implements HttpClientAdapter {
       return _json({'token': 'fuser', 'success': true});
     }
     if (path == '/api/cart') {
+      carts.add(
+        options.data is String
+            ? options.data as String
+            : jsonEncode(options.data),
+      );
       return _json({
         'cityName': 'Москва',
         'basket': {'products': <Object>[], 'cantBuyProducts': <Object>[]},

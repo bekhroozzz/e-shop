@@ -41,6 +41,26 @@ class BasketSyncFlag extends Notifier<bool> {
   }
 }
 
+/// The server does not remember a promo code. Every basket and checkout
+/// request carries this one. Empty means none.
+final promoCodeProvider = NotifierProvider<PromoCode, String>(PromoCode.new);
+
+class PromoCode extends Notifier<String> {
+  @override
+  String build() => '';
+
+  void set(String code) {
+    state = code;
+  }
+}
+
+/// A rejected code must not go out with the next request.
+BasketView _readBasket(Ref ref, Object? data) {
+  final view = readBasket(data);
+  if (view.promoError != null) ref.read(promoCodeProvider.notifier).set('');
+  return view;
+}
+
 class SmallBasketController extends AsyncNotifier<SmallBasket> {
   var _token = 0;
 
@@ -86,12 +106,14 @@ class SmallBasketController extends AsyncNotifier<SmallBasket> {
   /// changes without `GET /api/basket/full`.
   Future<void> add(int productId) async {
     final dio = ref.read(dioProvider);
+    final code = ref.read(promoCodeProvider);
     try {
       final response = await dio.post<Object>(
         '/api/basket/add',
         data: {'productId': productId, 'quantity': 1},
+        queryParameters: {if (code.isNotEmpty) 'promoCode': code},
       );
-      final view = readBasket(response.data);
+      final view = _readBasket(ref, response.data);
       adopt(view);
       if (ref.read(basketProvider.exists)) {
         ref.read(basketProvider.notifier).replace(view);
@@ -217,6 +239,7 @@ class BasketController extends AsyncNotifier<BasketView> {
   }
 
   Future<void> applyPromo(String code) async {
+    ref.read(promoCodeProvider.notifier).set(code);
     _timer?.cancel();
     final items = _pending;
     _pending = {};
@@ -230,7 +253,7 @@ class BasketController extends AsyncNotifier<BasketView> {
           '/api/basket/sync',
           data: _syncBody(items, code),
         );
-        return readBasket(response.data);
+        return _readBasket(ref, response.data);
       });
     } finally {
       _sync(false);
@@ -282,7 +305,7 @@ class BasketController extends AsyncNotifier<BasketView> {
 
   Future<void> _flush(int generation) async {
     final items = _pending;
-    final promo = _base?.promoCode ?? state.value?.promoCode;
+    final promo = ref.read(promoCodeProvider);
     _pending = {};
     final dio = ref.read(dioProvider);
     _sync(true);
@@ -292,7 +315,7 @@ class BasketController extends AsyncNotifier<BasketView> {
         data: _syncBody(items, promo),
       );
       if (generation != _generation) return;
-      final next = adoptSelection(readBasket(response.data), state.value);
+      final next = adoptSelection(_readBasket(ref, response.data), state.value);
       _base = _pending.isEmpty ? null : next;
       _show(_pending.isEmpty ? next : applyEdits(next, _pending));
     } on DioException catch (error) {
@@ -328,8 +351,12 @@ class BasketController extends AsyncNotifier<BasketView> {
   Future<BasketView> _load() async {
     final dio = ref.read(dioProvider);
     try {
-      final response = await dio.get<Object>('/api/basket/full');
-      return readBasket(response.data);
+      final code = ref.read(promoCodeProvider);
+      final response = await dio.get<Object>(
+        '/api/basket/full',
+        queryParameters: {if (code.isNotEmpty) 'promoCode': code},
+      );
+      return _readBasket(ref, response.data);
     } on DioException catch (error) {
       throw apiFailure(error);
     }

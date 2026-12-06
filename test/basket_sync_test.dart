@@ -110,6 +110,34 @@ void main() {
     expect(api.syncs, hasLength(2));
     expect(done, isTrue);
   });
+
+  testWidgets('an applied promo code goes with every reload', (tester) async {
+    final api = _Api();
+    await tester.pumpWidget(await _cart(api));
+    await tester.pumpAndSettle();
+    expect(api.fulls.single, isEmpty);
+
+    _basket(tester).applyPromo('tenn');
+    await tester.pumpAndSettle();
+    _basket(tester).reload();
+    await tester.pumpAndSettle();
+
+    expect(api.fulls.last, {'promoCode': 'tenn'});
+  });
+
+  testWidgets('a rejected promo code is not sent again', (tester) async {
+    final api = _Api();
+    await tester.pumpWidget(await _cart(api));
+    await tester.pumpAndSettle();
+
+    _basket(tester).applyPromo('bad');
+    await tester.pumpAndSettle();
+    expect(_basket(tester).state.requireValue.promoError, isNotNull);
+    _basket(tester).reload();
+    await tester.pumpAndSettle();
+
+    expect(api.fulls.last, isEmpty);
+  });
 }
 
 BasketController _basket(WidgetTester tester) {
@@ -144,6 +172,7 @@ class _Api implements HttpClientAdapter {
 
   final Completer<void>? holdFirst;
   final syncs = <String>[];
+  final fulls = <Map<String, String>>[];
 
   @override
   void close({bool force = false}) {}
@@ -155,6 +184,7 @@ class _Api implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     final path = options.uri.path;
+    if (path == '/api/basket/full') fulls.add(options.uri.queryParameters);
     if (path == '/api/basket/full' || path == '/api/basket/small') {
       return _json(_basket(quantity: 1, sum: 100));
     }
@@ -168,6 +198,15 @@ class _Api implements HttpClientAdapter {
       if (hold != null && syncs.length == 1) await hold.future;
       final body = jsonDecode(syncs.last) as Map;
       final items = body['items'] as List;
+      if (items.isEmpty) {
+        return _json(
+          _basket(
+            quantity: 1,
+            sum: 100,
+            promoError: body['promoCode'] == 'bad' ? 'Не действителен' : null,
+          ),
+        );
+      }
       final quantity = (items.single as Map)['quantity'] as int;
       return _json(
         _basket(quantity: quantity, sum: syncs.length == 1 ? 350 : 400),
@@ -176,11 +215,16 @@ class _Api implements HttpClientAdapter {
     return _json({'message': 'no'}, 500);
   }
 
-  Map<String, Object?> _basket({required int quantity, required int sum}) {
+  Map<String, Object?> _basket({
+    required int quantity,
+    required int sum,
+    String? promoError,
+  }) {
     return {
       'success': true,
       'basket': {
         'sum': sum,
+        'promoError': promoError,
         'products': [
           {
             'basketId': 1,

@@ -8,6 +8,7 @@ import '../../app_config.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
 import '../../web_pages.dart';
+import '../cart/basket_controller.dart' show promoCodeProvider;
 import '../profile/personal_controller.dart';
 import 'checkout.dart';
 import 'courier.dart';
@@ -134,16 +135,15 @@ class CheckoutController extends AsyncNotifier<CheckoutState> {
     });
     final saved = await ref.read(checkoutStoreProvider).read();
     final draft = CheckoutDraft(
+      promoCode: ref.read(promoCodeProvider),
       deliveryCode: saved.isEmpty ? null : saved.first.deliveryCode,
       points: {for (final point in saved) point.shipmentCode: point.id},
       warehouses: _warehouses(saved),
     );
     final data = await _withProfile(await _fetch(draft, null));
-    return CheckoutState(
-      data: data,
-      draft: adoptDraft(draft, data),
-      saved: saved,
-    );
+    final next = adoptDraft(draft, data);
+    ref.read(promoCodeProvider.notifier).set(next.promoCode);
+    return CheckoutState(data: data, draft: next, saved: saved);
   }
 
   Future<void> selectDelivery(String code) async {
@@ -398,10 +398,12 @@ class CheckoutController extends AsyncNotifier<CheckoutState> {
     try {
       final data = await _withProfile(await _fetch(draft, previous?.data));
       if (!ref.mounted || ticket != _ticket) return;
+      final next = adoptDraft(draft, data);
+      ref.read(promoCodeProvider.notifier).set(next.promoCode);
       state = AsyncData(
         CheckoutState(
           data: data,
-          draft: adoptDraft(draft, data),
+          draft: next,
           saved: previous?.saved ?? const [],
         ),
       );

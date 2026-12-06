@@ -125,9 +125,11 @@ Future<void> _place(
 ) async {
   // ref is unsafe once the screen is gone, and the order may land after that.
   final basket = ref.read(smallBasketProvider.notifier);
+  final promo = ref.read(promoCodeProvider.notifier);
   final orders = await ref.read(checkoutProvider.notifier).place(body);
   if (orders.isEmpty) return;
   // The order exists now. Nothing below may skip the reload or the final page.
+  promo.set('');
   unawaited(basket.reload());
   if (!context.mounted) return;
   final payment = body['payment'];
