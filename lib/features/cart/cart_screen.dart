@@ -10,6 +10,7 @@ import '../../core/api/generated/catalog/models/linked_products.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_error_state.dart';
+import '../../core/widgets/app_image.dart';
 import '../../core/widgets/app_loader.dart';
 import '../../core/widgets/app_refresh.dart';
 import '../../core/widgets/app_tab_bar.dart';
@@ -94,9 +95,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     });
   }
 
-  /// Fresh favorites each time the wishlist tab is shown again.
-  /// Ids already on screen stay until that response arrives, and the
-  /// list follows them.
+  /// Fresh favorites and wishlist each time the wishlist tab is shown again.
+  /// What is already on screen stays until those responses arrive.
   void _onWishlistShown() {
     final live = _onScreen && _wishlist;
     if (live == _wishLive) return;
@@ -106,6 +106,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_onScreen || !_wishlist) return;
       ref.refresh(favoriteIdsProvider.future).ignore();
+      ref.refresh(wishlistProvider.future).ignore();
     });
   }
 
@@ -183,13 +184,6 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   }
 }
 
-Future<void> _refreshCart(WidgetRef ref) {
-  return Future.wait([
-    refreshShared(ref),
-    ref.read(basketProvider.notifier).reload(),
-  ]);
-}
-
 /// Space the floating pill occupies, plus the 16px gap on the checkout button.
 double _navInset(BuildContext context, bool hidden) {
   final safe = MediaQuery.paddingOf(context).bottom;
@@ -235,20 +229,20 @@ class _Basket extends ConsumerWidget {
             bottom: bottom,
             icon: 'assets/icons/tab_cart.svg',
             message: AppText.cartEmpty,
-            cart: true,
           );
         }
         final chosen = [
           for (final line in view.lines)
             if (line.selected) line,
         ].length;
-        final canCheckout = view.available.any((line) => line.selected);
+        final available = view.available;
+        final canCheckout = available.any((line) => line.selected);
         final syncing = ref.watch(basketSyncingProvider);
         return Column(
           children: [
             Expanded(
               child: AppRefresh(
-                onRefresh: () => _refreshCart(ref),
+                onRefresh: () => refreshShared(ref),
                 child: ListView(
                   physics: appRefreshPhysics,
                   padding: const EdgeInsets.only(bottom: AppSpacing.s16),
@@ -273,14 +267,14 @@ class _Basket extends ConsumerWidget {
                           ? null
                           : () => _moveSelected(ref, view),
                     ),
-                    for (var i = 0; i < view.available.length; i++)
+                    for (var i = 0; i < available.length; i++)
                       Padding(
                         padding: EdgeInsets.only(
-                          bottom: i == view.available.length - 1
+                          bottom: i == available.length - 1
                               ? AppSpacing.s40
                               : AppSpacing.s16,
                         ),
-                        child: _Line(line: view.available[i]),
+                        child: _Line(line: available[i]),
                       ),
                     if (view.unavailable.isNotEmpty) ...[
                       const Divider(
@@ -333,7 +327,11 @@ class _Basket extends ConsumerWidget {
                 label: AppText.goCheckout,
                 loading: syncing,
                 onPressed: canCheckout && !syncing
-                    ? () => openCheckout(context, ref.read(apiSessionProvider))
+                    ? () => openCheckout(
+                        context,
+                        ref.read(apiSessionProvider),
+                        flush: ref.read(basketProvider.notifier).flush,
+                      )
                     : null,
               ),
             ),
@@ -345,7 +343,13 @@ class _Basket extends ConsumerWidget {
 }
 
 /// A guest is sent through phone auth. Checkout opens only after a token.
-Future<void> openCheckout(BuildContext context, ApiSession session) async {
+/// [flush] sends cart edits still waiting, so checkout reads the same cart.
+Future<void> openCheckout(
+  BuildContext context,
+  ApiSession session, {
+  Future<void> Function()? flush,
+}) async {
+  await flush?.call();
   final jwt = await session.readJwt();
   if (!context.mounted) return;
   if (jwt == null || jwt.isEmpty) {
@@ -361,15 +365,15 @@ Future<void> _moveSelected(WidgetRef ref, BasketView view) async {
       if (line.selected) line,
   ];
   if (chosen.isEmpty) return;
+  final notifier = ref.read(basketProvider.notifier);
   try {
     await ref.read(favoriteIdsProvider.notifier).add([
       for (final line in chosen) line.productId,
     ]);
   } on ApiException catch (error) {
-    ref.read(basketProvider.notifier).note(error.message);
+    notifier.note(error.message);
     return;
   }
-  final notifier = ref.read(basketProvider.notifier);
   for (final line in chosen) {
     notifier.remove(line.basketId);
   }
@@ -436,10 +440,9 @@ class _Line extends ConsumerWidget {
       line.color,
       line.size,
     ].where((part) => part.isNotEmpty).join(' • ');
-    final saved = ref
-        .watch(favoriteIdsProvider)
-        .value
-        ?.contains(line.productId);
+    final saved = ref.watch(
+      favoriteIdsProvider.select((ids) => ids.value?.contains(line.productId)),
+    );
     final muted = line.canBuy
         ? AppColors.textPrimary
         : AppColors.textPrimaryDisabled;
@@ -547,14 +550,13 @@ class _Line extends ConsumerWidget {
                         const Spacer(),
                         GestureDetector(
                           onTap: () async {
+                            final basket = ref.read(basketProvider.notifier);
                             try {
                               await ref
                                   .read(favoriteIdsProvider.notifier)
                                   .toggle(line.productId);
                             } on ApiException catch (error) {
-                              ref
-                                  .read(basketProvider.notifier)
-                                  .note(error.message);
+                              basket.note(error.message);
                             }
                           },
                           child: saved == true
@@ -605,14 +607,7 @@ class _Photo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final image = line.picture.isEmpty
-        ? const ColoredBox(color: AppColors.backgroundSecondary)
-        : Image.network(
-            line.picture,
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) =>
-                const ColoredBox(color: AppColors.backgroundSecondary),
-          );
+    final image = AppImage(line.picture);
     return SizedBox(
       width: 100,
       height: 140,
@@ -896,6 +891,7 @@ class _Wishlist extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final list = ref.watch(wishlistProvider);
+    final saved = ref.watch(favoriteIdsProvider).value;
     final empty = _Empty(
       bottom: bottom,
       icon: 'assets/icons/tab_favorites.svg',
@@ -907,9 +903,18 @@ class _Wishlist extends ConsumerWidget {
       loading: () => const Center(child: AppLoader()),
       error: (error, _) => AppErrorState(
         message: error is ApiException ? error.message : AppText.requestFailed,
-        onRetry: () => ref.invalidate(favoriteIdsProvider),
+        onRetry: () {
+          ref.invalidate(favoriteIdsProvider);
+          ref.invalidate(wishlistProvider);
+        },
       ),
-      data: (items) {
+      data: (loaded) {
+        final items = saved == null
+            ? loaded
+            : [
+                for (final item in loaded)
+                  if (saved.contains(item.id)) item,
+              ];
         if (items.isEmpty) return empty;
         return AppRefresh(
           onRefresh: () => refreshShared(ref),
@@ -962,12 +967,7 @@ class _WishCard extends ConsumerWidget {
             badges: item.badges,
             image: item.image == null
                 ? null
-                : Image.network(
-                    item.image!,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
-                        const ColoredBox(color: AppColors.backgroundSecondary),
-                  ),
+                : AppImage(item.image),
           ),
           Positioned(
             right: 0,
@@ -1000,18 +1000,16 @@ class _Empty extends ConsumerWidget {
     required this.bottom,
     required this.icon,
     required this.message,
-    this.cart = false,
   });
 
   final double bottom;
   final String icon;
   final String message;
-  final bool cart;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return AppRefresh(
-      onRefresh: () => cart ? _refreshCart(ref) : refreshShared(ref),
+      onRefresh: () => refreshShared(ref),
       child: ListView(
         physics: appRefreshPhysics,
         padding: EdgeInsets.only(bottom: bottom),
@@ -1127,11 +1125,9 @@ class _Novelty extends ConsumerWidget {
               aspectRatio: 165 / 216,
               child: ColoredBox(
                 color: AppColors.backgroundSecondary,
-                child: Image.network(
-                  productImage(item) ?? '',
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) =>
-                      const SizedBox.shrink(),
+                child: AppImage(
+                  productImage(item),
+                  placeholder: const SizedBox.shrink(),
                 ),
               ),
             ),

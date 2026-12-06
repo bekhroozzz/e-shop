@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -200,15 +201,33 @@ void main() {
     expect(find.text('checkout'), findsOneWidget);
     expect(find.text('road=cart'), findsNothing);
   });
+
+  testWidgets('checkout opens only after the cart edits are flushed', (
+    tester,
+  ) async {
+    final session = ApiSession.memory();
+    await session.writeJwt('jwt');
+    final flush = Completer<void>();
+    final router = _checkoutRouter(session, flush: () => flush.future);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    expect(find.text('checkout'), findsNothing);
+
+    flush.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('checkout'), findsOneWidget);
+  });
 }
 
-GoRouter _checkoutRouter(ApiSession session) {
+GoRouter _checkoutRouter(ApiSession session, {Future<void> Function()? flush}) {
   return GoRouter(
     routes: [
       GoRoute(
         path: '/',
         builder: (context, _) => TextButton(
-          onPressed: () => openCheckout(context, session),
+          onPressed: () => openCheckout(context, session, flush: flush),
           child: const Text('go'),
         ),
       ),

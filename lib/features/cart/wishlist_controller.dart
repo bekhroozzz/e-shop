@@ -12,8 +12,10 @@ final favoriteIdsProvider =
       retry: (count, error) => null,
     );
 
+/// Read, not watched: a heart tap must not download every page again. The
+/// screen hides unfavorited items. Login, logout, and a refresh reload it.
 final wishlistProvider = FutureProvider<List<WishItem>>((ref) async {
-  final ids = await ref.watch(favoriteIdsProvider.future);
+  final ids = await ref.read(favoriteIdsProvider.future);
   if (ids.isEmpty) return const [];
   final dio = ref.read(dioProvider);
   final guest = !await _signedIn(ref.read(apiSessionProvider));
@@ -93,11 +95,13 @@ class FavoriteController extends AsyncNotifier<List<int>> {
       _pushing = false;
     }
     if (!ref.mounted) return;
+    ref.invalidate(wishlistProvider);
     ref.invalidateSelf();
   }
 
   Future<void> _reload() async {
     if (!ref.mounted) return;
+    ref.invalidate(wishlistProvider);
     ref.invalidateSelf();
   }
 
@@ -152,19 +156,18 @@ Future<bool> _signedIn(ApiSession session) async =>
 
 /// shortcut: stops after 20 pages, raise the cap if a wishlist can be longer.
 Future<List<WishItem>> _pages(Dio dio) async {
-  final items = <WishItem>[];
-  var page = 1;
-  while (page <= 20) {
+  Future<Object?> page(int number) async {
     final response = await dio.get<Object>(
       '/api/catalog/favorite-products/full',
-      queryParameters: {'page': page},
+      queryParameters: {'page': number},
     );
-    items.addAll(readWishlist(response.data));
-    final pages = wishlistPages(response.data);
-    if (pages == null || page >= pages) return items;
-    page++;
+    return response.data;
   }
-  return items;
+
+  final first = await page(1);
+  final last = (wishlistPages(first) ?? 1).clamp(1, 20);
+  final rest = await Future.wait([for (var n = 2; n <= last; n++) page(n)]);
+  return [for (final data in [first, ...rest]) ...readWishlist(data)];
 }
 
 ApiException favoriteError(DioException error) {

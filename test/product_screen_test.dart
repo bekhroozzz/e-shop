@@ -372,6 +372,44 @@ void main() {
     expect(find.text('opened-cart'), findsOneWidget);
   });
 
+  testWidgets('two rails with the same title build without a key clash', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        () async => ProductPage(
+          details: readProduct({
+            'name': 'топ',
+            'price': 1000,
+            'available': true,
+          }),
+          rails: [
+            for (var i = 0; i < 2; i++)
+              ProductRail(
+                title: AppText.wholeLook,
+                items: [
+                  RailItem(
+                    code: '$i',
+                    name: 'вещь',
+                    price: 1,
+                    oldPrice: null,
+                    image: null,
+                    badges: const [],
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text(AppText.wholeLook.toUpperCase()), findsWidgets);
+  });
+
   testWidgets('a recommendation plus picks a size, a tap opens the product', (
     tester,
   ) async {

@@ -22,6 +22,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_error_state.dart';
+import '../../../core/widgets/app_image.dart';
 import '../../../core/widgets/app_loader.dart';
 import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/home_header.dart';
@@ -178,58 +179,60 @@ class _HomePagerState extends ConsumerState<_HomePager>
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
+    final moving = _leaving != null;
     return ColoredBox(
       color: AppColors.backgroundBase,
-      child: AnimatedBuilder(
-        animation: _eased,
-        builder: (context, _) {
-          final moving = _leaving != null;
-          return ClipRect(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (_leaving != null)
-                  _placed(
-                    _leaving!,
-                    entering: false,
-                    width: width,
-                    moving: moving,
-                  ),
-                _placed(_current, entering: true, width: width, moving: moving),
-              ],
-            ),
-          );
-        },
+      child: ClipRect(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (_leaving != null)
+              _placed(_leaving!, entering: false, width: width, moving: moving),
+            _placed(_current, entering: true, width: width, moving: moving),
+          ],
+        ),
       ),
     );
   }
 
+  /// The slide body is built once. Each frame only moves its transform and
+  /// the hero picture.
   Widget _placed(
     MainPageSlide slide, {
     required bool entering,
     required double width,
     required bool moving,
   }) {
-    final shift = homeSlideShift(
-      t: moving ? _eased.value : 1,
-      direction: _direction,
+    final direction = _direction;
+    HomeSlideShift shiftAt(double t) => homeSlideShift(
+      t: moving ? t : 1,
+      direction: direction,
       entering: entering,
     );
-    return IgnorePointer(
-      ignoring: !entering || moving,
-      child: Transform(
-        alignment: Alignment.center,
-        transform: Matrix4.identity()
-          ..translateByDouble(shift.x * width, 0, 0, 1)
-          ..scaleByDouble(shift.scale, shift.scale, 1, 1),
-        child: _SlideBody(
-          slide: slide,
-          parallax: shift.parallax * width,
-          onPrevious: () => _go(-1),
-          onNext: () => _go(1),
-          onRefresh: _reload,
+    return AnimatedBuilder(
+      animation: _eased,
+      child: _SlideBody(
+        slide: slide,
+        parallax: _eased.drive(
+          Animatable.fromCallback((t) => shiftAt(t).parallax * width),
         ),
+        onPrevious: () => _go(-1),
+        onNext: () => _go(1),
+        onRefresh: _reload,
       ),
+      builder: (context, body) {
+        final shift = shiftAt(_eased.value);
+        return IgnorePointer(
+          ignoring: !entering || moving,
+          child: Transform(
+            alignment: Alignment.center,
+            transform: Matrix4.identity()
+              ..translateByDouble(shift.x * width, 0, 0, 1)
+              ..scaleByDouble(shift.scale, shift.scale, 1, 1),
+            child: body,
+          ),
+        );
+      },
     );
   }
 }
@@ -244,7 +247,7 @@ class _SlideBody extends StatelessWidget {
   });
 
   final MainPageSlide slide;
-  final double parallax;
+  final Animation<double> parallax;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
   final Future<void> Function() onRefresh;
@@ -266,7 +269,7 @@ class _SlideBody extends StatelessWidget {
             _Block(
               block: blocks[i],
               hero: i == 0,
-              parallax: i == 0 ? parallax : 0,
+              parallax: i == 0 ? parallax : _still,
               previous: slide.previous.name,
               next: slide.next.name,
               onPrevious: onPrevious,
@@ -291,7 +294,7 @@ class _Block extends StatelessWidget {
 
   final MainPageSlideBlocksItem block;
   final bool hero;
-  final double parallax;
+  final Animation<double> parallax;
   final String previous;
   final String next;
   final VoidCallback onPrevious;
@@ -485,7 +488,7 @@ class _BigMedia extends StatelessWidget {
 
   final BigMediaBlock block;
   final bool hero;
-  final double parallax;
+  final Animation<double> parallax;
 
   @override
   Widget build(BuildContext context) {
@@ -496,7 +499,7 @@ class _BigMedia extends StatelessWidget {
       width: double.infinity,
       child: _FramedImage(
         url: _pairUrl(block.media),
-        parallax: hero ? parallax : 0,
+        parallax: hero ? parallax : _still,
         onTap: () => _open(context, block.link),
       ),
     );
@@ -514,7 +517,7 @@ class _TwoPhotos extends StatelessWidget {
   final List<LinkedMediaPair> photos;
   final bool vertical;
   final bool hero;
-  final double parallax;
+  final Animation<double> parallax;
 
   @override
   Widget build(BuildContext context) {
@@ -523,7 +526,7 @@ class _TwoPhotos extends StatelessWidget {
       for (final photo in photos)
         _FramedImage(
           url: _linkedUrl(photo),
-          parallax: hero ? parallax : 0,
+          parallax: hero ? parallax : _still,
           onTap: () => _open(context, photo.link),
         ),
     ];
@@ -815,32 +818,32 @@ class _Pairs extends StatelessWidget {
 }
 
 class _FramedImage extends StatelessWidget {
-  const _FramedImage({required this.url, this.onTap, this.parallax = 0});
+  const _FramedImage({required this.url, this.onTap, this.parallax = _still});
 
   final String? url;
   final VoidCallback? onTap;
-  final double parallax;
+  final Animation<double> parallax;
 
   @override
   Widget build(BuildContext context) {
-    final image = url == null
-        ? const ColoredBox(color: AppColors.backgroundSecondary)
-        : Image.network(
-            url!,
-            fit: BoxFit.cover,
-            width: double.infinity,
-            height: double.infinity,
-            errorBuilder: (context, error, stackTrace) =>
-                const ColoredBox(color: AppColors.backgroundSecondary),
-          );
     return GestureDetector(
       onTap: onTap,
       child: ClipRect(
-        child: Transform.translate(offset: Offset(parallax, 0), child: image),
+        child: AnimatedBuilder(
+          animation: parallax,
+          child: AppImage(url, width: double.infinity, height: double.infinity),
+          builder: (context, image) => Transform.translate(
+            offset: Offset(parallax.value, 0),
+            child: image,
+          ),
+        ),
       ),
     );
   }
 }
+
+/// A picture that does not move.
+const _still = AlwaysStoppedAnimation<double>(0);
 
 List<Widget> _gapped(List<Widget> children, double gap) {
   return [

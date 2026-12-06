@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../../core/api/api_client.dart';
 import '../../core/format.dart';
 import '../../web_pages.dart';
 import 'pickup_points.dart';
@@ -434,7 +435,7 @@ class PickupSpot {
 /// so the next visit does not open on the old point.
 class CheckoutStore {
   CheckoutStore({FlutterSecureStorage? storage})
-    : _storage = storage ?? const FlutterSecureStorage();
+    : _storage = storage ?? secureStorage;
 
   CheckoutStore.memory() : _storage = null;
 
@@ -827,7 +828,8 @@ CheckoutDraft adoptDraft(CheckoutDraft draft, CheckoutData data) {
     deliveryCode: delivery?.code ?? draft.deliveryCode,
     paymentCode: payment?.code ?? draft.paymentCode,
     cardId: payment?.cardId,
-    promoCode: data.promoCode ?? draft.promoCode,
+    // A rejected code must not go out with the order.
+    promoCode: data.promoError != null ? '' : data.promoCode ?? draft.promoCode,
     points: draft.points,
     warehouses: draft.warehouses,
     saveCard: draft.saveCard,

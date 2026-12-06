@@ -9,6 +9,7 @@ import '../../core/api/generated/menu/models/main_menu_response.dart';
 import '../../core/api/generated/menu/models/menu_item2.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_error_state.dart';
+import '../../core/widgets/app_image.dart';
 import '../../core/widgets/app_loader.dart';
 import '../../core/widgets/app_refresh.dart';
 import '../../web_pages.dart';
@@ -202,13 +203,10 @@ class _Branch extends StatelessWidget {
                 final banner = banners[index];
                 return GestureDetector(
                   onTap: () => _open(context, banner.url),
-                  child: Image.network(
+                  child: AppImage(
                     banner.mobileImage,
                     width: AppSpacing.menuCardWidth,
                     height: AppSpacing.menuCardHeight,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
-                        const ColoredBox(color: AppColors.backgroundSecondary),
                   ),
                 );
               },

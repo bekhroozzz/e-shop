@@ -3,11 +3,6 @@ library;
 
 import 'dart:math' as math;
 
-/// Above this count the map uses numbered pins instead of brand logos.
-const numberedMarkerLimit = 40;
-
-bool numberMarkers(int count) => count > numberedMarkerLimit;
-
 class PickupStockItem {
   const PickupStockItem(this.id, this.picture);
 
@@ -341,6 +336,15 @@ const stackedMeters = 15.0;
 /// True when every point sits on the same spot, so a cluster tap cannot split them.
 bool sameSpot(List<PickupPlace> places) {
   if (places.length < 2) return false;
+  final box = boundsOf(places);
+  return kmBetween(box.south, box.west, box.north, box.east) * 1000 <=
+      stackedMeters;
+}
+
+/// Bounding box of [places], which must not be empty.
+({double north, double south, double east, double west}) boundsOf(
+  List<PickupPlace> places,
+) {
   var north = places.first.latitude;
   var south = north;
   var east = places.first.longitude;
@@ -351,7 +355,7 @@ bool sameSpot(List<PickupPlace> places) {
     east = math.max(east, place.longitude);
     west = math.min(west, place.longitude);
   }
-  return kmBetween(south, west, north, east) * 1000 <= stackedMeters;
+  return (north: north, south: south, east: east, west: west);
 }
 
 /// `6,8 км`. A zero distance stays hidden, same as the site.

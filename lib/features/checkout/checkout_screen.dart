@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../app_config.dart';
 import '../../core/api/api_error.dart';
@@ -16,6 +15,7 @@ import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_loader.dart';
 import '../../core/widgets/app_refresh.dart';
 import '../../web_pages.dart';
+import '../cart/basket_controller.dart';
 import '../product/product_info.dart';
 import 'checkout.dart';
 import 'checkout_controller.dart';
@@ -74,7 +74,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         ),
       ),
       data: (state) => CheckoutPage(
-        key: ValueKey(_checkoutKey(state.data)),
         state: state,
         onBack: () => context.pop(),
         onCity: () => showCities(context),
@@ -118,8 +117,13 @@ Future<void> _place(
   WidgetRef ref,
   Map<String, Object?> body,
 ) async {
+  // ref is unsafe once the screen is gone, and the order may land after that.
+  final basket = ref.read(smallBasketProvider.notifier);
   final orders = await ref.read(checkoutProvider.notifier).place(body);
-  if (!context.mounted || orders.isEmpty) return;
+  if (orders.isEmpty) return;
+  // The order exists now. Nothing below may skip the reload or the final page.
+  unawaited(basket.reload());
+  if (!context.mounted) return;
   final payment = body['payment'];
   final code = payment is Map ? payment['code'] : null;
   PlacedOrder? unpaid;
@@ -130,37 +134,14 @@ Future<void> _place(
     }
   }
   if (unpaid != null && code != 'cash') {
-    await _openPayment(context, unpaid.url);
+    try {
+      await openPaymentLink(context, unpaid.url);
+    } catch (_) {
+      // The final page offers payment again.
+    }
   }
   if (!context.mounted) return;
-  context.go('/checkout/final/${orders.first.id}');
-}
-
-Future<void> _openPayment(BuildContext context, String link) async {
-  final base = Uri.parse(AppConfig.apiBaseUrl);
-  final target = Uri.tryParse(link);
-  if (target != null && target.hasScheme && !opensInWebView(base, target)) {
-    await launchUrl(target, mode: LaunchMode.externalApplication);
-    return;
-  }
-  if (!context.mounted) return;
-  final path = target == null || !target.hasScheme
-      ? link
-      : '${target.path}${target.hasQuery ? '?${target.query}' : ''}';
-  await context.push(
-    Uri(
-      path: '/webview',
-      queryParameters: {'title': AppText.pay, 'path': path},
-    ).toString(),
-  );
-}
-
-String _checkoutKey(CheckoutData data) {
-  final items = [
-    for (final item in data.items) '${item.productId}:${item.quantity}',
-  ].join(',');
-  final user = data.user;
-  return '$items|${user.name}|${user.phone}|${user.email}';
+  context.go('/cart/final/${orders.first.id}');
 }
 
 Widget _shell(BuildContext context, Widget body) {
@@ -277,9 +258,25 @@ class _CheckoutPageState extends State<CheckoutPage> {
   var _promoOpen = false;
   var _mailing = true;
   var _placing = false;
+  var _placed = false;
   String? _orderError;
   String? _tip;
   OverlayEntry? _tipEntry;
+
+  @override
+  void didUpdateWidget(CheckoutPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final was = oldWidget.state.data.user;
+    final user = widget.state.data.user;
+    _follow(_name, was.name, user.name);
+    _follow(_phone, was.phone, user.phone);
+    _follow(_email, was.email, user.email);
+  }
+
+  /// A changed profile replaces only a field the user has not edited.
+  void _follow(TextEditingController field, String was, String now) {
+    if (was != now && field.text == was) field.text = now;
+  }
 
   @override
   void dispose() {
@@ -295,7 +292,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
   GlobalKey _keyFor(String code) => _keys.putIfAbsent(code, GlobalKey.new);
 
   Future<void> _pay() async {
-    if (widget.state.refreshing || _placing) return;
+    if (widget.state.refreshing || _placing || _placed) return;
     if (!_gate.take()) return;
     try {
       final courier = await _courier.currentState?.markMissing();
@@ -336,11 +333,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
         _orderError = null;
       });
       await place(body);
+      // The order exists. The button stays off until the page is left.
+      _placed = true;
     } on ApiException catch (error) {
       if (mounted) setState(() => _orderError = error.message);
     } finally {
       _gate.release();
-      if (mounted && _placing) setState(() => _placing = false);
+      if (mounted && _placing && !_placed) setState(() => _placing = false);
     }
   }
 

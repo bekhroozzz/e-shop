@@ -45,6 +45,23 @@ void main() {
     expect(await session.readFuser(), 'fuser');
   });
 
+  test('a guest 401 does not try to refresh', () async {
+    final session = ApiSession.memory();
+    final dio = buildDio(session, baseUrl: 'https://example.test');
+    final adapter = _Adapter();
+    dio.httpClientAdapter = adapter;
+    var logouts = 0;
+    session.whenLoggedOut(() async => logouts++);
+
+    await expectLater(
+      dio.get<Object>('/api/basket'),
+      throwsA(isA<DioException>()),
+    );
+
+    expect(adapter.calls.map((call) => call['path']), ['/api/basket']);
+    expect(logouts, 0);
+  });
+
   test('the first token and logout notify their own listeners', () async {
     final session = ApiSession.memory();
     var logins = 0;

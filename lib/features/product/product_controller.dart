@@ -13,7 +13,8 @@ final productLoaderProvider =
     });
 
 final productProvider =
-    AsyncNotifierProvider.family<ProductController, ProductPage, String>(
+    AsyncNotifierProvider.autoDispose
+        .family<ProductController, ProductPage, String>(
       ProductController.new,
       retry: (count, error) => null,
     );
@@ -43,14 +44,20 @@ class ProductController extends AsyncNotifier<ProductPage> {
 Future<ProductPage> loadProduct(Dio dio, String code) async {
   final path = Uri.encodeComponent(code);
   try {
-    final response = await dio.get<Object>('/api/catalog/product/$path/');
-    final rails = await _rails(dio, path);
-    final details = readProduct(response.data);
-    final fit = await _fit(dio, path);
-    final deliveries = await _options(dio, path);
+    final results = await Future.wait<Object?>([
+      dio.get<Object>('/api/catalog/product/$path/').then((r) => r.data),
+      _rails(dio, path),
+      _fit(dio, path),
+      _options(dio, path),
+    ]);
+    final details = readProduct(results[0]);
     return ProductPage(
-      details: _withExtras(details, fit, deliveries),
-      rails: rails,
+      details: _withExtras(
+        details,
+        results[2] as ProductFit?,
+        results[3] as List<ProductDelivery>?,
+      ),
+      rails: results[1] as List<ProductRail>,
     );
   } on DioException catch (error) {
     final parsed = error.error;

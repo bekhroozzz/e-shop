@@ -186,15 +186,7 @@ class BasketController extends AsyncNotifier<BasketView> {
   /// Pull-to-refresh. Pending edits are sent first. A failed load keeps the list.
   Future<void> reload() async {
     if (_pending.isNotEmpty || _flight != null) {
-      _timer?.cancel();
-      _kick();
-      final flight = _flight;
-      if (flight != null) await flight;
-      if (_pending.isNotEmpty) {
-        _timer?.cancel();
-        _kick();
-        await _flight;
-      }
+      await flush();
       return;
     }
     try {
@@ -203,6 +195,15 @@ class BasketController extends AsyncNotifier<BasketView> {
       _show(adoptSelection(next, state.value));
     } on DioException {
       // The list stays. The badge was already refreshed on its own.
+    }
+  }
+
+  /// Skips the debounce and returns once the server holds every edit.
+  Future<void> flush() async {
+    while (_pending.isNotEmpty || _flight != null) {
+      _timer?.cancel();
+      _kick();
+      await _flight;
     }
   }
 

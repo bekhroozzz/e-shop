@@ -9,6 +9,7 @@ import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_badge.dart';
 import '../../core/widgets/app_error_state.dart';
+import '../../core/widgets/app_image.dart';
 import '../../core/widgets/app_loader.dart';
 import '../../core/widgets/app_refresh.dart';
 import '../../web_pages.dart';
@@ -85,6 +86,7 @@ class _CatalogBodyState extends ConsumerState<_CatalogBody> {
   Widget build(BuildContext context) {
     final view = widget.view;
     final bottom = MediaQuery.paddingOf(context).bottom;
+    final blocks = _blocks(view, _layout);
     return ColoredBox(
       color: AppColors.backgroundBase,
       child: Column(
@@ -125,13 +127,14 @@ class _CatalogBodyState extends ConsumerState<_CatalogBody> {
                           .read(catalogProvider(widget.scope).notifier)
                           .reload(),
                     ),
-                    child: ListView(
+                    child: ListView.builder(
                       physics: appRefreshPhysics,
                       clipBehavior: Clip.hardEdge,
                       padding: EdgeInsets.only(
                         bottom: AppSpacing.tabBarHeight + bottom,
                       ),
-                      children: _blocks(view, _layout),
+                      itemCount: blocks.length,
+                      itemBuilder: (context, index) => blocks[index],
                     ),
                   ),
                   if (view.refreshing)
@@ -709,16 +712,6 @@ class _Photo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (url == null) {
-      return const ColoredBox(color: AppColors.backgroundSecondary);
-    }
-    return Image.network(
-      url!,
-      fit: BoxFit.cover,
-      width: double.infinity,
-      height: double.infinity,
-      errorBuilder: (context, error, stackTrace) =>
-          const ColoredBox(color: AppColors.backgroundSecondary),
-    );
+    return AppImage(url, width: double.infinity, height: double.infinity);
   }
 }

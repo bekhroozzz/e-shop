@@ -88,6 +88,7 @@ class CourierFormState extends State<CourierForm> {
   void didUpdateWidget(CourierForm oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.cityName != widget.cityName) {
+      _startNew();
       _loadAddresses();
       return;
     }
@@ -717,11 +718,13 @@ class CourierFormState extends State<CourierForm> {
     _entrance.clear();
     _floor.clear();
     _comment.clear();
+    _ticket++;
     setState(() {
       _selected = null;
       _adding = true;
       _open = null;
       _slots = null;
+      _loadingSlots = false;
       _addressError = null;
       _express = false;
       _sameDay = false;

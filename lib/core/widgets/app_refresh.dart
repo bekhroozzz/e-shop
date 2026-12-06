@@ -29,15 +29,16 @@ class AppRefresh extends StatelessWidget {
 
 /// `GET /api/user/current`, `GET /api/basket/small`, and favorite ids.
 /// An open cart or wishlist is reloaded too, because those tabs stay alive.
-Future<void> refreshShared(WidgetRef ref) async {
-  await Future.wait([
+/// All calls start before the first await, because `ref` is not usable after
+/// the widget is gone. The wishlist waits for the new ids on its own.
+Future<void> refreshShared(WidgetRef ref) {
+  return Future.wait([
     _quiet(ref.refresh(sessionUserProvider.future)),
     ref.read(smallBasketProvider.notifier).reload(),
     _quiet(ref.refresh(favoriteIdsProvider.future)),
+    if (ref.read(wishlistProvider.exists))
+      _quiet(ref.refresh(wishlistProvider.future)),
   ]);
-  if (ref.read(wishlistProvider.exists)) {
-    await _quiet(ref.refresh(wishlistProvider.future));
-  }
 }
 
 /// Page data and the shared calls together. A failed call keeps the last data.

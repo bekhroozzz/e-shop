@@ -9,6 +9,7 @@ import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_badge.dart';
 import '../../core/widgets/app_error_state.dart';
+import '../../core/widgets/app_image.dart';
 import '../../core/widgets/app_loader.dart';
 import '../../core/widgets/app_refresh.dart';
 import '../../web_pages.dart';
@@ -83,7 +84,7 @@ class _ProductBody extends ConsumerStatefulWidget {
 }
 
 class _ProductBodyState extends ConsumerState<_ProductBody> {
-  final _rails = <String, GlobalKey>{};
+  final _look = GlobalKey();
   String? _notice;
   var _pastPhoto = false;
   var _photoEdge = double.infinity;
@@ -136,10 +137,10 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
                         ),
                         const SizedBox(height: AppSpacing.s40),
                         ProductInfo(code: widget.code, details: details),
-                        for (final rail in widget.page.rails) ...[
+                        for (final (i, rail) in widget.page.rails.indexed) ...[
                           const SizedBox(height: AppSpacing.s40),
                           _Rail(
-                            key: _rails.putIfAbsent(rail.title, GlobalKey.new),
+                            key: i == _lookIndex ? _look : null,
                             rail: rail,
                             onAdd: _addFromRail,
                           ),
@@ -165,8 +166,12 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
           _ActionBar(
             details: details,
             notice: _notice,
-            inCart: _inCart(details, ref.watch(smallBasketProvider).value),
-            favorite: _saved(details, ref.watch(favoriteIdsProvider).value),
+            inCart: ref.watch(
+              smallBasketProvider.select((s) => _inCart(details, s.value)),
+            ),
+            favorite: ref.watch(
+              favoriteIdsProvider.select((s) => _saved(details, s.value)),
+            ),
             onAdd: details.canBuy ? _add : null,
             onCart: () => context.go('/cart'),
             onFavorite: _favorite,
@@ -199,12 +204,10 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
     return id != null && ids.contains(id);
   }
 
-  String? _lookTitle() {
-    for (final rail in widget.page.rails) {
-      if (rail.title == AppText.wholeLook) return rail.title;
-    }
-    return null;
-  }
+  int get _lookIndex =>
+      widget.page.rails.indexWhere((rail) => rail.title == AppText.wholeLook);
+
+  String? _lookTitle() => _lookIndex < 0 ? null : AppText.wholeLook;
 
   Future<void> _add() async {
     final details = widget.page.details;
@@ -269,7 +272,7 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
   }
 
   void _scrollToLook() {
-    final target = _rails[AppText.wholeLook]?.currentContext;
+    final target = _look.currentContext;
     if (target == null) return;
     final box = target.findRenderObject();
     if (box is! RenderBox || !box.attached) return;
@@ -390,15 +393,10 @@ class _Gallery extends StatelessWidget {
               PageView(
                 children: [
                   for (final url in images)
-                    Image.network(
+                    AppImage(
                       url,
-                      fit: BoxFit.cover,
                       width: double.infinity,
                       height: double.infinity,
-                      errorBuilder: (context, error, stackTrace) =>
-                          const ColoredBox(
-                            color: AppColors.backgroundSecondary,
-                          ),
                     ),
                 ],
               ),
@@ -531,11 +529,9 @@ class _RailCard extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     if (item.image != null)
-                      Image.network(
-                        item.image!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) =>
-                            const SizedBox.shrink(),
+                      AppImage(
+                        item.image,
+                        placeholder: const SizedBox.shrink(),
                       ),
                     if (item.badges.isNotEmpty)
                       Positioned(

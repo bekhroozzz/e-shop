@@ -152,6 +152,38 @@ void main() {
     expect(find.text('ПАЛЬТО'), findsOneWidget);
   });
 
+  testWidgets('unfavoriting hides the item without loading the list again', (
+    tester,
+  ) async {
+    var loads = 0;
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _app(
+        const CartScreen(wishlist: true),
+        favorites: _RemovableFavorites.new,
+        wishlist: (ref) async {
+          loads++;
+          await ref.read(favoriteIdsProvider.future);
+          return const [
+            WishItem(id: 7, name: 'пальто', price: 1000),
+            WishItem(id: 8, name: 'шарф', price: 500),
+          ];
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('ШАРФ'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.check).first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('ПАЛЬТО'), findsNothing);
+    expect(find.text('ШАРФ'), findsOneWidget);
+    expect(loads, 1);
+  });
+
   testWidgets('a failed wishlist shows the error, not an empty list', (
     tester,
   ) async {
@@ -230,6 +262,19 @@ class _CountingBasket extends BasketController {
 class _EmptyFavorites extends FavoriteController {
   @override
   Future<List<int>> build() async => const [];
+}
+
+class _RemovableFavorites extends FavoriteController {
+  @override
+  Future<List<int>> build() async => const [7, 8];
+
+  @override
+  Future<void> remove(List<int> ids) async {
+    state = AsyncData([
+      for (final id in state.value!)
+        if (!ids.contains(id)) id,
+    ]);
+  }
 }
 
 class _CountingFavorites extends FavoriteController {

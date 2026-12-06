@@ -10,9 +10,16 @@ import '../../web_pages.dart';
 import '../api/generated/idol_api.dart';
 import 'api_error.dart';
 
+/// Keychain items stay on this device: they are not carried to a new iPhone by a backup.
+const secureStorage = FlutterSecureStorage(
+  iOptions: IOSOptions(
+    accessibility: KeychainAccessibility.first_unlock_this_device,
+  ),
+);
+
 class ApiSession {
   ApiSession({FlutterSecureStorage? storage})
-    : _storage = storage ?? const FlutterSecureStorage();
+    : _storage = storage ?? secureStorage;
 
   ApiSession.memory() : _storage = null;
 
@@ -398,6 +405,9 @@ Dio buildDio(ApiSession session, {String? baseUrl}) {
   final dio = Dio(
     BaseOptions(
       baseUrl: baseUrl ?? AppConfig.apiBaseUrl,
+      connectTimeout: const Duration(seconds: 15),
+      sendTimeout: const Duration(seconds: 30),
+      receiveTimeout: const Duration(seconds: 30),
       headers: const {
         'Accept': 'application/json',
         'Content-Type': 'application/json',
@@ -476,8 +486,11 @@ class _SessionInterceptor extends Interceptor {
       err.response?.headers.map['set-cookie'],
     );
     final path = err.requestOptions.uri.path;
+    final jwt = await session.readJwt();
     final canRefresh =
         err.response?.statusCode == 401 &&
+        jwt != null &&
+        jwt.isNotEmpty &&
         err.requestOptions.extra['refreshed'] != true &&
         err.requestOptions.extra['skipRefresh'] != true &&
         !path.contains('/api/token/');

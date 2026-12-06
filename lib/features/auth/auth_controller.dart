@@ -126,6 +126,9 @@ class AuthController extends Notifier<AuthState> {
     } on DioException catch (error) {
       if (!ref.mounted) return;
       _fail(error);
+    } catch (_) {
+      if (!ref.mounted) return;
+      state = state.copyWith(loading: false, error: AppText.requestFailed);
     }
   }
 
@@ -155,6 +158,10 @@ class AuthController extends Notifier<AuthState> {
     } on DioException catch (error) {
       if (!ref.mounted) return false;
       _fail(error);
+      return false;
+    } catch (_) {
+      if (!ref.mounted) return false;
+      state = state.copyWith(loading: false, error: AppText.requestFailed);
       return false;
     }
   }

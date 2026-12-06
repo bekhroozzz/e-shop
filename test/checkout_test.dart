@@ -2,12 +2,19 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+// ignore: depend_on_referenced_packages
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:idol/core/api/api_client.dart';
 import 'package:idol/core/api/api_error.dart';
 import 'package:idol/core/theme/app_theme.dart';
+import 'package:idol/features/cart/basket.dart';
+import 'package:idol/features/cart/basket_controller.dart';
 import 'package:idol/features/checkout/checkout.dart';
 import 'package:idol/features/checkout/checkout_controller.dart';
 import 'package:idol/features/checkout/checkout_screen.dart';
@@ -504,8 +511,6 @@ void main() {
     );
     expect(laterOnly.single.places.single.shipmentCode, 'omni2');
     expect(places.last.products.last.available, isFalse);
-    expect(numberMarkers(places.length), isFalse);
-    expect(numberMarkers(41), isTrue);
     expect(searchPlaces(places, 'салар').single.name, 'Саларис');
   });
 
@@ -878,6 +883,45 @@ void main() {
     },
   );
 
+  testWidgets(
+    'the map stays under the list and a list suggestion opens its card',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PickupMapPage(
+            store: true,
+            showMap: false,
+            load: () async => readPickupGroups(
+              _stores,
+              items: const [PickupStockItem('43525', '')],
+              store: true,
+              shipmentCode: 'omni',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('pane-список')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('pickup-list')), findsOneWidget);
+      expect(find.text(AppText.mapKeyMissing), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('pickup-search')), 'Салар');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('suggest-000004069')));
+      await tester.pump();
+      expect(find.byKey(const Key('pickup-list')), findsNothing);
+      expect(find.byKey(const Key('pickup-select')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('pane-список')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('pickup-select')), findsNothing);
+      await tester.tap(find.byKey(const Key('pane-карта')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('pickup-select')), findsOneWidget);
+    },
+  );
+
   testWidgets('a pickup list keeps the same fields with fitting on', (
     tester,
   ) async {
@@ -1048,6 +1092,175 @@ void main() {
     await again.loadPoints(7, 'pickup_sf', items: const [], store: false);
     expect(api.pointCalls, 2);
   });
+
+  test('a city change drops the old points and the saved list', () async {
+    final store = CheckoutStore.memory();
+    await store.write(const [
+      SavedPoint(
+        id: 'point-1',
+        shipmentCode: 'pickup_sf',
+        deliveryCode: 'pickup',
+        title: 'ПВЗ',
+        address: 'ул. 1',
+      ),
+    ]);
+    final container = _checkoutContainer(_CheckoutApi(), store: store);
+    addTearDown(container.dispose);
+    final checkout = await _checkout(container);
+    expect(checkout.state.requireValue.draft.points, isNotEmpty);
+
+    container.read(cityProvider.notifier).select(id: 10, name: 'Казань');
+    await pumpEventQueue();
+
+    final state = checkout.state.requireValue;
+    expect(state.draft.points, isEmpty);
+    expect(state.draft.warehouses, isEmpty);
+    expect(state.saved, isEmpty);
+    expect(await store.read(), isEmpty);
+  });
+
+  test('a rejected promo code is not sent with the order', () {
+    final data = readCheckout({
+      ..._live,
+      'basket': {
+        ...(_live['basket'] as Map<String, Object?>),
+        'promoError': 'Промокод не действителен',
+      },
+    });
+    final draft = adoptDraft(
+      const CheckoutDraft(
+        deliveryCode: 'omni',
+        paymentCode: 'sber',
+        promoCode: 'BAD',
+        points: {'omni': '1'},
+      ),
+      data,
+    );
+
+    final body = orderBody(
+      data: data,
+      draft: draft,
+      name: 'Анна',
+      email: 'a@b.ru',
+      phone: '+79990000000',
+      mailing: false,
+    );
+    expect(data.promoError, isNotNull);
+    expect(body!['promocode'], '');
+  });
+
+  testWidgets('a placed order cannot be placed again', (tester) async {
+    var placed = 0;
+    await tester.pumpWidget(_app(_ready(), onPlace: (_) async => placed++));
+
+    await tester.ensureVisible(find.byKey(const Key('pay')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pay')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('pay')), warnIfMissed: false);
+    await tester.pump();
+
+    expect(placed, 1);
+  });
+
+  testWidgets('a payment that cannot open still ends on the final page', (
+    tester,
+  ) async {
+    dotenv.loadFromString(envString: 'API_BASE_URL=https://example.test');
+    UrlLauncherPlatform.instance = _BrokenLauncher();
+    tester.view.physicalSize = const Size(390, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    final bodies = <Map<String, Object?>>[];
+    final small = _CountingBasket();
+    final router = GoRouter(
+      initialLocation: '/checkout',
+      routes: [
+        GoRoute(path: '/checkout', builder: (_, _) => const CheckoutScreen()),
+        GoRoute(
+          path: '/cart/final/:id',
+          builder: (_, state) => Text('final ${state.pathParameters['id']}'),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          checkoutProvider.overrideWith(() => _PlacingCheckout(bodies)),
+          smallBasketProvider.overrideWith(() => small),
+          checkoutStoreProvider.overrideWithValue(CheckoutStore.memory()),
+        ],
+        child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const Key('pay')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pay')));
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(bodies, hasLength(1));
+    expect(small.reloads, 1);
+    expect(find.text('final 77'), findsOneWidget);
+  });
+}
+
+class _BrokenLauncher extends UrlLauncherPlatform {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    throw PlatformException(code: 'ACTIVITY_NOT_FOUND');
+  }
+}
+
+class _PlacingCheckout extends CheckoutController {
+  _PlacingCheckout(this.bodies);
+
+  final List<Map<String, Object?>> bodies;
+
+  @override
+  Future<CheckoutState> build() async => _ready();
+
+  @override
+  Future<List<PlacedOrder>> place(Map<String, Object?> body) async {
+    bodies.add(body);
+    return const [
+      PlacedOrder(id: '77', url: 'https://pay.example/x', payed: false),
+    ];
+  }
+}
+
+class _CountingBasket extends SmallBasketController {
+  var reloads = 0;
+
+  @override
+  Future<SmallBasket> build() async => const SmallBasket();
+
+  @override
+  Future<void> reload() async => reloads++;
+}
+
+CheckoutState _ready() {
+  final base = _filled();
+  return CheckoutState(
+    data: base.data.withUser(
+      const CheckoutUser(
+        name: 'Анна',
+        email: 'a@b.ru',
+        phone: '+79990000000',
+        mailing: false,
+      ),
+    ),
+    draft: const CheckoutDraft(
+      deliveryCode: 'pickup',
+      paymentCode: 'sber',
+      points: {'pickup_sf': 'p1'},
+    ),
+  );
 }
 
 Widget _app(

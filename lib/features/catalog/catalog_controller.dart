@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
@@ -59,7 +58,8 @@ final catalogLoaderProvider =
     });
 
 final catalogProvider =
-    AsyncNotifierProvider.family<CatalogController, CatalogView, String>(
+    AsyncNotifierProvider.autoDispose
+        .family<CatalogController, CatalogView, String>(
       CatalogController.new,
       retry: (count, error) => null,
     );
@@ -87,7 +87,10 @@ class CatalogController extends AsyncNotifier<CatalogView> {
       );
     }
     final kept = current?.sectionTitle;
-    state = await AsyncValue.guard(() => _load(selection, sectionTitle: kept));
+    final next = await AsyncValue.guard(
+      () => _load(selection, sectionTitle: kept),
+    );
+    if (ref.mounted) state = next;
   }
 
   Future<void> openSection(String url) {
@@ -106,7 +109,7 @@ class CatalogController extends AsyncNotifier<CatalogView> {
       current?.selection ?? _initial(scope),
       sectionTitle: current?.sectionTitle,
     );
-    state = AsyncData(next);
+    if (ref.mounted) state = AsyncData(next);
   }
 
   Future<CatalogView> _load(
@@ -210,7 +213,7 @@ final searchHistoryProvider =
 /// The original keeps "ВЫ ИСКАЛИ" after the process is killed.
 class SearchHistory extends AsyncNotifier<List<String>> {
   static const _key = 'search_history';
-  final _storage = const FlutterSecureStorage();
+  final _storage = secureStorage;
 
   @override
   Future<List<String>> build() async {
@@ -254,9 +257,7 @@ final popularProvider = FutureProvider<List<LinkedProducts>>((ref) {
   return ref.watch(searchClientProvider).popular();
 });
 
-final suggestProvider = FutureProvider.family<SearchSuggest, String>((
-  ref,
-  query,
-) {
-  return ref.watch(searchClientProvider).suggest(query);
-});
+final suggestProvider = FutureProvider.autoDispose
+    .family<SearchSuggest, String>((ref, query) {
+      return ref.watch(searchClientProvider).suggest(query);
+    });

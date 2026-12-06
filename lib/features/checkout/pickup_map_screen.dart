@@ -41,13 +41,16 @@ class PickupMapPage extends StatefulWidget {
 
 class _PickupMapPageState extends State<PickupMapPage> {
   final _search = TextEditingController();
-  final _icons = <String, Uint8List>{};
+  final _icons = <int, Future<Uint8List>>{};
   List<PickupGroup> _groups = const [];
+  List<PickupPlace> _visible = const [];
+  List<PickupPlace> _byStock = const [];
   Set<String> _brands = const {};
   List<PickupPlace> _card = const [];
   var _cardIndex = 0;
   var _mapPane = true;
   var _fitting = false;
+  var _canFit = false;
   var _loading = true;
   var _query = '';
   String? _error;
@@ -58,8 +61,13 @@ class _PickupMapPageState extends State<PickupMapPage> {
 
   bool get _showMap => widget.showMap && AppConfig.yandexMapApiKey.isNotEmpty;
 
-  List<PickupPlace> get _visible =>
-      visiblePlaces(_groups, fittingOnly: _fitting, brands: _brands);
+  /// Call inside `setState` after `_groups`, `_fitting` or `_brands` change.
+  /// A card may show a point the filters just hid, so it closes.
+  void _refresh() {
+    _visible = visiblePlaces(_groups, fittingOnly: _fitting, brands: _brands);
+    _byStock = byStock(_visible);
+    _card = const [];
+  }
 
   List<PickupGroup> get _chipGroups => [
     for (final group in _groups)
@@ -90,10 +98,12 @@ class _PickupMapPageState extends State<PickupMapPage> {
       setState(() {
         _groups = groups;
         _loading = false;
-        _fitting =
+        _canFit =
             !widget.store &&
             groups.any((group) => group.services.contains('fitting'));
+        _fitting = _canFit;
         _brands = const {};
+        _refresh();
       });
       _rebuildMarkers();
       await _fit(_visible);
@@ -118,9 +128,9 @@ class _PickupMapPageState extends State<PickupMapPage> {
         radius: 56,
         minZoom: 15,
         onClusterAdded: (self, cluster) async {
-          final bytes = _icons['c${cluster.size}'] ??= await _clusterBytes(
+          final bytes = await (_icons[cluster.size] ??= _clusterBytes(
             cluster.size,
-          );
+          ));
           return cluster.copyWith(
             appearance: cluster.appearance.copyWith(
               opacity: 1,
@@ -178,7 +188,6 @@ class _PickupMapPageState extends State<PickupMapPage> {
       _cardIndex = 0;
     });
     _fit([place], zoom: 16);
-    _rebuildMarkers();
   }
 
   Future<void> _spread(List<PickupPlace> places) async {
@@ -186,24 +195,18 @@ class _PickupMapPageState extends State<PickupMapPage> {
     if (map == null || places.isEmpty) return;
     final camera = await map.getCameraPosition();
     if (!mounted) return;
-    var north = places.first.latitude;
-    var south = north;
-    var east = places.first.longitude;
-    var west = east;
-    for (final place in places.skip(1)) {
-      north = math.max(north, place.latitude);
-      south = math.min(south, place.latitude);
-      east = math.max(east, place.longitude);
-      west = math.min(west, place.longitude);
-    }
-    final latitude = (north + south) / 2;
-    final meters = kmBetween(south, west, north, east) * 1000;
+    final box = boundsOf(places);
+    final latitude = (box.north + box.south) / 2;
+    final meters = kmBetween(box.south, box.west, box.north, box.east) * 1000;
     final fit = _zoomToFit(latitude, meters);
     final zoom = math.min(18.0, math.max(camera.zoom + 1, fit));
     await map.moveCamera(
       CameraUpdate.newCameraPosition(
         CameraPosition(
-          target: Point(latitude: latitude, longitude: (east + west) / 2),
+          target: Point(
+            latitude: latitude,
+            longitude: (box.east + box.west) / 2,
+          ),
           zoom: zoom,
         ),
       ),
@@ -234,24 +237,15 @@ class _PickupMapPageState extends State<PickupMapPage> {
       );
       return;
     }
-    var north = located.first.latitude;
-    var south = north;
-    var east = located.first.longitude;
-    var west = east;
-    for (final place in located.skip(1)) {
-      north = math.max(north, place.latitude);
-      south = math.min(south, place.latitude);
-      east = math.max(east, place.longitude);
-      west = math.min(west, place.longitude);
-    }
-    if (north == south) north += 0.02;
-    if (east == west) east += 0.02;
+    final box = boundsOf(located);
+    final north = box.north == box.south ? box.north + 0.02 : box.north;
+    final east = box.east == box.west ? box.east + 0.02 : box.east;
     await map.moveCamera(
       CameraUpdate.newGeometry(
         Geometry.fromBoundingBox(
           BoundingBox(
             northEast: Point(latitude: north, longitude: east),
-            southWest: Point(latitude: south, longitude: west),
+            southWest: Point(latitude: box.south, longitude: box.west),
           ),
         ),
       ),
@@ -262,7 +256,10 @@ class _PickupMapPageState extends State<PickupMapPage> {
   void _toggleBrand(String name) {
     final next = {..._brands};
     if (!next.add(name)) next.remove(name);
-    setState(() => _brands = next);
+    setState(() {
+      _brands = next;
+      _refresh();
+    });
     _rebuildMarkers();
     _fit(_visible);
   }
@@ -276,6 +273,7 @@ class _PickupMapPageState extends State<PickupMapPage> {
     setState(() {
       _fitting = next;
       _brands = _brands.where(allowed.contains).toSet();
+      _refresh();
     });
     _rebuildMarkers();
     _fit(_visible);
@@ -312,9 +310,21 @@ class _PickupMapPageState extends State<PickupMapPage> {
                 ? const Center(child: AppLoader())
                 : _error != null
                 ? AppErrorState(message: _error!, onRetry: _load)
-                : _mapPane
-                ? _mapBody()
-                : _listBody(),
+                // The list covers the map: a native map killed on every tab
+                // switch loses its camera and cannot take a `_focus` fit.
+                : Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _mapBody(),
+                      if (!_mapPane)
+                        Positioned.fill(
+                          child: ColoredBox(
+                            color: AppColors.backgroundBase,
+                            child: _listBody(),
+                          ),
+                        ),
+                    ],
+                  ),
           ),
         ],
       ),
@@ -342,7 +352,6 @@ class _PickupMapPageState extends State<PickupMapPage> {
               onMapTap: (point) {
                 if (_card.isEmpty) return;
                 setState(() => _card = const []);
-                _rebuildMarkers();
               },
             ),
           )
@@ -359,58 +368,58 @@ class _PickupMapPageState extends State<PickupMapPage> {
               ),
             ),
           ),
-        Positioned(
-          left: AppSpacing.s8,
-          right: AppSpacing.s8,
-          top: AppSpacing.s8,
-          child: _Filters(
-            fitting: _fitting,
-            showFitting:
-                !widget.store &&
-                _groups.any((group) => group.services.contains('fitting')),
-            groups: _chipGroups,
-            brands: _brands,
-            onFitting: _toggleFitting,
-            onBrand: _toggleBrand,
-          ),
-        ),
-        if (_showMap)
+        // Controls and card are not built under the list, so they cannot be tapped.
+        if (_mapPane) ...[
           Positioned(
+            left: AppSpacing.s8,
             right: AppSpacing.s8,
-            top: 120,
-            child: Column(
-              children: [
-                _Zoom(
-                  label: '+',
-                  onTap: () => _map?.moveCamera(CameraUpdate.zoomIn()),
-                ),
-                const SizedBox(height: AppSpacing.s8),
-                _Zoom(
-                  label: '−',
-                  onTap: () => _map?.moveCamera(CameraUpdate.zoomOut()),
-                ),
-              ],
+            top: AppSpacing.s8,
+            child: _Filters(
+              fitting: _fitting,
+              showFitting: _canFit,
+              groups: _chipGroups,
+              brands: _brands,
+              onFitting: _toggleFitting,
+              onBrand: _toggleBrand,
             ),
           ),
-        if (_card.isNotEmpty)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: _Card(
-              places: _card,
-              index: _cardIndex,
-              store: widget.store,
-              hint: _hint,
-              onHint: (id) => setState(() => _hint = _hint == id ? null : id),
-              onIndex: (index) {
-                setState(() => _cardIndex = index);
-                _fit([_card[index]], zoom: 16);
-                _rebuildMarkers();
-              },
-              onSelect: (place) => Navigator.of(context).pop(place),
+          if (_showMap)
+            Positioned(
+              right: AppSpacing.s8,
+              top: 120,
+              child: Column(
+                children: [
+                  _Zoom(
+                    label: '+',
+                    onTap: () => _map?.moveCamera(CameraUpdate.zoomIn()),
+                  ),
+                  const SizedBox(height: AppSpacing.s8),
+                  _Zoom(
+                    label: '−',
+                    onTap: () => _map?.moveCamera(CameraUpdate.zoomOut()),
+                  ),
+                ],
+              ),
             ),
-          ),
+          if (_card.isNotEmpty)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: _Card(
+                places: _card,
+                index: _cardIndex,
+                store: widget.store,
+                hint: _hint,
+                onHint: (id) => setState(() => _hint = _hint == id ? null : id),
+                onIndex: (index) {
+                  setState(() => _cardIndex = index);
+                  _fit([_card[index]], zoom: 16);
+                },
+                onSelect: (place) => Navigator.of(context).pop(place),
+              ),
+            ),
+        ],
       ],
     );
   }
@@ -419,12 +428,7 @@ class _PickupMapPageState extends State<PickupMapPage> {
     final here = _here;
     if (here == null || !place.onMap) return null;
     return kmLabel(
-      kmBetween(
-        here.latitude,
-        here.longitude,
-        place.latitude,
-        place.longitude,
-      ),
+      kmBetween(here.latitude, here.longitude, place.latitude, place.longitude),
     );
   }
 
@@ -438,15 +442,13 @@ class _PickupMapPageState extends State<PickupMapPage> {
   }
 
   Widget _listBody() {
-    final places = byStock(_visible);
+    final places = _byStock;
     return Column(
       children: [
         _Filters(
           fitting: _fitting,
           inline: true,
-          showFitting:
-              !widget.store &&
-              _groups.any((group) => group.services.contains('fitting')),
+          showFitting: _canFit,
           groups: _chipGroups,
           brands: _brands,
           onFitting: _toggleFitting,
@@ -1074,25 +1076,35 @@ class _PvzLines extends StatelessWidget {
             ],
           ],
         ),
-        if (place.metro != null)
-          Row(
-            children: [
-              Container(
-                width: AppSpacing.s8,
-                height: AppSpacing.s8,
-                decoration: BoxDecoration(
-                  color: _color(place.metroColor),
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.s4),
-              Expanded(child: Text(place.metro!, style: AppTextStyles.textM)),
-            ],
-          ),
+        if (place.metro != null) _Metro(place),
         if (place.address.isNotEmpty) Text(place.address, style: secondary),
         if (place.hours != null) Text(place.hours!, style: secondary),
         if (place.payments != null)
           Text('${AppText.payMethod}${place.payments}', style: secondary),
+      ],
+    );
+  }
+}
+
+class _Metro extends StatelessWidget {
+  const _Metro(this.place);
+
+  final PickupPlace place;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: AppSpacing.s8,
+          height: AppSpacing.s8,
+          decoration: BoxDecoration(
+            color: _color(place.metroColor),
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.s4),
+        Expanded(child: Text(place.metro!, style: AppTextStyles.textM)),
       ],
     );
   }
@@ -1120,20 +1132,7 @@ class _Details extends StatelessWidget {
         Text(place.name.toUpperCase(), style: _medium),
         if (place.metro != null) ...[
           const SizedBox(height: AppSpacing.s4),
-          Row(
-            children: [
-              Container(
-                width: AppSpacing.s8,
-                height: AppSpacing.s8,
-                decoration: BoxDecoration(
-                  color: _color(place.metroColor),
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.s4),
-              Expanded(child: Text(place.metro!, style: AppTextStyles.textM)),
-            ],
-          ),
+          _Metro(place),
         ],
         if (place.address.isNotEmpty)
           Text(place.address, style: AppTextStyles.textM),
@@ -1203,6 +1202,7 @@ class _Product extends StatelessWidget {
             opacity: product.available ? 1 : 0.1,
             child: Image.network(
               product.image,
+              cacheWidth: (48 * MediaQuery.devicePixelRatioOf(context)).round(),
               fit: BoxFit.cover,
               errorBuilder: (context, error, stack) =>
                   const ColoredBox(color: AppColors.backgroundSecondary),

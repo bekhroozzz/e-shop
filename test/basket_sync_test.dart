@@ -69,6 +69,52 @@ void main() {
     ]);
     expect(find.text('4'), findsOneWidget);
   });
+
+  testWidgets('flush sends pending edits without the debounce', (tester) async {
+    final api = _Api();
+    await tester.pumpWidget(await _cart(api));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('cart-plus-1')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(api.syncs, isEmpty);
+
+    var done = false;
+    _basket(tester).flush().then((_) => done = true);
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(api.syncs, hasLength(1));
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(done, isTrue);
+  });
+
+  testWidgets('flush also waits for edits made during a sync', (tester) async {
+    final gate = Completer<void>();
+    final api = _Api(holdFirst: gate);
+    await tester.pumpWidget(await _cart(api));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('cart-plus-1')));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byKey(const Key('cart-plus-1')));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    var done = false;
+    _basket(tester).flush().then((_) => done = true);
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(api.syncs, hasLength(1));
+    expect(done, isFalse);
+
+    gate.complete();
+    await tester.pump(const Duration(milliseconds: 10));
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(api.syncs, hasLength(2));
+    expect(done, isTrue);
+  });
+}
+
+BasketController _basket(WidgetTester tester) {
+  return ProviderScope.containerOf(tester.element(find.byType(CartScreen)))
+      .read(basketProvider.notifier);
 }
 
 Future<Widget> _cart(_Api api) async {

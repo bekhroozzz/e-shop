@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -25,7 +26,10 @@ import '../../features/profile/orders_screen.dart';
 import '../../features/profile/personal_screen.dart';
 import '../../features/profile/profile_screen.dart';
 
+final _rootKey = GlobalKey<NavigatorState>();
+
 final appRouter = GoRouter(
+  navigatorKey: _rootKey,
   routes: [
     StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => AppShell(shell: shell),
@@ -69,6 +73,15 @@ final appRouter = GoRouter(
             GoRoute(
               path: '/cart',
               builder: (context, state) => const CartScreen(),
+              routes: [
+                GoRoute(
+                  path: 'final/:orderId',
+                  parentNavigatorKey: _rootKey,
+                  builder: (context, state) => OrderFinalScreen(
+                    orderId: state.pathParameters['orderId']!,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -135,11 +148,6 @@ final appRouter = GoRouter(
         GoRoute(
           path: 'payment',
           builder: (context, state) => const _Stub(AppText.payment),
-        ),
-        GoRoute(
-          path: 'final/:orderId',
-          builder: (context, state) =>
-              OrderFinalScreen(orderId: state.pathParameters['orderId']!),
         ),
       ],
     ),
@@ -210,10 +218,11 @@ final appRouter = GoRouter(
         short: state.uri.queryParameters['short'] == 'true',
       ),
     ),
-    GoRoute(
-      path: '/dev/widgets',
-      builder: (context, state) => const WidgetCatalog(),
-    ),
+    if (kDebugMode)
+      GoRoute(
+        path: '/dev/widgets',
+        builder: (context, state) => const WidgetCatalog(),
+      ),
   ],
 );
 

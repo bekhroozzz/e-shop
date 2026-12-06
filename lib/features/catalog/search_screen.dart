@@ -9,6 +9,7 @@ import '../../core/api/generated/catalog/models/linked_products.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_error_state.dart';
+import '../../core/widgets/app_image.dart';
 import '../../core/widgets/app_loader.dart';
 import '../../core/widgets/app_refresh.dart';
 import '../../core/widgets/product_card.dart';
@@ -303,20 +304,8 @@ class _SearchCard extends StatelessWidget {
             ? null
             : formatRubles(item.oldPrice!),
         badges: [for (final label in item.labels) label.name],
-        image: _photo(productImage(item)),
+        image: AppImage(productImage(item)),
       ),
-    );
-  }
-
-  Widget _photo(String? url) {
-    if (url == null) {
-      return const ColoredBox(color: AppColors.backgroundSecondary);
-    }
-    return Image.network(
-      url,
-      fit: BoxFit.cover,
-      errorBuilder: (context, error, stackTrace) =>
-          const ColoredBox(color: AppColors.backgroundSecondary),
     );
   }
 }

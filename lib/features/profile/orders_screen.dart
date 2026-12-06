@@ -3,14 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-import '../../app_config.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_error_state.dart';
+import '../../core/widgets/app_image.dart';
 import '../../core/widgets/app_loader.dart';
 import '../../core/widgets/app_refresh.dart';
 import '../../web_pages.dart';
@@ -62,20 +61,12 @@ class OrdersScreen extends ConsumerWidget {
 
   Future<void> _pay(BuildContext context, WidgetRef ref, String? link) async {
     if (link == null) return;
-    final base = Uri.parse(AppConfig.apiBaseUrl);
-    final target = Uri.tryParse(link);
-    if (target != null && target.hasScheme && !opensInWebView(base, target)) {
-      await launchUrl(target, mode: LaunchMode.externalApplication);
-    } else if (context.mounted) {
-      final path = target == null || !target.hasScheme
-          ? link
-          : '${target.path}${target.hasQuery ? '?${target.query}' : ''}';
-      await context.push(
-        Uri(
-          path: '/webview',
-          queryParameters: {'title': AppText.pay, 'path': path},
-        ).toString(),
-      );
+    try {
+      await openPaymentLink(context, link);
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text(AppText.requestFailed)));
     }
     if (!context.mounted) return;
     await ref.read(ordersProvider.notifier).reload();
@@ -397,18 +388,10 @@ class _Photo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final link = url;
     return SizedBox(
       width: AppSpacing.orderThumbW,
       height: AppSpacing.orderThumbH,
-      child: link == null
-          ? const ColoredBox(color: AppColors.backgroundSecondary)
-          : Image.network(
-              link,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) =>
-                  const ColoredBox(color: AppColors.backgroundSecondary),
-            ),
+      child: AppImage(url),
     );
   }
 }

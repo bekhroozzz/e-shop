@@ -1018,41 +1018,39 @@ class _CitiesPageState extends ConsumerState<CitiesPage> {
                 ? const Center(child: AppLoader())
                 : _failed
                 ? AppErrorState(message: AppText.requestFailed, onRetry: _retry)
-                : ListView(
+                : ListView.builder(
                     padding: EdgeInsets.only(
                       bottom: MediaQuery.paddingOf(context).bottom,
                     ),
-                    children: [
-                      for (final city in _shown)
-                        GestureDetector(
-                          onTap: () {
-                            ref
-                                .read(cityProvider.notifier)
-                                .select(
-                                  id: city.id,
-                                  name: city.name,
-                                  fias: city.fias,
-                                  region: city.region,
-                                );
-                            Navigator.of(context).pop();
-                          },
-                          child: ColoredBox(
-                            color: city.id == current
-                                ? AppColors.loyaltyCard
-                                : AppColors.backgroundBase,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.s40,
-                                vertical: AppSpacing.s8,
-                              ),
-                              child: Text(
-                                city.name,
-                                style: AppTextStyles.textS,
-                              ),
+                    itemCount: _shown.length,
+                    itemBuilder: (context, index) {
+                      final city = _shown[index];
+                      return GestureDetector(
+                        onTap: () {
+                          ref
+                              .read(cityProvider.notifier)
+                              .select(
+                                id: city.id,
+                                name: city.name,
+                                fias: city.fias,
+                                region: city.region,
+                              );
+                          Navigator.of(context).pop();
+                        },
+                        child: ColoredBox(
+                          color: city.id == current
+                              ? AppColors.loyaltyCard
+                              : AppColors.backgroundBase,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.s40,
+                              vertical: AppSpacing.s8,
                             ),
+                            child: Text(city.name, style: AppTextStyles.textS),
                           ),
                         ),
-                    ],
+                      );
+                    },
                   ),
           ),
         ],

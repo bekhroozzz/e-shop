@@ -12,6 +12,14 @@ import 'pickup_points.dart';
 
 final checkoutStoreProvider = Provider<CheckoutStore>((ref) => CheckoutStore());
 
+// Not the app Dio: DaData must never see session cookies or tokens.
+final _dadata = Dio(
+  BaseOptions(
+    connectTimeout: const Duration(seconds: 5),
+    receiveTimeout: const Duration(seconds: 5),
+  ),
+);
+
 final checkoutProvider =
     AsyncNotifierProvider.autoDispose<CheckoutController, CheckoutState>(
       CheckoutController.new,
@@ -71,7 +79,13 @@ class CheckoutController extends AsyncNotifier<CheckoutState> {
       _points.clear();
       final current = state.value;
       if (current == null) return;
-      _reload(current.draft);
+      // Points and warehouses belong to the old city.
+      final draft = current.draft.copy(points: const {}, warehouses: const {});
+      state = AsyncData(
+        current.copy(draft: draft, saved: const [], refreshing: true),
+      );
+      ref.read(checkoutStoreProvider).write(const []);
+      _reload(draft);
     });
     final saved = await ref.read(checkoutStoreProvider).read();
     final draft = CheckoutDraft(
@@ -264,17 +278,18 @@ class CheckoutController extends AsyncNotifier<CheckoutState> {
     required List<CheckoutItem> items,
     required bool store,
   }) {
-    final cached = _points[shipmentCode];
+    final key = '$deliveryId|$shipmentCode';
+    final cached = _points[key];
     if (cached != null) return cached;
     late final Future<List<PickupGroup>> future;
     future = _readPoints(deliveryId, shipmentCode, items: items, store: store)
         .onError((Object error, StackTrace stack) {
-          if (identical(_points[shipmentCode], future)) {
-            _points.remove(shipmentCode);
+          if (identical(_points[key], future)) {
+            _points.remove(key);
           }
           Error.throwWithStackTrace(error, stack);
         });
-    _points[shipmentCode] = future;
+    _points[key] = future;
     return future;
   }
 
@@ -403,9 +418,8 @@ class CheckoutController extends AsyncNotifier<CheckoutState> {
     final key = AppConfig.dadataApiKey;
     final text = query.trim();
     if (key.isEmpty || text.isEmpty) return const [];
-    final dio = Dio();
     try {
-      final response = await dio.post<Object>(
+      final response = await _dadata.post<Object>(
         'https://suggestions.dadata.ru/suggestions/api/4_1/rs/suggest/address',
         data: dadataBody(query: text, cityKladrId: cityKladrId, region: region),
         options: Options(

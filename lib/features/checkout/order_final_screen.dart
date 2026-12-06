@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../app_config.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
@@ -63,27 +62,19 @@ class _OrderFinalScreenState extends ConsumerState<OrderFinalScreen> {
     if (context.canPop()) {
       context.pop();
     } else {
-      context.go('/');
+      context.go('/cart');
     }
   }
 
   Future<void> _pay(FinalShipment shipment) async {
     final link = shipment.paymentLink;
     if (link == null) return;
-    final base = Uri.parse(AppConfig.apiBaseUrl);
-    final target = Uri.tryParse(link);
-    if (target != null && target.hasScheme && !opensInWebView(base, target)) {
-      await launchUrl(target, mode: LaunchMode.externalApplication);
-    } else if (mounted) {
-      final path = target == null || !target.hasScheme
-          ? link
-          : '${target.path}${target.hasQuery ? '?${target.query}' : ''}';
-      await context.push(
-        Uri(
-          path: '/webview',
-          queryParameters: {'title': AppText.pay, 'path': path},
-        ).toString(),
-      );
+    try {
+      await openPaymentLink(context, link);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text(AppText.requestFailed)));
     }
     if (!mounted) return;
     await ref.read(orderFinalProvider(widget.orderId).notifier).reload();

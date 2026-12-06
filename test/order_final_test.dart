@@ -1,4 +1,7 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:idol/core/theme/app_theme.dart';
 import 'package:idol/features/checkout/order_final.dart';
 import 'package:idol/features/checkout/order_final_screen.dart';
@@ -285,9 +288,8 @@ void main() {
   });
 
   testWidgets('the pay clock ticks down each second', (tester) async {
-    final deadline = DateTime.now().add(
-      const Duration(minutes: 25, seconds: 18),
-    );
+    final before = DateTime.now();
+    final deadline = before.add(const Duration(minutes: 25, seconds: 18));
     final data = readOrderFinal([
       _row(
         id: 21,
@@ -300,7 +302,7 @@ void main() {
         theme: AppTheme.light,
         home: OrderFinalView(
           data: data,
-          now: DateTime.now(),
+          now: before,
           onPay: (_) {},
           onOrders: () {},
           onCabinet: () {},
@@ -308,18 +310,100 @@ void main() {
         ),
       ),
     );
+    final after = DateTime.now();
 
     final seconds = deadline.millisecondsSinceEpoch ~/ 1000;
     final parsed = DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
     final clock = find.byKey(Key('pay-clock-${parsed.millisecondsSinceEpoch}'));
+    // The widget reads the real clock while it builds, somewhere between
+    // `before` and `after`. A second boundary may fall inside that window.
     expect(
       tester.widget<Text>(clock).data!.trim(),
-      timeLeft(parsed, DateTime.now()),
+      anyOf(timeLeft(parsed, before), timeLeft(parsed, after)),
     );
     await tester.pump(const Duration(seconds: 1));
     expect(clock, findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('system back leads from the final screen to the cart', (
+    tester,
+  ) async {
+    final router = await _openFinal(tester);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(router.state.uri.path, '/cart');
+    expect(find.text('cart'), findsOneWidget);
+    expect(find.text('checkout'), findsNothing);
+  });
+
+  testWidgets('the header back button leads to the cart', (tester) async {
+    final router = await _openFinal(tester);
+
+    await tester.tap(find.byType(SvgPicture).first);
+    await tester.pumpAndSettle();
+
+    expect(router.state.uri.path, '/cart');
+    expect(find.text('cart'), findsOneWidget);
+  });
+}
+
+class _FakeFinal extends OrderFinalController {
+  _FakeFinal(super.orderId);
+
+  @override
+  Future<OrderFinal> build() async => readOrderFinal([_row(id: 1)]);
+}
+
+Future<GoRouter> _openFinal(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(390, 1200);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  final rootKey = GlobalKey<NavigatorState>();
+  final router = GoRouter(
+    navigatorKey: rootKey,
+    initialLocation: '/checkout',
+    routes: [
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => shell,
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/cart',
+                builder: (context, state) => const Text('cart'),
+                routes: [
+                  GoRoute(
+                    path: 'final/:orderId',
+                    parentNavigatorKey: rootKey,
+                    builder: (context, state) => OrderFinalScreen(
+                      orderId: state.pathParameters['orderId']!,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/checkout',
+        builder: (context, state) => const Text('checkout'),
+      ),
+    ],
+  );
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [orderFinalProvider('1').overrideWith(() => _FakeFinal('1'))],
+      child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+    ),
+  );
+  router.go('/cart/final/1');
+  await tester.pumpAndSettle();
+  expect(find.byType(OrderFinalScreen), findsOneWidget);
+  return router;
 }
 
 OrderFinal _withoutPhotos(OrderFinal data) {

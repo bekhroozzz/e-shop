@@ -1,3 +1,10 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import 'app_config.dart';
+import 'core/api/api_error.dart';
+
 class AppText {
   static const back = 'Назад';
   static const retry = 'Повторить';
@@ -295,6 +302,29 @@ String profileWebLocation(String title, String path) {
 }
 
 bool opensInWebView(Uri base, Uri target) {
-  final scheme = target.scheme;
-  return (scheme == 'https' || scheme == 'http') && target.host == base.host;
+  return target.scheme == 'https' && target.host == base.host;
+}
+
+/// The link comes from the server: only https leaves the app, anything else
+/// throws.
+Future<void> openPaymentLink(BuildContext context, String link) async {
+  final target = Uri.tryParse(link);
+  final relative = target == null || !target.hasScheme;
+  if (!relative && !opensInWebView(Uri.parse(AppConfig.apiBaseUrl), target)) {
+    if (target.scheme != 'https') {
+      throw const ApiException(AppText.requestFailed);
+    }
+    await launchUrl(target, mode: LaunchMode.externalApplication);
+    return;
+  }
+  if (!context.mounted) return;
+  final path = relative
+      ? link
+      : '${target.path}${target.hasQuery ? '?${target.query}' : ''}';
+  await context.push(
+    Uri(
+      path: '/webview',
+      queryParameters: {'title': AppText.pay, 'path': path},
+    ).toString(),
+  );
 }

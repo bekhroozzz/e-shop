@@ -75,7 +75,8 @@ class _WebViewScreenState extends State<WebViewScreen> {
     if (target != null && opensInWebView(_base, target)) {
       return NavigationDecision.navigate;
     }
-    if (target != null) {
+    if (target != null &&
+        const ['https', 'tel', 'mailto'].contains(target.scheme)) {
       launchUrl(target, mode: LaunchMode.externalApplication);
     }
     return NavigationDecision.prevent;
