@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:idol/core/api/api_error.dart';
+import 'package:idol/core/widgets/app_back_bar.dart';
 import 'package:idol/core/widgets/app_loader.dart';
 import 'package:idol/features/cart/basket.dart';
 import 'package:idol/features/cart/basket_controller.dart';
@@ -224,6 +225,26 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text(AppText.requestFailed), findsOneWidget);
+    await tester.tap(find.text(AppText.retry.toUpperCase()));
+    await tester.pump();
+    expect(calls, 2);
+  });
+
+  testWidgets('a server 500 hides its text, keeps back and retry', (
+    tester,
+  ) async {
+    const php = 'Call to a member function createDimensionGrid() on null';
+    var calls = 0;
+    await tester.pumpWidget(
+      _app(() async {
+        calls += 1;
+        throw readApiError({'code': 0, 'message': php}, statusCode: 500);
+      }),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(AppText.requestFailed), findsOneWidget);
+    expect(find.text(php), findsNothing);
+    expect(find.byType(AppBackBar), findsOneWidget);
     await tester.tap(find.text(AppText.retry.toUpperCase()));
     await tester.pump();
     expect(calls, 2);

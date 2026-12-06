@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_back_bar.dart';
 import '../../core/widgets/app_badge.dart';
 import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_image.dart';
@@ -55,13 +56,9 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
   Widget build(BuildContext context) {
     final product = ref.watch(productProvider(widget.code));
     return product.when(
-      loading: () => const ColoredBox(
-        color: AppColors.backgroundBase,
-        child: Center(child: AppLoader()),
-      ),
-      error: (error, _) => ColoredBox(
-        color: AppColors.backgroundBase,
-        child: AppErrorState(
+      loading: () => _withBack(const Center(child: AppLoader())),
+      error: (error, _) => _withBack(
+        AppErrorState(
           message: error is ApiException
               ? error.message
               : AppText.requestFailed,
@@ -71,6 +68,18 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
       data: (page) => _ProductBody(code: widget.code, page: page),
     );
   }
+
+  Widget _withBack(Widget child) => ColoredBox(
+    color: AppColors.backgroundBase,
+    child: Column(
+      children: [
+        AppBackBar(
+          onBack: () => context.canPop() ? context.pop() : context.go('/'),
+        ),
+        Expanded(child: child),
+      ],
+    ),
+  );
 }
 
 class _ProductBody extends ConsumerStatefulWidget {

@@ -42,12 +42,19 @@ ApiException readApiError(
     }
   }
   final message = data?['message'];
+  // 5xx text is shown only when Russian: English is a raw server error.
+  final readable =
+      message is String &&
+      message.isNotEmpty &&
+      ((statusCode ?? 0) < 500 || _cyrillic.hasMatch(message));
   return ApiException(
-    message is String && message.isNotEmpty ? message : fallback,
+    readable ? message : fallback,
     statusCode: statusCode,
     fields: fields,
   );
 }
+
+final _cyrillic = RegExp('[а-яА-ЯёЁ]');
 
 Map<String, Object?>? _object(Object? body) {
   if (body is Map) {
