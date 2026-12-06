@@ -9,6 +9,7 @@ import '../../core/api/api_error.dart';
 import '../../core/api/generated/catalog/models/linked_products.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_image.dart';
 import '../../core/widgets/app_loader.dart';
@@ -1042,9 +1043,11 @@ class _Empty extends ConsumerWidget {
           const SizedBox(height: AppSpacing.s40),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
-            child: _WideButton(
+            child: AppButton(
               label: AppText.goCatalog,
-              border: true,
+              view: AppButtonView.border,
+              small: true,
+              expand: true,
               onPressed: () => context.go('/catalog'),
             ),
           ),
@@ -1415,28 +1418,22 @@ class _WideButton extends StatelessWidget {
   const _WideButton({
     required this.label,
     required this.onPressed,
-    this.border = false,
     this.loading = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
-  final bool border;
   final bool loading;
 
   @override
   Widget build(BuildContext context) {
     final disabled = onPressed == null && !loading;
-    final foreground = border
-        ? (disabled ? AppColors.textPrimaryDisabled : AppColors.textPrimary)
-        : (disabled
-              ? AppColors.textInversionDisabled
-              : AppColors.textInversion);
-    final background = border
-        ? AppColors.backgroundBase
-        : (disabled
-              ? AppColors.controlPrimaryDisabled
-              : AppColors.controlPrimary);
+    final foreground = disabled
+        ? AppColors.textInversionDisabled
+        : AppColors.textInversion;
+    final background = disabled
+        ? AppColors.controlPrimaryDisabled
+        : AppColors.controlPrimary;
     return AbsorbPointer(
       absorbing: loading,
       child: TextButton(
@@ -1452,13 +1449,7 @@ class _WideButton extends StatelessWidget {
           ),
           minimumSize: const WidgetStatePropertyAll(Size(double.infinity, 40)),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(
-              side: border
-                  ? const BorderSide(color: AppColors.controlPrimary)
-                  : BorderSide.none,
-            ),
-          ),
+          shape: const WidgetStatePropertyAll(RoundedRectangleBorder()),
         ),
         child: loading
             ? AppLoader(size: 16, color: foreground)

@@ -146,14 +146,6 @@ class BasketController extends AsyncNotifier<BasketView> {
     return _load();
   }
 
-  Future<void> add(int productId) => _run((dio) async {
-    final response = await dio.post<Object>(
-      '/api/basket/add',
-      data: {'productId': productId, 'quantity': 1},
-    );
-    return readBasket(response.data);
-  });
-
   void setQuantity(int basketId, int quantity) {
     _queue(basketId, quantity: quantity);
   }

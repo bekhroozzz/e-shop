@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_loader.dart';
+import '../../core/widgets/app_nav_bar.dart';
 import '../../web_pages.dart';
 import '../profile/profile_controller.dart';
 import 'auth_controller.dart';
@@ -102,7 +103,10 @@ class AuthView extends StatelessWidget {
       resizeToAvoidBottomInset: true,
       body: Column(
         children: [
-          SafeArea(bottom: false, child: _Bar(onClose: onClose)),
+          SafeArea(
+            bottom: false,
+            child: AppNavBar(title: AppText.authTitle, onBack: onClose),
+          ),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(
@@ -243,38 +247,6 @@ class AuthView extends StatelessWidget {
           child: Text(AppText.back.toUpperCase(), style: AppTextStyles.buttonS),
         ),
       ],
-    );
-  }
-}
-
-class _Bar extends StatelessWidget {
-  const _Bar({required this.onClose});
-
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 44,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Text(AppText.authTitle.toUpperCase(), style: AppTextStyles.h2),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: IconButton(
-              onPressed: onClose,
-              padding: const EdgeInsets.all(AppSpacing.s8),
-              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-              icon: SvgPicture.asset(
-                'assets/icons/auth_back.svg',
-                width: 24,
-                height: 24,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

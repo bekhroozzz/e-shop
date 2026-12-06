@@ -10,10 +10,14 @@ import '../../app_config.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_back_bar.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_loader.dart';
+import '../../core/widgets/app_notice.dart';
 import '../../core/widgets/app_refresh.dart';
+import '../../core/widgets/app_switch.dart';
+import '../../core/widgets/item_thumb.dart';
 import '../../web_pages.dart';
 import '../cart/basket_controller.dart';
 import '../product/product_info.dart';
@@ -149,7 +153,7 @@ Widget _shell(BuildContext context, Widget body) {
     color: AppColors.backgroundBase,
     child: Column(
       children: [
-        _Header(onBack: () => context.pop()),
+        AppBackBar(title: AppText.checkoutTitle, onBack: () => context.pop()),
         Expanded(child: body),
       ],
     ),
@@ -380,7 +384,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       color: AppColors.backgroundBase,
       child: Column(
         children: [
-          _Header(onBack: widget.onBack),
+          AppBackBar(title: AppText.checkoutTitle, onBack: widget.onBack),
           Expanded(
             child: NotificationListener<ScrollNotification>(
               onNotification: (notification) {
@@ -502,51 +506,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header({required this.onBack});
-
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: AppColors.backgroundBase,
-      child: Padding(
-        padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
-        child: SizedBox(
-          height: AppSpacing.navBarHeight,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: GestureDetector(
-                    onTap: onBack,
-                    behavior: HitTestBehavior.opaque,
-                    child: SvgPicture.asset(
-                      'assets/icons/product_back.svg',
-                      width: AppSpacing.s24,
-                      height: AppSpacing.s24,
-                    ),
-                  ),
-                ),
-                Text(
-                  AppText.checkoutTitle.toUpperCase(),
-                  style: AppTextStyles.textM.copyWith(
-                    fontVariations: const [FontVariation.weight(500)],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _DeliveryBlock extends StatelessWidget {
   const _DeliveryBlock({
     required this.state,
@@ -609,22 +568,22 @@ class _DeliveryBlock extends StatelessWidget {
         ),
         if (noDelivery) ...[
           const SizedBox(height: AppSpacing.s12),
-          const _Callout(
-            text: Text(AppText.noDelivery, style: AppTextStyles.textS),
+          const AppNotice(
+            child: Text(AppText.noDelivery, style: AppTextStyles.textS),
           ),
         ],
         if (delivery?.payAttention != null &&
             delivery!.payAttention != AppText.recipientNote &&
             !split) ...[
           const SizedBox(height: AppSpacing.s12),
-          _Callout(
-            text: Text(delivery!.payAttention!, style: AppTextStyles.textS),
+          AppNotice(
+            child: Text(delivery!.payAttention!, style: AppTextStyles.textS),
           ),
         ],
         if (split && !courier) ...[
           const SizedBox(height: AppSpacing.s12),
-          _Callout(
-            text: Text.rich(
+          AppNotice(
+            child: Text.rich(
               TextSpan(
                 style: AppTextStyles.textS,
                 children: [
@@ -772,13 +731,16 @@ class _Goods extends StatelessWidget {
           runSpacing: AppSpacing.s2,
           children: [
             for (final item in items)
-              _Thumb(
+              ItemThumb(
                 key: Key('item-$shipment-${item.productId}'),
-                item: item,
-                faded: faded,
-                dimmed:
-                    dimIds != null && !dimIds!.contains('${item.productId}'),
-                onTip: item.size.isEmpty
+                url: item.picture,
+                quantity: item.quantity,
+                opacity:
+                    dimIds != null && !dimIds!.contains('${item.productId}')
+                    ? 0.1
+                    : 1,
+                wash: faded,
+                onTap: item.size.isEmpty
                     ? null
                     : (anchor) => onTip(
                         anchor,
@@ -789,79 +751,6 @@ class _Goods extends StatelessWidget {
           ],
         ),
       ],
-    );
-  }
-}
-
-class _Thumb extends StatelessWidget {
-  const _Thumb({
-    super.key,
-    required this.item,
-    required this.faded,
-    required this.dimmed,
-    required this.onTip,
-  });
-
-  final CheckoutItem item;
-  final bool faded;
-  final bool dimmed;
-  final void Function(BuildContext anchor)? onTip;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTip == null ? null : () => onTip!(context),
-      child: SizedBox(
-        width: AppSpacing.checkoutThumbW,
-        height: AppSpacing.checkoutThumbH,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Opacity(
-              opacity: dimmed ? 0.1 : 1,
-              child: _Photo(url: item.picture),
-            ),
-            if (faded) const ColoredBox(color: AppColors.imageWash),
-            if (item.quantity > 1)
-              Positioned(
-                right: 0,
-                bottom: 0,
-                child: ColoredBox(
-                  color: AppColors.backgroundSecondary,
-                  child: SizedBox(
-                    width: AppSpacing.s16,
-                    child: Text(
-                      '${item.quantity}',
-                      textAlign: TextAlign.center,
-                      style: AppTextStyles.textS.copyWith(
-                        fontVariations: const [FontVariation.weight(600)],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Photo extends StatelessWidget {
-  const _Photo({required this.url});
-
-  final String url;
-
-  @override
-  Widget build(BuildContext context) {
-    if (url.isEmpty) {
-      return const ColoredBox(color: AppColors.backgroundSecondary);
-    }
-    return Image.network(
-      url,
-      fit: BoxFit.cover,
-      errorBuilder: (context, error, stackTrace) =>
-          const ColoredBox(color: AppColors.backgroundSecondary),
     );
   }
 }
@@ -982,11 +871,13 @@ class _PointSlot extends StatelessWidget {
             ),
           if (chosen.attention != null) ...[
             const SizedBox(height: AppSpacing.s8),
-            _Callout(text: Text(chosen.attention!, style: AppTextStyles.textS)),
+            AppNotice(
+              child: Text(chosen.attention!, style: AppTextStyles.textS),
+            ),
           ] else if (!store) ...[
             const SizedBox(height: AppSpacing.s8),
-            _Callout(
-              text: Text.rich(
+            AppNotice(
+              child: Text.rich(
                 TextSpan(
                   style: AppTextStyles.textS,
                   children: [
@@ -1020,50 +911,6 @@ class _PointSlot extends StatelessWidget {
           ),
         ],
       ],
-    );
-  }
-}
-
-class _Callout extends StatelessWidget {
-  const _Callout({required this.text});
-
-  final Widget text;
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: AppColors.backgroundSecondary,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.s20,
-          vertical: AppSpacing.s16,
-        ),
-        child: Row(
-          children: [
-            const _InfoMark(),
-            const SizedBox(width: AppSpacing.s12),
-            Expanded(child: text),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _InfoMark extends StatelessWidget {
-  const _InfoMark();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: AppSpacing.s24,
-      height: AppSpacing.s24,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: AppColors.textPrimary),
-      ),
-      child: const Text('i', style: AppTextStyles.textM),
     );
   }
 }
@@ -1245,7 +1092,7 @@ class _Payments extends StatelessWidget {
               Expanded(
                 child: Text(AppText.saveCard, style: AppTextStyles.textS),
               ),
-              _Switch(
+              AppSwitch(
                 key: const Key('save-card'),
                 on: saveCard,
                 onTap: () => onSaveCard(!saveCard),
@@ -1254,39 +1101,6 @@ class _Payments extends StatelessWidget {
           ),
         ],
       ],
-    );
-  }
-}
-
-class _Switch extends StatelessWidget {
-  const _Switch({super.key, required this.on, required this.onTap});
-
-  final bool on;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        width: 30,
-        height: AppSpacing.s16,
-        alignment: on ? Alignment.centerRight : Alignment.centerLeft,
-        padding: const EdgeInsets.all(2),
-        decoration: BoxDecoration(
-          color: on ? AppColors.controlPrimary : AppColors.textSecondary,
-          borderRadius: BorderRadius.circular(AppRadius.tabBar),
-        ),
-        child: Container(
-          width: AppSpacing.s16,
-          height: AppSpacing.s12,
-          decoration: BoxDecoration(
-            color: AppColors.backgroundBase,
-            borderRadius: BorderRadius.circular(AppRadius.tabBar),
-          ),
-        ),
-      ),
     );
   }
 }

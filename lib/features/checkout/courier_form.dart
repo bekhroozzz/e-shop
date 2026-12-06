@@ -4,7 +4,10 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_notice.dart';
+import '../../core/widgets/app_switch.dart';
 import '../../core/widgets/app_text_field.dart';
+import '../../core/widgets/item_thumb.dart';
 import '../../web_pages.dart';
 import 'checkout.dart';
 import 'courier.dart';
@@ -513,7 +516,7 @@ class CourierFormState extends State<CourierForm> {
                 ],
               ),
             ),
-            _Switch(
+            AppSwitch(
               key: const Key('courier-express'),
               on: _express,
               onTap: () => setState(() {
@@ -647,11 +650,26 @@ class CourierFormState extends State<CourierForm> {
         ],
         if (slot != null) ...[const SizedBox(height: AppSpacing.s12), slot],
         const SizedBox(height: AppSpacing.s12),
-        _Photos(
-          items: items,
-          shipment: shipment,
-          opacity: opacity,
-          onTip: widget.onTip,
+        Wrap(
+          spacing: AppSpacing.s2,
+          runSpacing: AppSpacing.s2,
+          children: [
+            for (final item in items)
+              Opacity(
+                opacity: opacity,
+                child: ItemThumb(
+                  url: item.picture,
+                  quantity: item.quantity,
+                  onTap: item.size.isEmpty || widget.onTip == null
+                      ? null
+                      : (anchor) => widget.onTip!(
+                          anchor,
+                          '$shipment-${item.productId}',
+                          item.size,
+                        ),
+                ),
+              ),
+          ],
         ),
       ],
     );
@@ -676,33 +694,18 @@ class CourierFormState extends State<CourierForm> {
   }
 
   Widget _parcels(int count) {
-    return ColoredBox(
-      color: AppColors.backgroundSecondary,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.s20,
-          vertical: AppSpacing.s16,
-        ),
-        child: Row(
+    return AppNotice(
+      child: Text.rich(
+        TextSpan(
+          style: AppTextStyles.textS,
           children: [
-            const _Mark(),
-            const SizedBox(width: AppSpacing.s12),
-            Expanded(
-              child: Text.rich(
-                TextSpan(
-                  style: AppTextStyles.textS,
-                  children: [
-                    TextSpan(
-                      text: parcelsLead(count),
-                      style: AppTextStyles.textS.copyWith(
-                        fontVariations: const [FontVariation.weight(500)],
-                      ),
-                    ),
-                    const TextSpan(text: AppText.parcelsRest),
-                  ],
-                ),
+            TextSpan(
+              text: parcelsLead(count),
+              style: AppTextStyles.textS.copyWith(
+                fontVariations: const [FontVariation.weight(500)],
               ),
             ),
+            const TextSpan(text: AppText.parcelsRest),
           ],
         ),
       ),
@@ -1310,133 +1313,6 @@ class _Pace extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _Mark extends StatelessWidget {
-  const _Mark();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: AppSpacing.s24,
-      height: AppSpacing.s24,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: AppColors.textPrimary),
-      ),
-      child: const Text('i', style: AppTextStyles.textM),
-    );
-  }
-}
-
-class _Switch extends StatelessWidget {
-  const _Switch({super.key, required this.on, required this.onTap});
-
-  final bool on;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        width: 30,
-        height: AppSpacing.s16,
-        alignment: on ? Alignment.centerRight : Alignment.centerLeft,
-        padding: const EdgeInsets.all(2),
-        decoration: BoxDecoration(
-          color: on ? AppColors.controlPrimary : AppColors.textSecondary,
-          borderRadius: BorderRadius.circular(AppRadius.tabBar),
-        ),
-        child: Container(
-          width: AppSpacing.s16,
-          height: AppSpacing.s12,
-          decoration: BoxDecoration(
-            color: AppColors.backgroundBase,
-            borderRadius: BorderRadius.circular(AppRadius.tabBar),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Photos extends StatelessWidget {
-  const _Photos({
-    required this.items,
-    required this.shipment,
-    required this.opacity,
-    required this.onTip,
-  });
-
-  final List<CheckoutItem> items;
-  final String shipment;
-  final double opacity;
-  final void Function(BuildContext anchor, String key, String size)? onTip;
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: AppSpacing.s2,
-      runSpacing: AppSpacing.s2,
-      children: [
-        for (final item in items)
-          GestureDetector(
-            onTap: item.size.isEmpty || onTip == null
-                ? null
-                : () =>
-                      onTip!(context, '$shipment-${item.productId}', item.size),
-            child: SizedBox(
-              width: AppSpacing.checkoutThumbW,
-              height: AppSpacing.checkoutThumbH,
-              child: Opacity(
-                opacity: opacity,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    _photo(item.picture),
-                    if (item.quantity > 1)
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: ColoredBox(
-                          color: AppColors.backgroundSecondary,
-                          child: SizedBox(
-                            width: AppSpacing.s16,
-                            child: Text(
-                              '${item.quantity}',
-                              textAlign: TextAlign.center,
-                              style: AppTextStyles.textS.copyWith(
-                                fontVariations: const [
-                                  FontVariation.weight(600),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _photo(String url) {
-    if (url.isEmpty) {
-      return const ColoredBox(color: AppColors.backgroundSecondary);
-    }
-    return Image.network(
-      url,
-      fit: BoxFit.cover,
-      errorBuilder: (context, error, stackTrace) =>
-          const ColoredBox(color: AppColors.backgroundSecondary),
     );
   }
 }

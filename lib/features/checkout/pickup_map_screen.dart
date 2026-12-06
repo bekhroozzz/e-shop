@@ -13,7 +13,9 @@ import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_error_state.dart';
+import '../../core/widgets/app_image.dart';
 import '../../core/widgets/app_loader.dart';
+import '../../core/widgets/app_switch.dart';
 import '../../web_pages.dart';
 import 'pickup_points.dart';
 
@@ -742,7 +744,7 @@ class _Filters extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _Tumbler(on: fitting),
+                    AppSwitch(on: fitting),
                     const SizedBox(width: AppSpacing.s8),
                     Text(
                       AppText.withFitting.toUpperCase(),
@@ -778,7 +780,7 @@ class _Filters extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _Tumbler(on: fitting),
+                  AppSwitch(on: fitting),
                   const SizedBox(width: AppSpacing.s8),
                   Text(
                     AppText.withFitting.toUpperCase(),
@@ -840,35 +842,6 @@ class _Filters extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class _Tumbler extends StatelessWidget {
-  const _Tumbler({required this.on});
-
-  final bool on;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 150),
-      width: 30,
-      height: AppSpacing.s16,
-      alignment: on ? Alignment.centerRight : Alignment.centerLeft,
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(
-        color: on ? AppColors.controlPrimary : AppColors.textSecondary,
-        borderRadius: BorderRadius.circular(AppRadius.tabBar),
-      ),
-      child: Container(
-        width: AppSpacing.s16,
-        height: AppSpacing.s12,
-        decoration: BoxDecoration(
-          color: AppColors.backgroundBase,
-          borderRadius: BorderRadius.circular(AppRadius.tabBar),
-        ),
-      ),
     );
   }
 }
@@ -1201,13 +1174,7 @@ class _Product extends StatelessWidget {
         children: [
           Opacity(
             opacity: product.available ? 1 : 0.1,
-            child: Image.network(
-              product.image,
-              cacheWidth: (48 * MediaQuery.devicePixelRatioOf(context)).round(),
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stack) =>
-                  const ColoredBox(color: AppColors.backgroundSecondary),
-            ),
+            child: AppImage(product.image),
           ),
           if (product.lastOne)
             Positioned(

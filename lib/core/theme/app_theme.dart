@@ -86,8 +86,6 @@ abstract final class AppSpacing {
   static const navBarHeight = 54.0;
   static const menuGap = 30.0;
   static const heroScrimHeight = 213.0;
-  static const bannerHeight = 480.0;
-  static const heroAspect = 402 / 874;
 
   /// Home slides are drawn on a 390-wide frame.
   static const homeFrame = 390.0;
@@ -99,7 +97,6 @@ abstract final class AppSpacing {
   static const homeArrowInset = 10.0;
   static const homeLookAspect = 149 / 240;
   static const homePaddedAspect = 177 / 300;
-  static const productCardWidth = 194.0;
 
   /// Catalog-tab cards on the 1080-wide original (429×519 px).
   static const menuCardWidth = 155.0;
@@ -207,13 +204,6 @@ abstract final class AppTextStyles {
     fontVariations: [FontVariation.weight(400)],
     color: AppColors.textPrimary,
   );
-  static const textLMedium = TextStyle(
-    fontFamily: family,
-    fontSize: 14,
-    height: 20 / 14,
-    fontVariations: [FontVariation.weight(500)],
-    color: AppColors.textPrimary,
-  );
 
   /// Figma Card/Name XS on the catalog grid.
   static const cardNameXs = TextStyle(
@@ -228,13 +218,6 @@ abstract final class AppTextStyles {
     fontSize: 10,
     height: 12 / 10,
     fontVariations: [FontVariation.weight(400)],
-    color: AppColors.textPrimary,
-  );
-  static const cardNameM = TextStyle(
-    fontFamily: family,
-    fontSize: 11,
-    height: 16 / 11,
-    fontVariations: [FontVariation.weight(500)],
     color: AppColors.textPrimary,
   );
 

@@ -33,7 +33,6 @@ void main() {
     expect(data.goodsPrice, 67960);
     expect(data.discount, 3396);
     expect(data.totalPrice, 64564);
-    expect(data.buttonName, 'Перейти к заказу');
     expect(
       scheduleLine(order, DateTime(2026, 9, 30)),
       'Дата доставки: сегодня',
@@ -447,7 +446,6 @@ OrderFinal _withoutPhotos(OrderFinal data) {
           totalPrice: item.totalPrice,
           loyalty: item.loyalty,
           itemCount: item.itemCount,
-          buttonName: item.buttonName,
           buttonLink: item.buttonLink,
         ),
     ],

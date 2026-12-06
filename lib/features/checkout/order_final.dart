@@ -99,7 +99,6 @@ class FinalShipment {
     required this.totalPrice,
     required this.loyalty,
     required this.itemCount,
-    required this.buttonName,
     required this.buttonLink,
   });
 
@@ -139,7 +138,6 @@ class FinalShipment {
   final int totalPrice;
   final int? loyalty;
   final int itemCount;
-  final String buttonName;
   final String buttonLink;
 
   bool get payable => !payed && !cancelled;
@@ -221,8 +219,6 @@ class OrderFinal {
       shipments.fold(0, (sum, item) => sum + item.deliveryPrice);
 
   int get totalPrice => shipments.fold(0, (sum, item) => sum + item.totalPrice);
-
-  String get buttonName => _lead?.buttonName ?? '';
 
   String get buttonLink => _lead?.buttonLink ?? '';
 
@@ -384,7 +380,6 @@ FinalShipment _shipment(Map<String, Object?> row) {
     totalPrice: readInt(order['totalPrice']) ?? 0,
     loyalty: _loyalty(row['additionalInfo']),
     itemCount: _count(order['items']),
-    buttonName: _text(button['name']) ?? '',
     buttonLink: _text(button['link']) ?? '',
   );
 }

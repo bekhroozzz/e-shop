@@ -413,22 +413,6 @@ String? _dated(String? raw) {
   return '$dd ${ruMonths[month - 1]}, ${ruWeekdays[date.weekday - 1]}';
 }
 
-class PickupSpot {
-  const PickupSpot({
-    required this.id,
-    required this.title,
-    required this.address,
-    this.metro,
-    this.hours,
-  });
-
-  final String id;
-  final String title;
-  final String address;
-  final String? metro;
-  final String? hours;
-}
-
 /// Pickup chosen during this checkout. Cleared when the screen closes,
 /// so the next visit does not open on the old point.
 class CheckoutStore {
@@ -540,20 +524,6 @@ CheckoutData readCheckout(Object? data) {
     promoCode: _str(basket['promoCode']),
     promoError: _str(basket['promoError']),
   );
-}
-
-List<PickupSpot> readPickupSpots(Object? data) {
-  return [
-    for (final group in readPickupGroups(data))
-      for (final place in group.places)
-        PickupSpot(
-          id: place.id,
-          title: place.slotTitle(store: false),
-          address: place.address,
-          metro: place.metro,
-          hours: place.hours,
-        ),
-  ];
 }
 
 CheckoutDelivery? chosenDelivery(CheckoutData data, CheckoutDraft draft) {

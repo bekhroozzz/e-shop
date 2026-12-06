@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -10,9 +9,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_back_bar.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_loader.dart';
+import '../../core/widgets/app_notice.dart';
+import '../../core/widgets/item_thumb.dart';
 import '../../web_pages.dart';
 import 'order_final.dart';
 
@@ -96,7 +98,7 @@ class _OrderFinalScreenState extends ConsumerState<OrderFinalScreen> {
       backgroundColor: AppColors.backgroundBase,
       body: Column(
         children: [
-          _Bar(onBack: _back),
+          AppBackBar(onBack: _back),
           Expanded(
             child: order.when(
               loading: () => const Center(child: AppLoader()),
@@ -199,7 +201,8 @@ class _OrderFinalViewState extends State<OrderFinalView> {
         ),
         const SizedBox(height: AppSpacing.s16),
         if (data.paymentError) ...[
-          _Banner(
+          AppNotice(
+            align: CrossAxisAlignment.start,
             error: true,
             child: Text.rich(
               TextSpan(
@@ -238,7 +241,10 @@ class _OrderFinalViewState extends State<OrderFinalView> {
         ),
         if (split != null) ...[
           const SizedBox(height: AppSpacing.s24),
-          _Banner(child: Text(split, style: AppTextStyles.textS)),
+          AppNotice(
+            align: CrossAxisAlignment.start,
+            child: Text(split, style: AppTextStyles.textS),
+          ),
         ],
         for (final shipment in data.shipments) ...[
           const SizedBox(height: AppSpacing.s24),
@@ -256,40 +262,6 @@ class _OrderFinalViewState extends State<OrderFinalView> {
         const SizedBox(height: AppSpacing.s40),
         _Summary(data: data, onOrders: widget.onOrders),
       ],
-    );
-  }
-}
-
-class _Bar extends StatelessWidget {
-  const _Bar({required this.onBack});
-
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: AppColors.backgroundBase,
-      child: Padding(
-        padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
-        child: SizedBox(
-          height: AppSpacing.navBarHeight,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: GestureDetector(
-                onTap: onBack,
-                behavior: HitTestBehavior.opaque,
-                child: SvgPicture.asset(
-                  'assets/icons/product_back.svg',
-                  width: AppSpacing.s24,
-                  height: AppSpacing.s24,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -434,7 +406,8 @@ class _Shipment extends StatelessWidget {
         ],
         if (shipment.attention != null) ...[
           const SizedBox(height: AppSpacing.s16),
-          _Banner(
+          AppNotice(
+            align: CrossAxisAlignment.start,
             inset: true,
             child: Text(shipment.attention!, style: AppTextStyles.textS),
           ),
@@ -446,35 +419,7 @@ class _Shipment extends StatelessWidget {
             runSpacing: AppSpacing.s2,
             children: [
               for (final photo in shipment.photos)
-                SizedBox(
-                  width: AppSpacing.checkoutThumbW,
-                  height: AppSpacing.checkoutThumbH,
-                  child: Stack(
-                    children: [
-                      Positioned.fill(child: _Photo(url: photo.url)),
-                      if (photo.quantity > 1)
-                        Positioned(
-                          right: 0,
-                          bottom: 0,
-                          child: ColoredBox(
-                            color: AppColors.backgroundSecondary,
-                            child: SizedBox(
-                              width: AppSpacing.s16,
-                              child: Text(
-                                '${photo.quantity}',
-                                textAlign: TextAlign.center,
-                                style: AppTextStyles.textS.copyWith(
-                                  fontVariations: const [
-                                    FontVariation.weight(600),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+                ItemThumb(url: photo.url, quantity: photo.quantity),
             ],
           ),
         ],
@@ -592,72 +537,6 @@ class _Line extends StatelessWidget {
           child: Text(value, style: style, textAlign: TextAlign.right),
         ),
       ],
-    );
-  }
-}
-
-class _Banner extends StatelessWidget {
-  const _Banner({required this.child, this.error = false, this.inset = false});
-
-  final Widget child;
-  final bool error;
-  final bool inset;
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: error ? AppColors.backgroundError : AppColors.backgroundSecondary,
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: inset ? AppSpacing.s16 : AppSpacing.s20,
-          vertical: AppSpacing.s16,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const _Mark(),
-            const SizedBox(width: AppSpacing.s12),
-            Expanded(child: child),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Mark extends StatelessWidget {
-  const _Mark();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: AppSpacing.s24,
-      height: AppSpacing.s24,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: AppColors.textPrimary),
-      ),
-      child: const Text('i', style: AppTextStyles.textM),
-    );
-  }
-}
-
-class _Photo extends StatelessWidget {
-  const _Photo({required this.url});
-
-  final String url;
-
-  @override
-  Widget build(BuildContext context) {
-    if (url.isEmpty) {
-      return const ColoredBox(color: AppColors.backgroundSecondary);
-    }
-    return Image.network(
-      url,
-      fit: BoxFit.cover,
-      errorBuilder: (context, error, stackTrace) =>
-          const ColoredBox(color: AppColors.backgroundSecondary),
     );
   }
 }

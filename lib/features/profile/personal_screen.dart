@@ -12,6 +12,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_loader.dart';
+import '../../core/widgets/app_nav_bar.dart';
 import '../../core/widgets/app_refresh.dart';
 import '../../web_pages.dart';
 import '../auth/auth_controller.dart';
@@ -32,7 +33,7 @@ class PersonalScreen extends ConsumerWidget {
         body: SafeArea(
           child: Column(
             children: [
-              const _Bar(),
+              AppNavBar(title: AppText.myData, onBack: () => context.pop()),
               Expanded(
                 child: state.loading
                     ? const Center(child: AppLoader())
@@ -141,7 +142,7 @@ class PersonalCard {
   final String? brand;
 }
 
-class PersonalView extends StatefulWidget {
+class PersonalView extends StatelessWidget {
   const PersonalView({
     super.key,
     required this.draft,
@@ -192,14 +193,9 @@ class PersonalView extends StatefulWidget {
   final Future<void> Function()? onRefresh;
 
   @override
-  State<PersonalView> createState() => _PersonalViewState();
-}
-
-class _PersonalViewState extends State<PersonalView> {
-  @override
   Widget build(BuildContext context) {
-    final action = personalAction(widget.draft, widget.saved);
-    final phoneDirty = widget.draft.phoneDigits != widget.saved.phoneDigits;
+    final action = personalAction(draft, saved);
+    final phoneDirty = draft.phoneDigits != saved.phoneDigits;
     final bottom = MediaQuery.paddingOf(context).bottom;
     return Scaffold(
       backgroundColor: AppColors.backgroundBase,
@@ -207,10 +203,10 @@ class _PersonalViewState extends State<PersonalView> {
         bottom: false,
         child: Column(
           children: [
-            const _Bar(),
+            AppNavBar(title: AppText.myData, onBack: () => context.pop()),
             Expanded(
               child: AppRefresh(
-                onRefresh: widget.onRefresh ?? () async {},
+                onRefresh: onRefresh ?? () async {},
                 child: ListView(
                   physics: appRefreshPhysics,
                   padding: EdgeInsets.only(bottom: bottom + AppSpacing.s24),
@@ -225,57 +221,48 @@ class _PersonalViewState extends State<PersonalView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _CityLine(
-                            name: widget.cityName,
-                            onTap: widget.onCity,
-                          ),
+                          _CityLine(name: cityName, onTap: onCity),
                           const SizedBox(height: AppSpacing.s16),
-                          _NameField(
-                            text: widget.draft.fullName,
-                            onChanged: widget.onName,
-                          ),
+                          _NameField(text: draft.fullName, onChanged: onName),
                           const SizedBox(height: AppSpacing.s16),
                           _BirthdayField(
-                            text: widget.draft.birthday,
-                            onChanged: widget.onBirthday,
+                            text: draft.birthday,
+                            onChanged: onBirthday,
                           ),
                           const SizedBox(height: AppSpacing.s16),
                           Row(
                             children: [
                               Expanded(
                                 child: _PhoneField(
-                                  digits: widget.draft.phoneDigits,
+                                  digits: draft.phoneDigits,
                                   emphasize: phoneDirty,
-                                  onChanged: widget.onPhoneDigits,
+                                  onChanged: onPhoneDigits,
                                 ),
                               ),
                               if (action == PersonalAction.confirmPhone) ...[
                                 const SizedBox(width: AppSpacing.s8),
-                                _ConfirmChip(onTap: widget.onConfirmPhone),
+                                _ConfirmChip(onTap: onConfirmPhone),
                               ],
                             ],
                           ),
                           const SizedBox(height: AppSpacing.s16),
-                          _EmailField(
-                            text: widget.draft.email,
-                            onChanged: widget.onEmail,
-                          ),
+                          _EmailField(text: draft.email, onChanged: onEmail),
                           const SizedBox(height: AppSpacing.s16),
                           Row(
                             children: [
                               Expanded(
                                 child: _SizeField(
                                   hint: AppText.clothingSize,
-                                  value: widget.clothingLabel,
-                                  onTap: widget.onClothing,
+                                  value: clothingLabel,
+                                  onTap: onClothing,
                                 ),
                               ),
                               const SizedBox(width: AppSpacing.s16),
                               Expanded(
                                 child: _SizeField(
                                   hint: AppText.shoeSize,
-                                  value: widget.shoeLabel,
-                                  onTap: widget.onShoe,
+                                  value: shoeLabel,
+                                  onTap: onShoe,
                                 ),
                               ),
                             ],
@@ -287,22 +274,22 @@ class _PersonalViewState extends State<PersonalView> {
                               children: [
                                 _Gender(
                                   label: AppText.woman,
-                                  selected: widget.draft.gender == 'F',
-                                  onTap: () => widget.onGender('F'),
+                                  selected: draft.gender == 'F',
+                                  onTap: () => onGender('F'),
                                 ),
                                 const SizedBox(width: AppSpacing.s24),
                                 _Gender(
                                   label: AppText.man,
-                                  selected: widget.draft.gender == 'M',
-                                  onTap: () => widget.onGender('M'),
+                                  selected: draft.gender == 'M',
+                                  onTap: () => onGender('M'),
                                 ),
                               ],
                             ),
                           ),
-                          if (widget.error != null) ...[
+                          if (error != null) ...[
                             const SizedBox(height: AppSpacing.s16),
                             Text(
-                              widget.error!,
+                              error!,
                               style: AppTextStyles.textM.copyWith(
                                 color: AppColors.error,
                               ),
@@ -311,7 +298,7 @@ class _PersonalViewState extends State<PersonalView> {
                           Padding(
                             padding: const EdgeInsets.only(top: AppSpacing.s24),
                             child: GestureDetector(
-                              onTap: widget.onDelete,
+                              onTap: onDelete,
                               behavior: HitTestBehavior.opaque,
                               child: Row(
                                 children: [
@@ -336,12 +323,12 @@ class _PersonalViewState extends State<PersonalView> {
                                   ? AppText.confirmPhone
                                   : AppText.save,
                               expand: true,
-                              loading: widget.saving,
-                              onPressed: widget.saving || action == null
+                              loading: saving,
+                              onPressed: saving || action == null
                                   ? null
                                   : action == PersonalAction.confirmPhone
-                                  ? widget.onConfirmPhone
-                                  : widget.onSave,
+                                  ? onConfirmPhone
+                                  : onSave,
                             ),
                           ),
                         ],
@@ -355,8 +342,8 @@ class _PersonalViewState extends State<PersonalView> {
                         color: AppColors.controlBorder,
                       ),
                     ),
-                    _Addresses(addresses: widget.addresses),
-                    if (widget.cards.isNotEmpty) ...[
+                    _Addresses(addresses: addresses),
+                    if (cards.isNotEmpty) ...[
                       const SizedBox(
                         height: 49,
                         child: Divider(
@@ -380,12 +367,11 @@ class _PersonalViewState extends State<PersonalView> {
                               style: AppTextStyles.h2,
                             ),
                             const SizedBox(height: AppSpacing.s16),
-                            for (var i = 0; i < widget.cards.length; i++) ...[
+                            for (var i = 0; i < cards.length; i++) ...[
                               if (i > 0) const SizedBox(height: AppSpacing.s16),
                               _CardRow(
-                                card: widget.cards[i],
-                                onDelete: () =>
-                                    widget.onDeleteCard(widget.cards[i].id),
+                                card: cards[i],
+                                onDelete: () => onDeleteCard(cards[i].id),
                               ),
                             ],
                           ],
@@ -398,36 +384,6 @@ class _PersonalViewState extends State<PersonalView> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Bar extends StatelessWidget {
-  const _Bar();
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 44,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Text(AppText.myData.toUpperCase(), style: AppTextStyles.h2),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: IconButton(
-              onPressed: () => context.pop(),
-              padding: const EdgeInsets.all(AppSpacing.s8),
-              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-              icon: SvgPicture.asset(
-                'assets/icons/auth_back.svg',
-                width: 24,
-                height: 24,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

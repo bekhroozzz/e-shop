@@ -172,27 +172,6 @@ void main() {
     expect(gate.take(), isTrue);
   });
 
-  test('pickup points are read from grouped lists', () {
-    final spots = readPickupSpots([
-      {
-        'tkName': '5post',
-        'services': <String>[],
-        'pickupPoints': [
-          {
-            'id': '42',
-            'name': 'ПВЗ',
-            'deliveryService': '5post',
-            'address': 'ул. Петропавловская 100',
-            'workTime': 'Ежедневно: 9:00 – 20:00',
-            'additionalInfo': {'metro': 'Петровско-Разумовская'},
-          },
-        ],
-      },
-    ]);
-    expect(spots.single.title, 'Пункт выдачи «5post»');
-    expect(spots.single.metro, 'Петровско-Разумовская');
-  });
-
   testWidgets('empty deliveries keeps the goods and the city', (tester) async {
     await tester.pumpWidget(
       _app(

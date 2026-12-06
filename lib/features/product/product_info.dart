@@ -9,6 +9,7 @@ import '../../core/api/api_client.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_error_state.dart';
+import '../../core/widgets/app_image.dart';
 import '../../core/widgets/app_loader.dart';
 import '../../web_pages.dart';
 import 'product_controller.dart';
@@ -387,12 +388,11 @@ class _Sizes extends StatelessWidget {
           const SizedBox(height: AppSpacing.s16),
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 240),
-            child: Image.network(
-              fit.sketch!,
+            child: AppImage(
+              fit.sketch,
               width: double.infinity,
               fit: BoxFit.contain,
-              errorBuilder: (context, error, stackTrace) =>
-                  const SizedBox.shrink(),
+              placeholder: const SizedBox.shrink(),
             ),
           ),
         ],
@@ -1112,7 +1112,7 @@ String _tail(ProductDelivery delivery) {
       : price == 0
       ? 'бесплатно'
       : 'от ${formatRubles(price)}';
-  return [if (when != null) when, if (cost.isNotEmpty) cost].join(' — ');
+  return [?when, if (cost.isNotEmpty) cost].join(' — ');
 }
 
 String? _when(DateTime? date) {

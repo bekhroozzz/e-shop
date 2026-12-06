@@ -11,6 +11,7 @@ import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_image.dart';
 import '../../core/widgets/app_loader.dart';
+import '../../core/widgets/app_nav_bar.dart';
 import '../../core/widgets/app_refresh.dart';
 import '../../web_pages.dart';
 import 'orders.dart';
@@ -26,7 +27,7 @@ class OrdersScreen extends ConsumerWidget {
       body: SafeArea(
         child: Column(
           children: [
-            const _Bar(),
+            AppNavBar(title: AppText.myOrders, onBack: () => context.pop()),
             Expanded(
               child: orders.when(
                 loading: () => const Center(child: AppLoader()),
@@ -137,36 +138,6 @@ class OrdersView extends StatelessWidget {
             onPay: order.paymentLink == null ? null : () => onPay(order),
           );
         },
-      ),
-    );
-  }
-}
-
-class _Bar extends StatelessWidget {
-  const _Bar();
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 44,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Text(AppText.myOrders.toUpperCase(), style: AppTextStyles.h2),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: IconButton(
-              onPressed: () => context.pop(),
-              padding: const EdgeInsets.all(AppSpacing.s8),
-              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-              icon: SvgPicture.asset(
-                'assets/icons/auth_back.svg',
-                width: 24,
-                height: 24,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
