@@ -14,7 +14,7 @@ import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_loader.dart';
 import '../../core/widgets/app_refresh.dart';
 import '../../web_pages.dart';
-import '../product/product_info.dart';
+import '../city/city_picker.dart';
 import 'profile_controller.dart';
 
 /// Phone from the original profile. The Telegram address is not in the project.

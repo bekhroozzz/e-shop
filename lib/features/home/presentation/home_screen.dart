@@ -28,7 +28,7 @@ import '../../../core/widgets/home_header.dart';
 import '../../../core/widgets/product_card.dart';
 import '../../../web_pages.dart';
 import '../../catalog/catalog_query.dart' show productImage;
-import '../../product/product_info.dart';
+import '../../city/city_picker.dart';
 import 'home_controller.dart';
 
 class HomeScreen extends ConsumerWidget {

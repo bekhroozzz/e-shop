@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../app_config.dart';
 import '../../core/api/api_client.dart';
@@ -11,6 +14,48 @@ import 'courier.dart';
 import 'pickup_points.dart';
 
 final checkoutStoreProvider = Provider<CheckoutStore>((ref) => CheckoutStore());
+
+/// Pickup chosen during this checkout. Cleared when the screen closes,
+/// so the next visit does not open on the old point.
+class CheckoutStore {
+  CheckoutStore({FlutterSecureStorage? storage})
+    : _storage = storage ?? secureStorage;
+
+  CheckoutStore.memory() : _storage = null;
+
+  static const key = 'checkout.pickups';
+
+  final FlutterSecureStorage? _storage;
+  String? _memory;
+  var _empty = false;
+  Future<void> _tail = Future.value();
+
+  Future<List<SavedPoint>> read() async {
+    if (_empty) return const [];
+    final storage = _storage;
+    final raw = storage == null ? _memory : await storage.read(key: key);
+    return decodePoints(raw);
+  }
+
+  Future<void> write(List<SavedPoint> points) {
+    _empty = points.isEmpty;
+    final raw = points.isEmpty
+        ? null
+        : jsonEncode([for (final point in points) point.toJson()]);
+    final storage = _storage;
+    if (storage == null) {
+      _memory = raw;
+      return Future.value();
+    }
+    // Writes run in order, so leaving cannot be overwritten by an older save.
+    final done = _tail.then((_) {
+      if (raw == null) return storage.delete(key: key);
+      return storage.write(key: key, value: raw);
+    });
+    _tail = done.then((_) {}, onError: (_, _) {});
+    return done;
+  }
+}
 
 // Not the app Dio: DaData must never see session cookies or tokens.
 final _dadata = Dio(

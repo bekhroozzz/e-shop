@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:idol/core/api/api_client.dart';
-import 'package:idol/features/product/product_info.dart';
+import 'package:idol/features/city/city_picker.dart';
 
 void main() {
   setUp(resetCityCatalog);
