@@ -131,10 +131,10 @@ class SmallBasketController extends AsyncNotifier<SmallBasket> {
 
 class BasketController extends AsyncNotifier<BasketView> {
   Timer? _timer;
+  Future<void>? _flight;
   var _pending = <int, BasketEdit>{};
   BasketView? _base;
   var _generation = 0;
-  var _request = 0;
   var _syncing = 0;
 
   @override
@@ -143,7 +143,6 @@ class BasketController extends AsyncNotifier<BasketView> {
     _pending = {};
     _base = null;
     _generation++;
-    _request++;
     ref.onDispose(() => _timer?.cancel());
     return _load();
   }
@@ -186,12 +185,18 @@ class BasketController extends AsyncNotifier<BasketView> {
 
   /// Pull-to-refresh. Pending edits are sent first. A failed load keeps the list.
   Future<void> reload() async {
-    if (_pending.isNotEmpty) {
+    if (_pending.isNotEmpty || _flight != null) {
       _timer?.cancel();
-      await _flush();
+      _kick();
+      final flight = _flight;
+      if (flight != null) await flight;
+      if (_pending.isNotEmpty) {
+        _timer?.cancel();
+        _kick();
+        await _flight;
+      }
       return;
     }
-    if (_syncing > 0) return;
     try {
       final next = await _load();
       if (!ref.mounted) return;
@@ -224,6 +229,8 @@ class BasketController extends AsyncNotifier<BasketView> {
     final items = _pending;
     _pending = {};
     _base = null;
+    final flight = _flight;
+    if (flight != null) await flight;
     _sync(true);
     try {
       await _run((dio) async {
@@ -266,13 +273,22 @@ class BasketController extends AsyncNotifier<BasketView> {
 
   void _arm() {
     _timer?.cancel();
-    _timer = Timer(const Duration(milliseconds: 400), _flush);
+    _timer = Timer(const Duration(milliseconds: 400), _kick);
   }
 
-  Future<void> _flush() async {
-    if (_pending.isEmpty) return;
+  /// One sync at a time. Edits made while it is on the wire stay pending and
+  /// leave together after this response is applied.
+  void _kick() {
+    if (_flight != null || _pending.isEmpty) return;
     final generation = _generation;
-    final request = ++_request;
+    _flight = _flush(generation).whenComplete(() {
+      _flight = null;
+      if (generation != _generation || _pending.isEmpty) return;
+      _arm();
+    });
+  }
+
+  Future<void> _flush(int generation) async {
     final items = _pending;
     final promo = _base?.promoCode ?? state.value?.promoCode;
     _pending = {};
@@ -283,24 +299,22 @@ class BasketController extends AsyncNotifier<BasketView> {
         '/api/basket/sync',
         data: _syncBody(items, promo),
       );
-      if (generation != _generation || request != _request) return;
+      if (generation != _generation) return;
       final next = adoptSelection(readBasket(response.data), state.value);
       _base = _pending.isEmpty ? null : next;
       _show(_pending.isEmpty ? next : applyEdits(next, _pending));
-      if (_pending.isNotEmpty) _arm();
     } on DioException catch (error) {
-      if (generation != _generation || request != _request) return;
+      if (generation != _generation) return;
       final newer = _pending;
       _pending = {};
       final failure = _error(error);
       try {
         final fresh = await _load();
-        if (generation != _generation || request != _request) return;
+        if (generation != _generation) return;
         _base = newer.isEmpty ? null : fresh;
         _pending = newer;
         final painted = newer.isEmpty ? fresh : applyEdits(fresh, newer);
         _show(painted.copy(notice: failure.message));
-        if (newer.isNotEmpty) _arm();
       } on DioException {
         final current = state.value;
         if (current != null) {

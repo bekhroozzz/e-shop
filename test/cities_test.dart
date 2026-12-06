@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:idol/core/api/api_client.dart';
 import 'package:idol/features/product/product_info.dart';
 
 void main() {
+  setUp(resetCityCatalog);
   test('city catalog keeps rows the generated model rejects', () {
     final cities = citiesFromJson([
       {
@@ -35,6 +38,52 @@ void main() {
     expect(cities.first.fias, '0c5b2444-70a0-4932-980c-b4dc0d3f02b5');
     expect(cities[1].fias, isNull);
     expect(cities.last.id, 1);
+  });
+
+  test('the city catalog is requested once per session', () async {
+    var calls = 0;
+    const cities = [
+      CityOption(id: 216, name: 'Москва и область', locationName: 'Москва'),
+    ];
+    Future<List<CityOption>> fetch() async {
+      calls++;
+      return cities;
+    }
+
+    expect(await loadCityCatalog(fetch), same(cities));
+    expect(await loadCityCatalog(fetch), same(cities));
+    expect(calls, 1);
+  });
+
+  test('two opens share one city catalog request', () async {
+    var calls = 0;
+    final gate = Completer<List<CityOption>>();
+    Future<List<CityOption>> fetch() {
+      calls++;
+      return gate.future;
+    }
+
+    final first = loadCityCatalog(fetch);
+    final second = loadCityCatalog(fetch);
+    const cities = [CityOption(id: 1, name: 'Истра', locationName: 'Истра')];
+    gate.complete(cities);
+
+    expect(await first, same(cities));
+    expect(await second, same(cities));
+    expect(calls, 1);
+  });
+
+  test('a failed city catalog is requested again', () async {
+    var calls = 0;
+    Future<List<CityOption>> fetch() async {
+      calls++;
+      if (calls == 1) throw StateError('offline');
+      return const [];
+    }
+
+    await expectLater(loadCityCatalog(fetch), throwsStateError);
+    expect(await loadCityCatalog(fetch), isEmpty);
+    expect(calls, 2);
   });
 
   test('city search starts at three characters', () {

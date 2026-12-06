@@ -380,15 +380,14 @@ String? _metroColor(Map item, Map extra) {
   return _str(extra['metroColor']);
 }
 
+/// `omni` when the shop can hand over at least one item now, otherwise `omni2`.
 String _shipment(Map item, String fallback) {
   final offers = item['availableOffers'];
-  if (offers is Map) {
-    final now = offers['omni'];
-    if (now is Map && now.isNotEmpty) return 'omni';
-    final later = offers['omni2'];
-    if (later is Map && later.isNotEmpty) return 'omni2';
-  }
-  return fallback;
+  if (offers is! Map) return fallback;
+  final now = offers['omni'];
+  final later = offers['omni2'];
+  if (now is! Map && later is! Map) return fallback;
+  return now is Map && now.isNotEmpty ? 'omni' : 'omni2';
 }
 
 Map<String, int> _offers(Map item, String shipment) {

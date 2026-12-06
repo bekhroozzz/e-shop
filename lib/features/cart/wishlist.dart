@@ -1,5 +1,3 @@
-import '../catalog/catalog_query.dart';
-
 class WishItem {
   const WishItem({
     required this.id,
@@ -32,24 +30,62 @@ List<int> readFavoriteIds(Object? data) {
   return ids;
 }
 
+/// Parsed by hand: the generated `Product2` fails on live `images` and
+/// `dimensionGrid`. The favorite is the `selected` color, else the first.
 List<WishItem> readWishlist(Object? data) {
   if (data is! Map) return const [];
-  final items = data['items'] ?? data['elements'];
-  return [
-    for (final card in readLinkedList(items))
-      if (card.linkedProducts.isNotEmpty)
-        WishItem(
-          id: card.linkedProducts.first.id,
-          code: card.linkedProducts.first.code,
-          name: card.linkedProducts.first.name,
-          price: card.linkedProducts.first.price,
-          oldPrice: card.linkedProducts.first.oldPrice,
-          badges: [
-            for (final label in card.linkedProducts.first.labels) label.name,
-          ],
-          image: productImage(card.linkedProducts.first),
-        ),
-  ];
+  final cards = data['items'] ?? data['elements'];
+  if (cards is! List) return const [];
+  final result = <WishItem>[];
+  for (final card in cards) {
+    final products = card is Map ? card['linkedProducts'] : null;
+    if (products is! List) continue;
+    final maps = products.whereType<Map>();
+    if (maps.isEmpty) continue;
+    final product = maps.firstWhere(
+      (item) => item['selected'] == true,
+      orElse: () => maps.first,
+    );
+    final id = _int(product['id']);
+    final name = product['name'];
+    if (id == null || name is! String || name.isEmpty) continue;
+    final code = product['code'];
+    final labels = product['labels'];
+    result.add(
+      WishItem(
+        id: id,
+        code: code is String ? code : null,
+        name: name,
+        price: _int(product['price']),
+        oldPrice: _int(product['oldPrice']),
+        badges: [
+          if (labels is List)
+            for (final label in labels)
+              if (label is Map && label['name'] is String)
+                label['name'] as String,
+        ],
+        image: _image(product['images']),
+      ),
+    );
+  }
+  return result;
+}
+
+/// Wishlist `/full` gives a list of urls, the catalog gives `{medium: [{src}]}`.
+String? _image(Object? images) {
+  if (images is List) {
+    final first = images.firstOrNull;
+    return first is String ? first : null;
+  }
+  if (images is! Map) return null;
+  for (final size in const ['medium', 'small', 'large']) {
+    final set = images[size];
+    if (set is List && set.isNotEmpty && set.first is Map) {
+      final src = (set.first as Map)['src'];
+      if (src is String) return src;
+    }
+  }
+  return null;
 }
 
 /// `pagination.pages` on `GET /api/catalog/favorite-products/full`.

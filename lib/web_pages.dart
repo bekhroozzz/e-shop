@@ -91,6 +91,7 @@ class AppText {
   static const unavailableNote =
       'Можно оформить отдельным заказом, они будут ждать вас в корзине';
   static const recipient = 'Данные получателя';
+  static const recipientMissing = 'Заполните данные получателя';
   static const recipientNote =
       'Укажите имя и фамилию как в паспорте. Для получения товара необходимо предоставить паспорт';
   static const paymentMethods = 'Способы оплаты';
@@ -141,6 +142,7 @@ class AppText {
   static const noFitting = 'без примерки';
   static const expressTitle = 'Экспресс-доставка без примерки';
   static const today = 'Сегодня';
+  static const tomorrow = 'Завтра';
   static const withFittingPartial = 'С примеркой и частичным выкупом';
   static const withFittingOnly = 'С примеркой и без частичного выкупа';
   static const withoutFitting = 'Без примерки';
@@ -150,6 +152,30 @@ class AppText {
       'Чтобы продолжить оформление заказа, необходимо выбрать магазин';
   static const placeOrder = 'Оформить заказ';
   static const pay = 'Оплатить';
+  static const thanksOrder = 'Спасибо за заказ';
+  static const orderAwaiting = 'Заказ ожидает оплаты';
+  static const orderPaid = 'Оплачен';
+  static const orderExpired = 'Отменен';
+  static const orderCancelled = 'Отменён';
+  static const toOrder = 'Перейти к заказу';
+  static const orderInfoLead = 'Вся информация о заказе доступна в ';
+  static const orderInfoCabinet = 'Личном кабинете';
+  static const orderInfoMail = ' и отправлена на вашу почту ';
+  static const paymentDeclinedLead = 'Оплата ';
+  static const paymentDeclinedWord = 'отклонена';
+  static const paymentDeclinedRest =
+      '. Проверьте введенные данные, достаточность средств на карте и повторите операцию';
+  static const splitLead = 'Доставим';
+  static const splitRest =
+      'отправим с разных складов, оплата каждого отправления отдельно';
+  static const orderRecipient = 'Получатель';
+  static const bonusesToAdd = 'Будет начислено бонусов';
+  static const orderFree = 'Бесплатно';
+  static const deliveryOn = 'Доставка: ';
+  static const deliveryDateLabel = 'Дата доставки: ';
+  static const withFittingShort = 'с примеркой';
+  static const porchWord = 'подъезд';
+  static const floorWord = 'этаж';
   static const passportLead = 'При получении товара необходимо предоставить ';
   static const passportWord = 'паспорт';
   static const mailingLead = 'Я даю согласие на обработку ';
@@ -160,9 +186,14 @@ class AppText {
   static const deliveryCost = 'Доставка';
   static const noPoints = 'Пункты выдачи не найдены';
   static const checkoutEmpty = 'В корзине нет товаров для оформления';
+  static const noDelivery =
+      'К сожалению, в данный момент, мы не можем доставить товары в ваш населенный пункт. Вы можете выбрать ближайший крупный город.';
   static const payment = 'Оплата';
   static const orders = 'Заказы';
   static const order = 'Заказ';
+  static const noOrders = 'Вы ещё не делали заказов';
+  static const noStoreOrders = 'Здесь будут ваши розничные покупки';
+  static const copied = 'Скопировано';
   static const orderReturn = 'Возврат';
   static const auth = 'Вход';
   static const authTitle = 'Вход или регистрация';

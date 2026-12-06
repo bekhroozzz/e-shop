@@ -21,6 +21,7 @@ class ApiSession {
   static const cookiesKey = 'cookies';
   static const userKey = 'user';
   static const cityKey = 'city';
+  static const favoritesKey = 'favorites';
 
   final FlutterSecureStorage? _storage;
   final Map<String, String> _memory = {};
@@ -181,6 +182,25 @@ class ApiSession {
         if (region.isNotEmpty) 'region': region,
       }),
     );
+  }
+
+  /// Guest favorites, kept until login moves them to the account.
+  Future<List<int>> readFavorites() async {
+    try {
+      final decoded = jsonDecode(await _read(favoritesKey) ?? '');
+      if (decoded is! List) return [];
+      return [
+        for (final id in decoded)
+          if (id is int) id,
+      ];
+    } on Object {
+      return [];
+    }
+  }
+
+  Future<void> writeFavorites(List<int> ids) {
+    if (ids.isEmpty) return _delete(favoritesKey);
+    return _write(favoritesKey, jsonEncode(ids));
   }
 
   Future<void> storeSetCookies(Uri uri, List<String>? lines) async {

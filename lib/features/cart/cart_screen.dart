@@ -647,6 +647,7 @@ class _Counter extends ConsumerWidget {
           child: Row(
             children: [
               GestureDetector(
+                key: Key('cart-minus-${line.basketId}'),
                 onTap: drop,
                 child: SvgPicture.asset(
                   line.quantity > 1
@@ -666,6 +667,7 @@ class _Counter extends ConsumerWidget {
               ),
               const SizedBox(width: AppSpacing.s8),
               GestureDetector(
+                key: Key('cart-plus-${line.basketId}'),
                 onTap: limit != null && line.quantity >= limit
                     ? null
                     : () => notifier.setQuantity(
@@ -903,8 +905,10 @@ class _Wishlist extends ConsumerWidget {
       skipLoadingOnReload: true,
       skipError: true,
       loading: () => const Center(child: AppLoader()),
-      // A missing product payload is an empty wishlist, not an error screen.
-      error: (error, _) => empty,
+      error: (error, _) => AppErrorState(
+        message: error is ApiException ? error.message : AppText.requestFailed,
+        onRetry: () => ref.invalidate(favoriteIdsProvider),
+      ),
       data: (items) {
         if (items.isEmpty) return empty;
         return AppRefresh(
@@ -958,7 +962,12 @@ class _WishCard extends ConsumerWidget {
             badges: item.badges,
             image: item.image == null
                 ? null
-                : Image.network(item.image!, fit: BoxFit.cover),
+                : Image.network(
+                    item.image!,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) =>
+                        const ColoredBox(color: AppColors.backgroundSecondary),
+                  ),
           ),
           Positioned(
             right: 0,

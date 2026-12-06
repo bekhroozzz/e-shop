@@ -5,9 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../app_config.dart';
-import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
@@ -92,6 +92,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         },
         onPoint: (shipment) => _pickPoint(context, ref, state, shipment),
         onMissing: () => ref.read(checkoutProvider.notifier).markMissing(),
+        onPlace: (body) => _place(context, ref, body),
         loadAddresses: () =>
             ref.read(checkoutProvider.notifier).loadAddresses(),
         loadIntervals: (body) =>
@@ -110,6 +111,48 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       ),
     );
   }
+}
+
+Future<void> _place(
+  BuildContext context,
+  WidgetRef ref,
+  Map<String, Object?> body,
+) async {
+  final orders = await ref.read(checkoutProvider.notifier).place(body);
+  if (!context.mounted || orders.isEmpty) return;
+  final payment = body['payment'];
+  final code = payment is Map ? payment['code'] : null;
+  PlacedOrder? unpaid;
+  for (final order in orders) {
+    if (!order.payed && order.url.isNotEmpty) {
+      unpaid = order;
+      break;
+    }
+  }
+  if (unpaid != null && code != 'cash') {
+    await _openPayment(context, unpaid.url);
+  }
+  if (!context.mounted) return;
+  context.go('/checkout/final/${orders.first.id}');
+}
+
+Future<void> _openPayment(BuildContext context, String link) async {
+  final base = Uri.parse(AppConfig.apiBaseUrl);
+  final target = Uri.tryParse(link);
+  if (target != null && target.hasScheme && !opensInWebView(base, target)) {
+    await launchUrl(target, mode: LaunchMode.externalApplication);
+    return;
+  }
+  if (!context.mounted) return;
+  final path = target == null || !target.hasScheme
+      ? link
+      : '${target.path}${target.hasQuery ? '?${target.query}' : ''}';
+  await context.push(
+    Uri(
+      path: '/webview',
+      queryParameters: {'title': AppText.pay, 'path': path},
+    ).toString(),
+  );
 }
 
 String _checkoutKey(CheckoutData data) {
@@ -140,7 +183,7 @@ Future<void> _pickPoint(
 ) async {
   final delivery = chosenDelivery(state.data, state.draft);
   if (delivery == null) return;
-  final store = delivery.code == 'omni';
+  final store = isStoreDelivery(delivery.code);
   final place = await Navigator.of(context).push<PickupPlace>(
     MaterialPageRoute(
       builder: (context) => PickupMapPage(
@@ -195,6 +238,7 @@ class CheckoutPage extends StatefulWidget {
     required this.onPromo,
     required this.onPoint,
     required this.onMissing,
+    this.onPlace,
     this.onRefresh,
     this.loadAddresses,
     this.loadIntervals,
@@ -210,6 +254,7 @@ class CheckoutPage extends StatefulWidget {
   final ValueChanged<String> onPromo;
   final ValueChanged<String> onPoint;
   final String? Function() onMissing;
+  final Future<void> Function(Map<String, Object?> body)? onPlace;
   final Future<void> Function()? onRefresh;
   final Future<List<CourierAddress>> Function()? loadAddresses;
   final Future<CourierIntervals> Function(Map<String, Object?> body)?
@@ -231,6 +276,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
   late final _promo = TextEditingController(text: widget.state.draft.promoCode);
   var _promoOpen = false;
   var _mailing = true;
+  var _placing = false;
+  String? _orderError;
   String? _tip;
   OverlayEntry? _tipEntry;
 
@@ -248,25 +295,52 @@ class _CheckoutPageState extends State<CheckoutPage> {
   GlobalKey _keyFor(String code) => _keys.putIfAbsent(code, GlobalKey.new);
 
   Future<void> _pay() async {
-    if (widget.state.refreshing) return;
+    if (widget.state.refreshing || _placing) return;
     if (!_gate.take()) return;
     try {
       final courier = await _courier.currentState?.markMissing();
       final code = courier ?? widget.onMissing();
-      if (code == null) return;
-      final done = Completer<void>();
-      WidgetsBinding.instance.addPostFrameCallback((_) => done.complete());
-      await done.future;
-      if (!mounted) return;
-      final target = _keyFor(code).currentContext;
-      if (target == null || !target.mounted) return;
-      await Scrollable.ensureVisible(
-        target,
-        alignment: 0.3,
-        duration: const Duration(milliseconds: 250),
+      if (code != null) {
+        final done = Completer<void>();
+        WidgetsBinding.instance.addPostFrameCallback((_) => done.complete());
+        await done.future;
+        if (!mounted) return;
+        final target = _keyFor(code).currentContext;
+        if (target == null || !target.mounted) return;
+        await Scrollable.ensureVisible(
+          target,
+          alignment: 0.3,
+          duration: const Duration(milliseconds: 250),
+        );
+        return;
+      }
+      if (_name.text.trim().isEmpty ||
+          _email.text.trim().isEmpty ||
+          _phone.text.trim().isEmpty) {
+        setState(() => _orderError = AppText.recipientMissing);
+        return;
+      }
+      final place = widget.onPlace;
+      final body = orderBody(
+        data: widget.state.data,
+        draft: widget.state.draft,
+        name: _name.text,
+        email: _email.text,
+        phone: _phone.text,
+        mailing: _mailing,
+        courier: _courier.currentState?.place(),
       );
+      if (place == null || body == null) return;
+      setState(() {
+        _placing = true;
+        _orderError = null;
+      });
+      await place(body);
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _orderError = error.message);
     } finally {
       _gate.release();
+      if (mounted && _placing) setState(() => _placing = false);
     }
   }
 
@@ -337,7 +411,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                           ),
                         )
                       else ...[
-                        if (state.notice != null)
+                        if (_orderError != null || state.notice != null)
                           Padding(
                             padding: const EdgeInsets.fromLTRB(
                               AppSpacing.s20,
@@ -346,7 +420,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                               0,
                             ),
                             child: Text(
-                              state.notice!,
+                              _orderError ?? state.notice!,
                               style: AppTextStyles.textS.copyWith(
                                 color: AppColors.error,
                               ),
@@ -373,46 +447,49 @@ class _CheckoutPageState extends State<CheckoutPage> {
                             suggest: widget.suggest,
                           ),
                         ),
-                        const SizedBox(height: AppSpacing.s40),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.s20,
+                        if (data.deliveries.isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.s40),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.s20,
+                            ),
+                            child: _Recipient(
+                              name: _name,
+                              phone: _phone,
+                              email: _email,
+                              mailing: data.user.mailing,
+                              checked: _mailing,
+                              onMailing: (value) =>
+                                  setState(() => _mailing = value),
+                            ),
                           ),
-                          child: _Recipient(
-                            name: _name,
-                            phone: _phone,
-                            email: _email,
-                            mailing: data.user.mailing,
-                            checked: _mailing,
-                            onMailing: (value) =>
-                                setState(() => _mailing = value),
+                          const SizedBox(height: AppSpacing.s40),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.s20,
+                            ),
+                            child: _Payments(
+                              payments: data.payments,
+                              chosen: payment,
+                              cashBlocked: cashBlocked,
+                              saveCard: state.draft.saveCard,
+                              onPayment: widget.onPayment,
+                              onSaveCard: widget.onSaveCard,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: AppSpacing.s40),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.s20,
+                          const SizedBox(height: AppSpacing.s40),
+                          _Summary(
+                            data: data,
+                            draft: state.draft,
+                            refreshing: state.refreshing || _placing,
+                            promo: _promo,
+                            promoOpen: _promoOpen,
+                            onPromoOpen: () =>
+                                setState(() => _promoOpen = true),
+                            onPromo: () => widget.onPromo(_promo.text),
+                            onPay: _pay,
                           ),
-                          child: _Payments(
-                            payments: data.payments,
-                            chosen: payment,
-                            cashBlocked: cashBlocked,
-                            saveCard: state.draft.saveCard,
-                            onPayment: widget.onPayment,
-                            onSaveCard: widget.onSaveCard,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.s40),
-                        _Summary(
-                          data: data,
-                          draft: state.draft,
-                          refreshing: state.refreshing,
-                          promo: _promo,
-                          promoOpen: _promoOpen,
-                          onPromoOpen: () => setState(() => _promoOpen = true),
-                          onPromo: () => widget.onPromo(_promo.text),
-                          onPay: _pay,
-                        ),
+                        ],
                       ],
                     ],
                   ),
@@ -507,27 +584,36 @@ class _DeliveryBlock extends StatelessWidget {
         : activeShipments(delivery!);
     final split = delivery != null && splitDelivery(delivery!);
     final courier = isCourier(delivery?.code);
+    final noDelivery = data.deliveries.isEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Cards(
-          children: [
-            for (final item in data.deliveries)
-              _RadioCard(
-                key: Key('delivery-${item.code}'),
-                title: item.name,
-                caption: deliveryCaption(item),
-                selected: delivery?.code == item.code,
-                onTap: () => onDelivery(item.code),
-              ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.s12),
+        if (!noDelivery) ...[
+          _Cards(
+            children: [
+              for (final item in data.deliveries)
+                _RadioCard(
+                  key: Key('delivery-${item.code}'),
+                  title: item.name,
+                  caption: deliveryCaption(item),
+                  selected: delivery?.code == item.code,
+                  onTap: () => onDelivery(item.code),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.s12),
+        ],
         _Line(
           icon: 'assets/icons/profile_pin.svg',
           text: data.cityName,
           onTap: onCity,
         ),
+        if (noDelivery) ...[
+          const SizedBox(height: AppSpacing.s12),
+          const _Callout(
+            text: Text(AppText.noDelivery, style: AppTextStyles.textS),
+          ),
+        ],
         if (delivery?.payAttention != null &&
             delivery!.payAttention != AppText.recipientNote &&
             !split) ...[
@@ -589,7 +675,7 @@ class _DeliveryBlock extends StatelessWidget {
                   state.draft,
                   shipments[i].code,
                   delivery!.code,
-                  shareStore: delivery!.code == 'omni' && !split,
+                  shareStore: isStoreDelivery(delivery!.code) && !split,
                 ),
               ),
             ),
@@ -597,14 +683,14 @@ class _DeliveryBlock extends StatelessWidget {
               const SizedBox(height: AppSpacing.s12),
               _PointSlot(
                 key: pointKey(shipments[i].code),
-                store: delivery!.code == 'omni',
+                store: isStoreDelivery(delivery!.code),
                 loading: state.refreshing,
                 point: selectedPoint(
                   state.saved,
                   state.draft,
                   shipments[i].code,
                   delivery!.code,
-                  shareStore: delivery!.code == 'omni' && !split,
+                  shareStore: isStoreDelivery(delivery!.code) && !split,
                 ),
                 showError:
                     state.showPickupError &&
@@ -613,7 +699,7 @@ class _DeliveryBlock extends StatelessWidget {
                           state.draft,
                           shipments[i].code,
                           delivery!.code,
-                          shareStore: delivery!.code == 'omni' && !split,
+                          shareStore: isStoreDelivery(delivery!.code) && !split,
                         ) ==
                         null,
                 onTap: () => onPoint(shipments[i].code),
@@ -624,7 +710,7 @@ class _DeliveryBlock extends StatelessWidget {
           const SizedBox(height: AppSpacing.s12),
           _PointSlot(
             key: pointKey(delivery!.code),
-            store: delivery!.code == 'omni',
+            store: isStoreDelivery(delivery!.code),
             loading: state.refreshing,
             point: null,
             showError: state.showPickupError && state.draft.points.isEmpty,

@@ -111,6 +111,10 @@ abstract final class AppSpacing {
   static const checkoutThumbW = 68.0;
   static const checkoutThumbH = 90.0;
 
+  /// Order-list photo on the site list, 46×64.
+  static const orderThumbW = 46.0;
+  static const orderThumbH = 64.0;
+
   /// Loyalty card on the profile frame.
   static const loyaltyWidth = 300.0;
   static const loyaltyHeight = 180.0;

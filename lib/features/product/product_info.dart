@@ -748,6 +748,36 @@ void showCities(BuildContext context) {
       .push(MaterialPageRoute<void>(builder: (_) => const CitiesPage()));
 }
 
+List<CityOption>? _cityCatalog;
+Future<List<CityOption>>? _cityCatalogInFlight;
+
+/// One `GET /api/location/cities/` for the process. A failed fetch is dropped.
+Future<List<CityOption>> loadCityCatalog(
+  Future<List<CityOption>> Function() fetch,
+) {
+  final ready = _cityCatalog;
+  if (ready != null) return Future.value(ready);
+  final pending = _cityCatalogInFlight;
+  if (pending != null) return pending;
+
+  late final Future<List<CityOption>> future;
+  future = fetch().then((list) {
+    _cityCatalog = list;
+    if (identical(_cityCatalogInFlight, future)) _cityCatalogInFlight = null;
+    return list;
+  }, onError: (Object error, StackTrace stack) {
+    if (identical(_cityCatalogInFlight, future)) _cityCatalogInFlight = null;
+    Error.throwWithStackTrace(error, stack);
+  });
+  _cityCatalogInFlight = future;
+  return future;
+}
+
+void resetCityCatalog() {
+  _cityCatalog = null;
+  _cityCatalogInFlight = null;
+}
+
 /// `null` keeps the catalog. Three or more characters search by name.
 String? citySearchQuery(String raw) {
   final query = raw.trim();
@@ -815,7 +845,14 @@ class _CitiesPageState extends ConsumerState<CitiesPage> {
   @override
   void initState() {
     super.initState();
-    _loadCatalog();
+    final cached = _cityCatalog;
+    if (cached != null) {
+      _catalog = cached;
+      _shown = cached;
+      _loading = false;
+    } else {
+      _loadCatalog();
+    }
   }
 
   @override
@@ -894,15 +931,22 @@ class _CitiesPageState extends ConsumerState<CitiesPage> {
     }
   }
 
-  Future<List<CityOption>> _get(String? query) async {
-    final response = await ref
-        .read(dioProvider)
-        .get<Object?>(
-          query == null
-              ? '/api/location/cities/'
-              : '/api/location/cities/by-name/',
-          queryParameters: query == null ? null : {'city': query},
-        );
+  Future<List<CityOption>> _get(String? query) {
+    if (query == null) {
+      final dio = ref.read(dioProvider);
+      return loadCityCatalog(() async {
+        final response = await dio.get<Object?>('/api/location/cities/');
+        return citiesFromJson(response.data);
+      });
+    }
+    return _search(query);
+  }
+
+  Future<List<CityOption>> _search(String query) async {
+    final response = await ref.read(dioProvider).get<Object?>(
+      '/api/location/cities/by-name/',
+      queryParameters: {'city': query},
+    );
     return citiesFromJson(response.data);
   }
 

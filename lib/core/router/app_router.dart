@@ -17,9 +17,11 @@ import '../../features/cart/basket_controller.dart';
 import '../../features/cart/wishlist_controller.dart';
 import '../../features/cart/cart_screen.dart';
 import '../../features/checkout/checkout_screen.dart';
+import '../../features/checkout/order_final_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/product/product_screen.dart';
 import '../../features/auth/auth_screen.dart';
+import '../../features/profile/orders_screen.dart';
 import '../../features/profile/personal_screen.dart';
 import '../../features/profile/profile_screen.dart';
 
@@ -134,11 +136,16 @@ final appRouter = GoRouter(
           path: 'payment',
           builder: (context, state) => const _Stub(AppText.payment),
         ),
+        GoRoute(
+          path: 'final/:orderId',
+          builder: (context, state) =>
+              OrderFinalScreen(orderId: state.pathParameters['orderId']!),
+        ),
       ],
     ),
     GoRoute(
       path: '/orders',
-      builder: (context, state) => const _Stub(AppText.orders),
+      builder: (context, state) => const OrdersScreen(),
       routes: [
         GoRoute(
           path: ':id',

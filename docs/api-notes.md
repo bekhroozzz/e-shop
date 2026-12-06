@@ -269,11 +269,11 @@ The same call was not compared with a rendered screen: the original app opens a 
 
 `POST /api/basket/change` with `{ basketId, quantity }` raised the quantity of size M from 1 to 2. The same call for size S, whose `availableText` was «Последний», answered 400 «Нельзя изменить количество товара». `promoCode` on that call returned `promoApplied: false` and `promoError: «Промокод не действителен»`.
 
-`GET` and `POST /api/catalog/favorite-products` for a guest answered 403 `Access Denied` on 2026-11-28. The app still calls that list for a guest and for a logged-in user, and does not keep product cards on the device. `POST` and `DELETE` take `ids[]` so a login can send every saved id in one call. The filled `GET /full` body was not seen.
+`GET` and `POST /api/catalog/favorite-products` for a guest answered 403 `Access Denied` on 2026-11-28. So a guest never calls it: the ids live on the device (`ApiSession.readFavorites`, key `favorites`, kept after logout) and the cards come from `GET /api/catalog/by-ids/?ids[]&full=true&size&page=1` (live body not seen; the parser also reads the catalog `images` object). After login one `POST` with `ids[]` sends them all and the local list is cleared; on failure they stay for the next login. `GET /api/catalog/favorite-products/full` was seen filled on 2026-12-06: `images` is an array of url strings, `dimensionGrid` is an object or `[]`, `templateLayout` is an object, null or `{vert_image: []}`, and a card holds several colors in `linkedProducts` with the saved one `selected: true`. The generated `Product2` cannot read it, so `readWishlist` parses the maps by hand.
 
 ## Cities
 
-2026-11-30. `GET /api/location/cities/` returns `additionalInfo.related_locations` as an array of strings, and `code` may be null. `GET /api/location/cities/by-name/` may return `additionalInfo: null`. Generated `City.fromJson` rejects both, so the picker reads `id`, `name`, `locationName` and `fias` itself. The catalog is that first call. A query of 3+ characters, after a short pause, calls `by-name` with `city`.
+2026-11-30. `GET /api/location/cities/` returns `additionalInfo.related_locations` as an array of strings, and `code` may be null. `GET /api/location/cities/by-name/` may return `additionalInfo: null`. Generated `City.fromJson` rejects both, so the picker reads `id`, `name`, `locationName` and `fias` itself. The catalog is that first call, kept for the rest of the app session; a failed call is not kept. A query of 3+ characters, after a short pause, calls `by-name` with `city`.
 
 ## Checkout recalculation
 
@@ -302,4 +302,15 @@ Repairs, none of which add response fields:
 - Arrays with no `items` get an empty item schema.
 - Catalog `products` become `LinkedProducts`. `Product2` image sets, `dimensionGrid`, `templateLayout`, and nullable `intSizeName` follow the live catalog page. `catalogBody` keeps `CatalogBodyPage` only.
 - Main-page `blocks` get a `type` discriminator. `BigMediaBlock` gains `type: bigMedia`, which the live page sends and the spec does not declare.
-,
+
+## Place order
+
+2026-12-04. `POST /api/order` takes the live `OrderCreateRequest2` body: `delivery` (`id`, `code`, `price`, `comment`, `shipments[].deliveryCode` and `pickupPointId`), `customer` (`fio`, `email`, `phone`), the chosen `payment` object including `id`, `saveCard`, `mailing`, `useMyCard`, `useLoyalty`, `promocode`, `callForConfirm`, `clientTimezone`. The response is a list. Two shipments are two objects. Each has `url` and `order.id`. `order.buyerData` may contain nested values, so the app reads only `id`, `url` and `payed`.
+
+## Order final
+
+2026-12-04. `GET /api/order/final/{orderId}` returns a list. The pasted body does not match the generated `OrderFinalResponse`: `additionalInfo` is an object `{loyaltyToAdd}`, and the spec says an array. `buyerData.shop` is an object, so `OrderDTO.buyerData` as `Map<String, String>` throws. The final screen reads the JSON itself. `timer` is a unix timestamp in seconds. `paymentText` is the sentence the countdown is appended to. A status name containing «отмен» is a cancelled shipment.
+
+## Orders list
+
+2026-12-05. `GET /api/account/orders?page=1&tab=online` returns `orders`, `tabsList` (`online` / `offline`) and `pagination` (`total`, `current`, `pages`). The spec query is only `page`, and `tabsList` is not on `OrdersResponse2`. `buyerData` contains nulls, so `OrderDTO4.fromJson` throws on `Map<String, String>`. The list reads the JSON itself and does not use the generated order. `paymentLink` may be an empty string. `giftCardData` is null or an object. Item `status` is null or a string and is not on `OrderItemDTO3`.

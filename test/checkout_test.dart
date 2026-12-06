@@ -186,6 +186,45 @@ void main() {
     expect(spots.single.metro, 'Петровско-Разумовская');
   });
 
+  testWidgets('empty deliveries keeps the goods and the city', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        CheckoutState(
+          draft: const CheckoutDraft(),
+          data: _data(
+            items: const [
+              CheckoutItem(
+                productId: 1,
+                name: 'топ',
+                picture: '',
+                quantity: 1,
+                size: 'XS',
+                canBuy: true,
+              ),
+            ],
+            payments: const [
+              CheckoutPayment(
+                code: 'sber',
+                name: 'Новая карта',
+                description: '',
+                selected: true,
+                active: true,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text(AppText.noDelivery), findsOneWidget);
+    expect(find.text(AppText.yourItems.toUpperCase()), findsOneWidget);
+    expect(find.byKey(const Key('item-order-1')), findsOneWidget);
+    expect(find.text('Москва'), findsOneWidget);
+    expect(find.text(AppText.recipient.toUpperCase()), findsNothing);
+    expect(find.text(AppText.paymentMethods.toUpperCase()), findsNothing);
+    expect(find.text(AppText.yourOrder.toUpperCase()), findsNothing);
+  });
+
   testWidgets('preview shows the quantity and the size tooltip', (
     tester,
   ) async {
@@ -261,6 +300,143 @@ void main() {
     expect(missing, 'pickup_sf');
   });
 
+  testWidgets('pay without a recipient does not create an order', (
+    tester,
+  ) async {
+    var placed = false;
+    await tester.pumpWidget(
+      _app(
+        _filled(),
+        onPlace: (_) async {
+          placed = true;
+        },
+      ),
+    );
+
+    await tester.ensureVisible(find.byKey(const Key('pay')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pay')));
+    await tester.pumpAndSettle();
+    expect(placed, isFalse);
+    expect(find.text(AppText.recipientMissing), findsOneWidget);
+  });
+
+  test('the order body matches the checkout submit', () {
+    final data = CheckoutData(
+      cityName: 'Санкт-Петербург',
+      items: const [],
+      unavailable: const [],
+      deliveries: const [
+        CheckoutDelivery(
+          name: 'Самовывоз из магазина',
+          id: 3,
+          code: 'omni',
+          price: 0,
+          selected: true,
+          shipments: [CheckoutShipment(code: 'omni', name: '', offers: {})],
+        ),
+      ],
+      payments: const [
+        CheckoutPayment(
+          id: 14,
+          code: 'sber',
+          name: 'Новая карта',
+          description: 'МИР, Visa, Master Card',
+          selected: true,
+          active: true,
+          shortLabel: '-5%',
+        ),
+      ],
+      user: const CheckoutUser(
+        name: 'Бехруз Абдивохидов',
+        email: 'kenzo.su@bk.ru',
+        phone: '+79324726364',
+        mailing: true,
+      ),
+      deliveryPrice: 0,
+      totalBasePrice: 10990,
+      totalPrice: 10441,
+      totalDiscount: 549,
+      totalProducts: 1,
+      loyaltyToAdd: 0,
+    );
+    final body = orderBody(
+      data: data,
+      draft: const CheckoutDraft(
+        deliveryCode: 'omni',
+        paymentCode: 'sber',
+        points: {'omni': '000004081'},
+        saveCard: true,
+      ),
+      name: 'Бехруз Абдивохидов',
+      email: 'kenzo.su@bk.ru',
+      phone: '+7 932 472-63-64',
+      mailing: true,
+      timezone: '+5',
+    );
+
+    expect(body, {
+      'delivery': {
+        'id': 3,
+        'code': 'omni',
+        'price': 0,
+        'comment': '',
+        'shipments': [
+          {'deliveryCode': 'omni', 'pickupPointId': '000004081'},
+        ],
+      },
+      'promocode': '',
+      'callForConfirm': false,
+      'customer': {
+        'fio': 'Бехруз Абдивохидов',
+        'email': 'kenzo.su@bk.ru',
+        'phone': '+79324726364',
+      },
+      'payment': {
+        'id': 14,
+        'code': 'sber',
+        'name': 'Новая карта',
+        'description': 'МИР, Visa, Master Card',
+        'shortLabel': '-5%',
+        'additionalInfo': null,
+        'image': null,
+        'selected': true,
+        'active': true,
+        'inactiveReason': null,
+      },
+      'useMyCard': false,
+      'useLoyalty': false,
+      'clientTimezone': '+5',
+      'saveCard': true,
+      'mailing': true,
+    });
+  });
+
+  test('two created shipments keep both ids', () {
+    final orders = readPlacedOrders(const [
+      {
+        'url': '/api/pay-order/IDDEV17001000220/',
+        'order': {
+          'id': 7001000220,
+          'payed': false,
+          'buyerData': {
+            'shop': {'name': 'Европолис'},
+          },
+        },
+      },
+      {
+        'url': '/api/pay-order/IDDEV17001000221/',
+        'order': {'id': 7001000221, 'payed': true},
+      },
+    ]);
+
+    expect(orders, hasLength(2));
+    expect(orders.first.id, '7001000220');
+    expect(orders.first.url, '/api/pay-order/IDDEV17001000220/');
+    expect(orders.first.payed, isFalse);
+    expect(orders.last.payed, isTrue);
+  });
+
   test('the point button follows the delivery', () {
     expect(pointButtonLabel('omni', chosen: false), AppText.chooseStore);
     expect(pointButtonLabel('omni', chosen: true), AppText.otherStore);
@@ -307,6 +483,26 @@ void main() {
     expect(places.first.name, 'Афимолл');
     expect(places.first.availability, 'Доступно 1 товар из 2');
     expect(places.last.shipmentCode, 'omni2');
+    final laterOnly = readPickupGroups(
+      [
+        {
+          'tkName': 'omni',
+          'pickupPoints': [
+            {
+              'id': '1',
+              'name': 'Позже',
+              'availableOffers': {
+                'omni': <String, int>{},
+                'omni2': {'43525': 1},
+              },
+            },
+          ],
+        },
+      ],
+      store: true,
+      shipmentCode: 'omni',
+    );
+    expect(laterOnly.single.places.single.shipmentCode, 'omni2');
     expect(places.last.products.last.available, isFalse);
     expect(numberMarkers(places.length), isFalse);
     expect(numberMarkers(41), isTrue);
@@ -368,13 +564,47 @@ void main() {
       warehouses: draft.warehouses,
     );
     expect((body['delivery']! as Map)['shipments'], [
-      {'shipmentCode': 'omni'},
       {
         'shipmentCode': 'omni2',
         'pickupPointId': '000004063',
         'dispatchWarehouse': 'ID0000002',
       },
     ]);
+    const ready = CheckoutDraft(
+      deliveryCode: 'omni',
+      points: {'omni': '000004077'},
+      warehouses: {'omni': 'ID0000002'},
+    );
+    expect(
+      (checkoutRequest(
+            promoCode: '',
+            deliveryCode: ready.deliveryCode,
+            shipments: outgoingShipments(ready, data),
+            points: ready.points,
+            warehouses: ready.warehouses,
+          )['delivery']!
+          as Map)['shipments'],
+      [
+        {
+          'shipmentCode': 'omni',
+          'pickupPointId': '000004077',
+          'dispatchWarehouse': 'ID0000002',
+        },
+      ],
+    );
+    const mixed = CheckoutDelivery(
+      name: 'Самовывоз',
+      id: 3,
+      code: 'omni',
+      price: 0,
+      selected: true,
+      shipments: [
+        CheckoutShipment(code: 'omni', name: '', offers: {'1': 1}),
+        CheckoutShipment(code: 'omni2', name: '', offers: {'2': 1}),
+      ],
+    );
+    expect(splitDelivery(mixed), isFalse);
+    expect(activeShipments(mixed).single.code, 'omni');
     expect(
       firstMissing(data, const CheckoutDraft(deliveryCode: 'omni')),
       'omni',
@@ -825,6 +1055,7 @@ Widget _app(
   ValueChanged<CheckoutPayment>? onPayment,
   ValueChanged<bool>? onSaveCard,
   String? Function()? onMissing,
+  Future<void> Function(Map<String, Object?> body)? onPlace,
   double textScale = 1,
 }) {
   return MaterialApp(
@@ -844,6 +1075,7 @@ Widget _app(
       onPromo: (_) {},
       onPoint: (_) {},
       onMissing: onMissing ?? () => null,
+      onPlace: onPlace,
     ),
   );
 }

@@ -16,8 +16,19 @@ final wishlistProvider = FutureProvider<List<WishItem>>((ref) async {
   final ids = await ref.watch(favoriteIdsProvider.future);
   if (ids.isEmpty) return const [];
   final dio = ref.read(dioProvider);
+  final guest = !await _signedIn(ref.read(apiSessionProvider));
   try {
-    return await _pages(dio);
+    if (!guest) return await _pages(dio);
+    final response = await dio.get<Object>(
+      '/api/catalog/by-ids/',
+      queryParameters: {
+        'ids[]': ListParam(ids, ListFormat.multi),
+        'full': true,
+        'size': ids.length,
+        'page': 1,
+      },
+    );
+    return readWishlist(response.data);
   } on DioException catch (error) {
     throw favoriteError(error);
   }
@@ -25,6 +36,7 @@ final wishlistProvider = FutureProvider<List<WishItem>>((ref) async {
 
 class FavoriteController extends AsyncNotifier<List<int>> {
   var _pushing = false;
+  final _busy = <int>{};
 
   @override
   Future<List<int>> build() async {
@@ -38,6 +50,7 @@ class FavoriteController extends AsyncNotifier<List<int>> {
       session.dropLoggedOut(logout);
     });
     try {
+      if (!await _signedIn(session)) return await session.readFavorites();
       return await _load();
     } on DioException catch (error) {
       if (state.hasValue) return state.value!;
@@ -45,28 +58,35 @@ class FavoriteController extends AsyncNotifier<List<int>> {
     }
   }
 
-  Future<void> add(List<int> ids) => _send('POST', ids);
+  Future<void> add(List<int> ids) => _change('POST', ids);
 
-  Future<void> remove(List<int> ids) => _send('DELETE', ids);
+  Future<void> remove(List<int> ids) => _change('DELETE', ids);
 
-  Future<void> toggle(int id) {
-    final ids = state.value ?? const <int>[];
-    if (ids.contains(id)) return remove([id]);
-    return add([id]);
+  /// A second tap on the same heart is dropped while the first is in flight.
+  Future<void> toggle(int id) async {
+    if (!_busy.add(id)) return;
+    try {
+      final ids = state.value ?? const <int>[];
+      await (ids.contains(id) ? remove([id]) : add([id]));
+    } finally {
+      _busy.remove(id);
+    }
   }
 
-  /// Copies loaded guest ids onto the account, then reloads.
-  /// `writeJwt` calls this. Ids still loading are not copied.
+  /// Sends the ids saved on the device to the account in one request, then
+  /// reloads. `writeJwt` calls this. Ids stay local if the request fails.
   Future<void> pushAll() async {
     if (_pushing) return;
-    final ids = state.value;
     _pushing = true;
     try {
-      if (ids != null && ids.isNotEmpty) {
+      final session = ref.read(apiSessionProvider);
+      final ids = await session.readFavorites();
+      if (ids.isNotEmpty) {
         try {
           await _send('POST', ids, store: false);
+          await session.writeFavorites(const []);
         } on ApiException {
-          // The account list is loaded next.
+          // They go again on the next login.
         }
       }
     } finally {
@@ -79,6 +99,21 @@ class FavoriteController extends AsyncNotifier<List<int>> {
   Future<void> _reload() async {
     if (!ref.mounted) return;
     ref.invalidateSelf();
+  }
+
+  /// A guest keeps ids on the device, the server answers 403.
+  Future<void> _change(String method, List<int> ids) async {
+    final session = ref.read(apiSessionProvider);
+    if (await _signedIn(session)) return _send(method, ids);
+    final saved = await session.readFavorites();
+    final next = method == 'POST'
+        ? [...ids.toSet().where((id) => !saved.contains(id)), ...saved]
+        : [
+            for (final id in saved)
+              if (!ids.contains(id)) id,
+          ];
+    await session.writeFavorites(next);
+    if (ref.mounted) state = AsyncData(next);
   }
 
   Future<List<int>> _load() async {
@@ -111,6 +146,9 @@ class FavoriteController extends AsyncNotifier<List<int>> {
     }
   }
 }
+
+Future<bool> _signedIn(ApiSession session) async =>
+    (await session.readJwt())?.isNotEmpty == true;
 
 /// shortcut: stops after 20 pages, raise the cap if a wishlist can be longer.
 Future<List<WishItem>> _pages(Dio dio) async {

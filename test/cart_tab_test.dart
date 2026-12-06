@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:idol/core/api/api_error.dart';
 import 'package:idol/core/theme/app_theme.dart';
+import 'package:idol/core/widgets/app_error_state.dart';
 import 'package:idol/core/widgets/app_loader.dart';
 import 'package:idol/core/widgets/app_tab_bar.dart';
 import 'package:idol/features/cart/basket.dart';
@@ -11,6 +13,7 @@ import 'package:idol/features/cart/cart_screen.dart';
 import 'package:idol/features/cart/wishlist.dart';
 import 'package:idol/features/cart/wishlist_controller.dart';
 import 'package:idol/features/catalog/catalog_controller.dart';
+import 'package:idol/web_pages.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -147,6 +150,22 @@ void main() {
     gate.complete();
     await tester.pumpAndSettle();
     expect(find.text('ПАЛЬТО'), findsOneWidget);
+  });
+
+  testWidgets('a failed wishlist shows the error, not an empty list', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        const CartScreen(wishlist: true),
+        wishlist: (ref) async => throw ApiException('Не загрузилось'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AppErrorState), findsOneWidget);
+    expect(find.text('Не загрузилось'), findsOneWidget);
+    expect(find.text(AppText.wishlistEmpty.toUpperCase()), findsNothing);
   });
 }
 

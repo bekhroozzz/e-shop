@@ -160,12 +160,14 @@ class CheckoutPayment {
     required this.description,
     required this.selected,
     required this.active,
+    this.id,
     this.shortLabel,
     this.cardId,
     this.cardName,
     this.inactiveReason,
   });
 
+  final int? id;
   final String code;
   final String name;
   final String description;
@@ -214,8 +216,7 @@ class CheckoutDraft {
   /// `shipmentCode` → `dispatchWarehouse` of the chosen point.
   final Map<String, String> warehouses;
 
-  /// Local only. The cart body has no field for it.
-  /// shortcut: send this with the order once `POST /api/order` is allowed.
+  /// `saveCard` on `POST /api/order`. The cart body has no field for it.
   final bool saveCard;
 
   CheckoutDraft copy({
@@ -580,12 +581,23 @@ CheckoutPayment? chosenPayment(CheckoutData data, CheckoutDraft draft) {
   return selected;
 }
 
+bool isStoreDelivery(String? code) => code == 'omni' || code == 'omni2';
+
+/// `omni2` is a backend variant of the same store pickup, not a parcel.
+List<CheckoutShipment> _countedShipments(CheckoutDelivery delivery) {
+  if (!isStoreDelivery(delivery.code)) return delivery.shipments;
+  final counted = [
+    for (final shipment in delivery.shipments)
+      if (shipment.code != 'omni2') shipment,
+  ];
+  return counted.isEmpty ? delivery.shipments : counted;
+}
+
 /// Same goods in every shipment means alternative carriers, not two parcels.
 bool splitDelivery(CheckoutDelivery delivery) {
-  if (delivery.shipments.length < 2) return false;
-  final sets = [
-    for (final shipment in delivery.shipments) shipment.offers.keys.toSet(),
-  ];
+  final shipments = _countedShipments(delivery);
+  if (shipments.length < 2) return false;
+  final sets = [for (final shipment in shipments) shipment.offers.keys.toSet()];
   final first = sets.first;
   for (final set in sets.skip(1)) {
     if (set.length != first.length || !set.containsAll(first)) return true;
@@ -594,17 +606,18 @@ bool splitDelivery(CheckoutDelivery delivery) {
 }
 
 List<CheckoutShipment> activeShipments(CheckoutDelivery delivery) {
-  if (delivery.shipments.isEmpty) return const [];
-  if (splitDelivery(delivery)) return delivery.shipments;
-  return [delivery.shipments.first];
+  final shipments = _countedShipments(delivery);
+  if (shipments.isEmpty) return const [];
+  if (splitDelivery(delivery)) return shipments;
+  return [shipments.first];
 }
 
 bool blocksCash(CheckoutDelivery? delivery) => delivery?.code == 'pickup';
 
-bool asksForPoint(String? code) => code == 'pickup' || code == 'omni';
+bool asksForPoint(String? code) => code == 'pickup' || isStoreDelivery(code);
 
 String pointButtonLabel(String code, {required bool chosen}) {
-  final store = code == 'omni';
+  final store = isStoreDelivery(code);
   if (chosen) return store ? AppText.otherStore : AppText.otherPoint;
   return store ? AppText.chooseStore : AppText.choosePoint;
 }
@@ -653,7 +666,7 @@ String? firstMissing(CheckoutData data, CheckoutDraft draft) {
   final shipments = activeShipments(delivery);
   final filled = draft.points.values.any((id) => id.isNotEmpty);
   if (shipments.isEmpty) return filled ? null : delivery.code;
-  if (delivery.code == 'omni' && !splitDelivery(delivery)) {
+  if (isStoreDelivery(delivery.code) && !splitDelivery(delivery)) {
     return filled ? null : shipments.first.code;
   }
   for (final shipment in shipments) {
@@ -731,7 +744,7 @@ SavedPoint? pointFor(List<SavedPoint> saved, String shipment, String? id) {
 
 /// One store covers both `omni` and `omni2` when the goods are the same.
 bool oneStore(CheckoutData data, String deliveryCode) {
-  if (deliveryCode != 'omni') return false;
+  if (!isStoreDelivery(deliveryCode)) return false;
   final delivery = chosenDelivery(
     data,
     CheckoutDraft(deliveryCode: deliveryCode),
@@ -774,8 +787,8 @@ bool _replaced(
   bool shareStore,
 ) {
   if (shareStore &&
-      next.deliveryCode == 'omni' &&
-      delivery == 'omni' &&
+      isStoreDelivery(next.deliveryCode) &&
+      isStoreDelivery(delivery) &&
       (shipment == 'omni' || shipment == 'omni2')) {
     return true;
   }
@@ -858,10 +871,162 @@ Map<String, Object?> checkoutRequest({
   };
 }
 
+class OrderSlot {
+  const OrderSlot({required this.date, this.intervalId});
+
+  final String date;
+  final String? intervalId;
+}
+
+class OrderCourier {
+  const OrderCourier({
+    required this.comment,
+    required this.address,
+    required this.slots,
+  });
+
+  final String comment;
+  final Map<String, Object?> address;
+  final Map<String, OrderSlot> slots;
+}
+
+class PlacedOrder {
+  const PlacedOrder({required this.id, required this.url, required this.payed});
+
+  final String id;
+  final String url;
+  final bool payed;
+}
+
+/// One created shipment. `buyerData` can hold nested objects, so only the
+/// id, the pay link and the paid flag are read.
+List<PlacedOrder> readPlacedOrders(Object? body) {
+  if (body is! List) return const [];
+  final orders = <PlacedOrder>[];
+  for (final item in body) {
+    if (item is! Map) continue;
+    final order = item['order'];
+    if (order is! Map) continue;
+    final id = order['id'];
+    if (id == null) continue;
+    final url = item['url'];
+    orders.add(
+      PlacedOrder(
+        id: '$id',
+        url: url is String ? url : '',
+        payed: order['payed'] == true,
+      ),
+    );
+  }
+  return orders;
+}
+
+String clientTimezone([Duration? offset]) {
+  final value = offset ?? DateTime.now().timeZoneOffset;
+  final sign = value.isNegative ? '-' : '+';
+  final hours = value.inHours.abs();
+  final minutes = value.inMinutes.abs() % 60;
+  if (minutes == 0) return '$sign$hours';
+  return '$sign$hours:${minutes.toString().padLeft(2, '0')}';
+}
+
+String orderPhone(String raw) {
+  final digits = raw.replaceAll(RegExp(r'\D'), '');
+  if (digits.length == 11 && digits.startsWith('8')) {
+    return '+7${digits.substring(1)}';
+  }
+  if (digits.length == 11 && digits.startsWith('7')) return '+$digits';
+  if (digits.length == 10) return '+7$digits';
+  return raw.trim();
+}
+
+/// `POST /api/order`. Null when the delivery or the payment is not chosen.
+Map<String, Object?>? orderBody({
+  required CheckoutData data,
+  required CheckoutDraft draft,
+  required String name,
+  required String email,
+  required String phone,
+  required bool mailing,
+  OrderCourier? courier,
+  String? timezone,
+}) {
+  final delivery = chosenDelivery(data, draft);
+  final payment = chosenPayment(data, draft);
+  if (delivery == null || payment == null) return null;
+  final shipments = <Map<String, Object?>>[];
+  for (final shipment in outgoingShipments(draft, data)) {
+    final point = draft.points[shipment.code];
+    final slot = courier?.slots[shipment.code];
+    shipments.add({
+      'deliveryCode': shipment.code,
+      if (point != null && point.isNotEmpty) 'pickupPointId': point,
+      if (slot != null) 'dateDelivery': slot.date,
+      if (slot?.intervalId != null) 'intervalId': slot!.intervalId,
+    });
+  }
+  return {
+    'delivery': {
+      'id': delivery.id,
+      'code': delivery.code,
+      'price': delivery.price,
+      'comment': courier?.comment ?? '',
+      if (courier != null && courier.address.isNotEmpty)
+        'address': courier.address,
+      'shipments': shipments,
+    },
+    'promocode': draft.promoCode,
+    'callForConfirm': false,
+    'customer': {
+      'fio': name.trim(),
+      'email': email.trim(),
+      'phone': orderPhone(phone),
+    },
+    'payment': {
+      if (payment.id != null) 'id': payment.id,
+      'code': payment.code,
+      'name': payment.name,
+      'description': payment.description,
+      'shortLabel': payment.shortLabel,
+      'additionalInfo': payment.cardId == null
+          ? null
+          : {
+              'cardId': payment.cardId,
+              if (payment.cardName != null) 'cardName': payment.cardName,
+            },
+      'image': null,
+      'selected': true,
+      'active': payment.active,
+      'inactiveReason': payment.inactiveReason,
+    },
+    'useMyCard': false,
+    'useLoyalty': false,
+    'clientTimezone': timezone ?? clientTimezone(),
+    'saveCard': draft.saveCard,
+    'mailing': data.user.mailing && mailing,
+  };
+}
+
+/// Ready stock at the chosen shop is `omni`. Anything else is `omni2`.
+String storeShipmentCode(CheckoutDraft draft) {
+  if ((draft.points['omni'] ?? '').isNotEmpty) return 'omni';
+  if ((draft.points['omni2'] ?? '').isNotEmpty) return 'omni2';
+  return 'omni';
+}
+
 List<CheckoutShipment> outgoingShipments(
   CheckoutDraft draft,
   CheckoutData? data,
 ) {
+  if (isStoreDelivery(draft.deliveryCode)) {
+    return [
+      CheckoutShipment(
+        code: storeShipmentCode(draft),
+        name: '',
+        offers: const {},
+      ),
+    ];
+  }
   if (data != null && draft.deliveryCode != null) {
     final delivery = chosenDelivery(data, draft);
     if (delivery != null &&
@@ -994,6 +1159,7 @@ CheckoutPayment? _payment(Map item) {
     description: _str(item['description']) ?? '',
     selected: item['selected'] == true,
     active: item['active'] != false,
+    id: _int(item['id']),
     shortLabel: label == null || label.isEmpty ? null : label,
     cardId: _str(extra['cardId']),
     cardName: _str(extra['cardName']),

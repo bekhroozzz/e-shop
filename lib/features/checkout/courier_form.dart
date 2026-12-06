@@ -9,6 +9,11 @@ import '../../web_pages.dart';
 import 'checkout.dart';
 import 'courier.dart';
 
+String? _filled(String? value) {
+  final text = value?.trim() ?? '';
+  return text.isEmpty ? null : text;
+}
+
 /// Courier address, intervals and the date rows. Pickup stays on the page.
 class CourierForm extends StatefulWidget {
   const CourierForm({
@@ -104,7 +109,6 @@ class CourierFormState extends State<CourierForm> {
   }
 
   /// Refreshes intervals, then the id to scroll to. Null means pay can continue.
-  /// The order itself is not created.
   Future<String?> markMissing() async {
     if (_body() != null) await _fetch();
     if (!mounted) return null;
@@ -120,6 +124,101 @@ class CourierFormState extends State<CourierForm> {
     }
     if (slots == null || !slots.hasRegular) return 'courier-street';
     return null;
+  }
+
+  OrderCourier place() {
+    return OrderCourier(
+      comment: _comment.text.trim(),
+      address: _orderAddress(),
+      slots: _orderSlots(),
+    );
+  }
+
+  Map<String, OrderSlot> _orderSlots() {
+    final shipments = activeShipments(widget.delivery);
+    final slots = _slots;
+    if (_express && slots != null && slots.express.isNotEmpty) {
+      return _spread(shipments, slots.express.first);
+    }
+    if (_sameDay && slots != null && slots.combined.isNotEmpty) {
+      final chosen = _times[combinedCode];
+      if (chosen == null) return const {};
+      return _spread(shipments, chosen);
+    }
+    return {
+      for (final shipment in shipments)
+        if (_times[shipment.code] != null)
+          shipment.code: OrderSlot(
+            date: _times[shipment.code]!.date,
+            intervalId: _times[shipment.code]!.id,
+          ),
+    };
+  }
+
+  Map<String, OrderSlot> _spread(
+    List<CheckoutShipment> shipments,
+    CourierSlot slot,
+  ) {
+    return {
+      for (final shipment in shipments)
+        shipment.code: OrderSlot(
+          date: slot.date,
+          intervalId: _partId(slot, shipment.code),
+        ),
+    };
+  }
+
+  String? _partId(CourierSlot slot, String code) {
+    for (final part in slot.parts) {
+      if (part.code == code) return part.id;
+    }
+    return slot.id;
+  }
+
+  Map<String, Object?> _orderAddress() {
+    final apt = _apt.text.trim();
+    final porch = _entrance.text.trim();
+    final floor = _floor.text.trim();
+    final saved = _adding ? null : _selected;
+    if (saved != null) {
+      return {
+        'addressText': saved.name,
+        'city': saved.city,
+        'cityId': ?_filled(saved.cityId),
+        'street': saved.street,
+        'streetId': ?_filled(saved.streetId),
+        'house': saved.house,
+        'houseId': ?_filled(saved.houseId),
+        'kladr': ?_filled(saved.kladr),
+        'apartment': ?_filled(apt),
+        'porch': ?_filled(porch),
+        'floor': ?_filled(floor),
+      };
+    }
+    final hit = _hit;
+    if (hit != null) {
+      return {
+        'addressText': apt.isEmpty ? hit.value : '${hit.value}, кв $apt',
+        'city': hit.city,
+        'cityId': ?_filled(hit.cityKladrId),
+        'street': hit.street,
+        'streetId': ?_filled(hit.streetKladrId),
+        'house': hit.house,
+        'houseId': ?_filled(hit.buildingId),
+        'kladr': ?_filled(hit.kladrId),
+        'apartment': ?_filled(apt),
+        'porch': ?_filled(porch),
+        'floor': ?_filled(floor),
+      };
+    }
+    final street = _street.text.trim();
+    if (street.isEmpty) return const {};
+    return {
+      'addressText': street,
+      'apartment': ?_filled(apt),
+      'porch': ?_filled(porch),
+      'floor': ?_filled(floor),
+    };
   }
 
   @override

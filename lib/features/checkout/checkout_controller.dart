@@ -236,7 +236,7 @@ class CheckoutController extends AsyncNotifier<CheckoutState> {
   }
 
   /// Returns the shipment that still needs a point, and reveals the error.
-  /// `null` means the form can continue. The order itself is not created.
+  /// `null` means the form can continue.
   String? markMissing() {
     final current = state.value;
     if (current == null) return null;
@@ -244,6 +244,18 @@ class CheckoutController extends AsyncNotifier<CheckoutState> {
     if (code == null) return null;
     state = AsyncData(current.copy(showPickupError: true, keepNotice: false));
     return code;
+  }
+
+  Future<List<PlacedOrder>> place(Map<String, Object?> body) async {
+    final dio = ref.read(dioProvider);
+    try {
+      final response = await dio.post<Object>('/api/order', data: body);
+      final orders = readPlacedOrders(response.data);
+      if (orders.isEmpty) throw const ApiException(AppText.requestFailed);
+      return orders;
+    } on DioException catch (error) {
+      throw _failure(error);
+    }
   }
 
   Future<List<PickupGroup>> loadPoints(
