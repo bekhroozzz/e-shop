@@ -18,6 +18,7 @@ import 'package:idol/features/cart/basket_controller.dart';
 import 'package:idol/features/checkout/checkout.dart';
 import 'package:idol/features/checkout/checkout_controller.dart';
 import 'package:idol/features/checkout/checkout_screen.dart';
+import 'package:idol/features/checkout/courier.dart';
 import 'package:idol/features/checkout/pickup_map_screen.dart';
 import 'package:idol/features/checkout/pickup_points.dart';
 import 'package:idol/web_pages.dart';
@@ -1140,6 +1141,52 @@ void main() {
     expect(body!['promocode'], '');
   });
 
+  testWidgets('a free-typed street cannot be placed', (tester) async {
+    tester.view.physicalSize = const Size(390, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    var placed = 0;
+    final base = _ready();
+    final data = _data(
+      items: base.data.items,
+      deliveries: const [
+        CheckoutDelivery(
+          name: 'Курьером',
+          id: 7,
+          code: 'delivery',
+          price: 0,
+          selected: true,
+          shipments: [
+            CheckoutShipment(code: 'delivery_sf', name: '', offers: {}),
+          ],
+        ),
+      ],
+      payments: base.data.payments,
+    ).withUser(base.data.user);
+    await tester.pumpWidget(
+      _app(
+        CheckoutState(
+          data: data,
+          draft: const CheckoutDraft(
+            deliveryCode: 'delivery',
+            paymentCode: 'sber',
+          ),
+        ),
+        onPlace: (_) async => placed++,
+        loadAddresses: () async => const [],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Пионерская, д 20');
+    await tester.ensureVisible(find.byKey(const Key('pay')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pay')));
+    await tester.pumpAndSettle();
+
+    expect(placed, 0);
+    expect(find.text(AppText.addressInvalid), findsOneWidget);
+  });
+
   testWidgets('a placed order cannot be placed again', (tester) async {
     var placed = 0;
     await tester.pumpWidget(_app(_ready(), onPlace: (_) async => placed++));
@@ -1260,6 +1307,7 @@ Widget _app(
   ValueChanged<bool>? onSaveCard,
   String? Function()? onMissing,
   Future<void> Function(Map<String, Object?> body)? onPlace,
+  Future<List<CourierAddress>> Function()? loadAddresses,
   double textScale = 1,
 }) {
   return MaterialApp(
@@ -1280,6 +1328,7 @@ Widget _app(
       onPoint: (_) {},
       onMissing: onMissing ?? () => null,
       onPlace: onPlace,
+      loadAddresses: loadAddresses,
     ),
   );
 }

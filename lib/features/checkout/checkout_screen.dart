@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_config.dart';
+import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
@@ -81,6 +82,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       ),
       data: (state) => CheckoutPage(
         state: state,
+        region: ref.watch(cityProvider.select((city) => city.region)),
         onBack: () => context.pop(),
         onCity: () => showCities(context),
         onDelivery: (code) {
@@ -227,6 +229,7 @@ class CheckoutPage extends StatefulWidget {
     required this.onPromo,
     required this.onPoint,
     required this.onMissing,
+    this.region = '',
     this.onPlace,
     this.onRefresh,
     this.loadAddresses,
@@ -235,6 +238,7 @@ class CheckoutPage extends StatefulWidget {
   });
 
   final CheckoutState state;
+  final String region;
   final VoidCallback onBack;
   final VoidCallback onCity;
   final ValueChanged<String> onDelivery;
@@ -442,6 +446,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                           ),
                           child: _DeliveryBlock(
                             state: state,
+                            region: widget.region,
                             delivery: delivery,
                             onCity: widget.onCity,
                             onDelivery: widget.onDelivery,

@@ -26,6 +26,7 @@ class CourierForm extends StatefulWidget {
     required this.delivery,
     required this.items,
     required this.cityName,
+    this.region = '',
     this.unavailable = const [],
     this.onTip,
     this.keyFor,
@@ -38,6 +39,9 @@ class CourierForm extends StatefulWidget {
   final List<CheckoutItem> items;
   final List<CheckoutItem> unavailable;
   final String cityName;
+
+  /// Region of the chosen city. A saved address is sent with it.
+  final String region;
   final void Function(BuildContext anchor, String key, String size)? onTip;
   final GlobalKey Function(String code)? keyFor;
   final Future<List<CourierAddress>> Function()? loadAddresses;
@@ -118,6 +122,11 @@ class CourierFormState extends State<CourierForm> {
   Future<String?> markMissing() async {
     if (_body() != null) await _fetch();
     if (!mounted) return null;
+    final address = _orderAddress();
+    if (address['zipcode'] == null || address['region'] == null) {
+      setState(() => _addressError = AppText.addressInvalid);
+      return 'courier-street';
+    }
     final slots = _slots;
     if (_express && slots != null && slots.express.isNotEmpty) return null;
     if (_addressError != null || _body() == null) return 'courier-street';
@@ -189,6 +198,9 @@ class CourierFormState extends State<CourierForm> {
     if (saved != null) {
       return {
         'addressText': saved.name,
+        'zipcode': ?_filled(saved.zipcode),
+        // The site sends the city region; the saved city is the fallback.
+        'region': ?(_filled(widget.region) ?? _filled(saved.city)),
         'city': saved.city,
         'cityId': ?_filled(saved.cityId),
         'street': saved.street,
@@ -205,11 +217,13 @@ class CourierFormState extends State<CourierForm> {
     if (hit != null) {
       return {
         'addressText': apt.isEmpty ? hit.value : '${hit.value}, кв $apt',
+        'zipcode': ?_filled(hit.zipcode),
+        'region': ?_filled(hit.region),
         'city': hit.city,
         'cityId': ?_filled(hit.cityKladrId),
         'street': hit.street,
         'streetId': ?_filled(hit.streetKladrId),
-        'house': hit.house,
+        'house': hit.houseWithBlock,
         'houseId': ?_filled(hit.buildingId),
         'kladr': ?_filled(hit.kladrId),
         'apartment': ?_filled(apt),

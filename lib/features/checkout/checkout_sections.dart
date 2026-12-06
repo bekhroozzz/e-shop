@@ -10,12 +10,14 @@ class _DeliveryBlock extends StatelessWidget {
     required this.onTip,
     required this.pointKey,
     required this.courierKey,
+    this.region = '',
     this.loadAddresses,
     this.loadIntervals,
     this.suggest,
   });
 
   final CheckoutState state;
+  final String region;
   final CheckoutDelivery? delivery;
   final VoidCallback onCity;
   final ValueChanged<String> onDelivery;
@@ -99,6 +101,7 @@ class _DeliveryBlock extends StatelessWidget {
             items: data.items,
             unavailable: data.unavailable,
             cityName: data.cityName,
+            region: region,
             onTip: onTip,
             keyFor: pointKey,
             loadAddresses: loadAddresses,

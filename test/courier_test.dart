@@ -31,11 +31,13 @@ void main() {
             {'code': 'DELIVERY_ADDRESS_HOUSE', 'value': '4'},
             {'code': 'DELIVERY_ADDRESS_HOUSE_ID', 'value': '78000000000064700'},
             {'code': 'DELIVERY_ADDRESS_APARTMENT', 'value': '23'},
+            {'code': 'DELIVERY_ADDRESS_ZIPCODE', 'value': '197227'},
           ],
         },
       ],
     });
     expect(addresses, hasLength(1));
+    expect(addresses.single.zipcode, '197227');
     expect(addresses.single.street, 'Крюкова');
     expect(addresses.single.house, '4');
     expect(addresses.single.cityId, '7800000000000');
@@ -86,6 +88,34 @@ void main() {
     expect(open.containsKey('locations'), isFalse);
     final locations = body['locations'] as List;
     expect((locations.single as Map)['kladr_id'], '7800000000000');
+  });
+
+  test('a suggestion keeps zipcode, region and the block', () {
+    final hit = readAddressHits({
+      'suggestions': [
+        {
+          'value': 'г Москва, ул Арбат, д 7 к 2',
+          'data': {
+            'postal_code': '119019',
+            'region': 'Москва',
+            'city': 'Москва',
+            'street': 'Арбат',
+            'house': '7',
+            'block_type': 'к',
+            'block': '2',
+          },
+        },
+        {
+          'value': 'г Москва, ул Арбат, д 9',
+          'data': {'street': 'Арбат', 'house': '9'},
+        },
+      ],
+    });
+    expect(hit.first.zipcode, '119019');
+    expect(hit.first.region, 'Москва');
+    expect(hit.first.houseWithBlock, '7 к 2');
+    expect(hit.last.zipcode, isEmpty);
+    expect(hit.last.houseWithBlock, '9');
   });
 
   test('street line needs a house', () {
@@ -446,6 +476,133 @@ void main() {
     expect(await form.currentState!.markMissing(), 'courier-street');
   });
 
+  testWidgets('a saved address is ordered with zipcode and region', (
+    tester,
+  ) async {
+    final form = GlobalKey<CourierFormState>();
+    await tester.pumpWidget(_form(form, intervals: _oneDay()));
+    await tester.pumpAndSettle();
+    final address = form.currentState!.place().address;
+    expect(address['zipcode'], '190000');
+    expect(address['region'], 'Ленинградская область');
+    expect(address['city'], 'Санкт-Петербург');
+    expect(address['street'], 'Пионерская');
+    expect(address['house'], '20');
+  });
+
+  testWidgets('a saved address without a zipcode cannot be placed', (
+    tester,
+  ) async {
+    final form = GlobalKey<CourierFormState>();
+    await tester.pumpWidget(
+      _form(
+        form,
+        intervals: _oneDay(),
+        addresses: const [
+          CourierAddress(
+            name: 'ул. Пионерская, д. 20',
+            city: 'Санкт-Петербург',
+            street: 'Пионерская',
+            house: '20',
+            apartment: '',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(await form.currentState!.markMissing(), 'courier-street');
+    await tester.pump();
+    expect(find.text(AppText.addressInvalid), findsOneWidget);
+  });
+
+  testWidgets('a suggestion is ordered with zipcode, region and block', (
+    tester,
+  ) async {
+    final form = GlobalKey<CourierFormState>();
+    await tester.pumpWidget(
+      _form(
+        form,
+        intervals: _oneDay(),
+        addresses: const [],
+        suggest: (query) async => readAddressHits({
+          'suggestions': [
+            {
+              'value': 'г Москва, ул Арбат, д 7 к 2',
+              'data': {
+                'postal_code': '119019',
+                'region': 'Москва',
+                'city': 'Москва',
+                'street': 'Арбат',
+                'house': '7',
+                'block_type': 'к',
+                'block': '2',
+              },
+            },
+          ],
+        }),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Арбат 7');
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('г Москва, ул Арбат, д 7 к 2'));
+    await tester.pumpAndSettle();
+    final address = form.currentState!.place().address;
+    expect(address['zipcode'], '119019');
+    expect(address['region'], 'Москва');
+    expect(address['city'], 'Москва');
+    expect(address['street'], 'Арбат');
+    expect(address['house'], '7 к 2');
+  });
+
+  testWidgets('a suggestion without a zipcode cannot be placed', (
+    tester,
+  ) async {
+    final form = GlobalKey<CourierFormState>();
+    await tester.pumpWidget(
+      _form(
+        form,
+        intervals: _oneDay(),
+        addresses: const [],
+        suggest: (query) async => readAddressHits({
+          'suggestions': [
+            {
+              'value': 'г Москва, ул Арбат, д 9',
+              'data': {
+                'region': 'Москва',
+                'city': 'Москва',
+                'street': 'Арбат',
+                'house': '9',
+              },
+            },
+          ],
+        }),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Арбат 9');
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('г Москва, ул Арбат, д 9'));
+    await tester.pumpAndSettle();
+    expect(await form.currentState!.markMissing(), 'courier-street');
+  });
+
+  testWidgets('a free-typed street cannot be placed', (tester) async {
+    final form = GlobalKey<CourierFormState>();
+    await tester.pumpWidget(
+      _form(form, intervals: _oneDay(), addresses: const []),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Пионерская, д 20');
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pumpAndSettle();
+    expect(await form.currentState!.markMissing(), 'courier-street');
+    await tester.pump();
+    expect(find.text(AppText.addressInvalid), findsOneWidget);
+  });
+
   testWidgets('two shipments can share one day', (tester) async {
     await tester.pumpWidget(_form(GlobalKey(), intervals: _twoDays()));
     await tester.pumpAndSettle();
@@ -589,6 +746,7 @@ Widget _form(
             ),
           ],
           cityName: 'Санкт-Петербург',
+          region: 'Ленинградская область',
           loadAddresses: () async =>
               addresses ??
               const [
@@ -602,6 +760,7 @@ Widget _form(
                   house: '20',
                   houseId: '3',
                   apartment: '101',
+                  zipcode: '190000',
                 ),
               ],
           loadIntervals: (body) async {

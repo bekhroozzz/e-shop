@@ -20,6 +20,7 @@ class CourierAddress {
     this.streetId,
     this.houseId,
     this.kladr,
+    this.zipcode,
   });
 
   final int? id;
@@ -32,6 +33,7 @@ class CourierAddress {
   final String? houseId;
   final String apartment;
   final String? kladr;
+  final String? zipcode;
 
   String get streetLine {
     if (street.isEmpty) return name;
@@ -201,6 +203,10 @@ class AddressHit {
     required this.house,
     required this.kladrId,
     this.houseKladrId,
+    this.zipcode = '',
+    this.region = '',
+    this.blockType = '',
+    this.block = '',
   });
 
   final String value;
@@ -211,8 +217,16 @@ class AddressHit {
   final String house;
   final String kladrId;
   final String? houseKladrId;
+  final String zipcode;
+  final String region;
+  final String blockType;
+  final String block;
 
   bool get hasHouse => house.isNotEmpty;
+
+  /// House with its block, as the site sends it: «7 к 2».
+  String get houseWithBlock =>
+      [house, blockType, block].where((part) => part.isNotEmpty).join(' ');
 
   /// House kladr when DaData has one, otherwise the suggestion kladr.
   String get buildingId {
@@ -302,6 +316,10 @@ List<AddressHit> readAddressHits(Object? data) {
         house: house,
         kladrId: _text(raw['kladr_id']) ?? '',
         houseKladrId: _text(raw['house_kladr_id']),
+        zipcode: _text(raw['postal_code']) ?? '',
+        region: _text(raw['region']) ?? '',
+        blockType: _text(raw['block_type']) ?? '',
+        block: _text(raw['block']) ?? '',
       ),
     );
   }
@@ -474,6 +492,7 @@ CourierAddress? _address(Object? item) {
     houseId: values['DELIVERY_ADDRESS_HOUSE_ID'],
     apartment: values['DELIVERY_ADDRESS_APARTMENT'] ?? '',
     kladr: values['DELIVERY_ADDRESS_KLADR_CODE'],
+    zipcode: values['DELIVERY_ADDRESS_ZIPCODE'],
   );
 }
 

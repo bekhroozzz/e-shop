@@ -143,6 +143,7 @@ class AppText {
       'Выбранное время больше недоступно, пожалуйста, выберите другое время';
   static const courierUnavailable =
       'Доставка курьером по этому адресу недоступна';
+  static const addressInvalid = 'Укажите корректный адрес дома';
   static const shipmentUnavailable = 'Доставка этого отправления недоступна';
   static const faster = 'Быстрее';
   static const sameDay = 'В один день';
