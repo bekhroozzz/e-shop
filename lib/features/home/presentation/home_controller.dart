@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/api/api_error.dart';
 import '../../../core/api/generated/idol_api.dart';
-import '../../../web_pages.dart';
 
 final homeLoaderProvider = Provider<Future<MainPageSlide> Function(int page)>((
   ref,
@@ -22,9 +21,7 @@ final homeLoaderProvider = Provider<Future<MainPageSlide> Function(int page)>((
       _dropNull(data, 'animationType');
       return MainPageSlide.fromJson(data);
     } on DioException catch (error) {
-      final parsed = error.error;
-      if (parsed is ApiException) throw parsed;
-      throw ApiException(AppText.requestFailed);
+      throw apiFailure(error);
     }
   };
 });

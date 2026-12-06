@@ -1123,30 +1123,11 @@ String? _when(DateTime? date) {
   final start = DateTime(today.year, today.month, today.day);
   if (day == start) return 'сегодня';
   if (day == start.add(const Duration(days: 1))) return 'завтра';
-  const months = [
-    'января',
-    'февраля',
-    'марта',
-    'апреля',
-    'мая',
-    'июня',
-    'июля',
-    'августа',
-    'сентября',
-    'октября',
-    'ноября',
-    'декабря',
-  ];
-  return '${local.day} ${months[local.month - 1]}';
+  return dayMonth(local);
 }
 
 String _stores(int count, {required bool inPlace}) {
-  final mod10 = count % 10;
-  final mod100 = count % 100;
-  if (inPlace) {
-    if (mod10 == 1 && mod100 != 11) return '$count магазине';
-    return '$count магазинах';
-  }
-  if (mod10 == 1 && mod100 != 11) return '$count магазина';
-  return '$count магазинов';
+  return inPlace
+      ? counted(count, 'магазине', 'магазинах', 'магазинах')
+      : counted(count, 'магазина', 'магазинов', 'магазинов');
 }

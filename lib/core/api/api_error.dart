@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:dio/dio.dart';
+
 import '../../web_pages.dart';
 
 class ApiException implements Exception {
@@ -11,6 +13,14 @@ class ApiException implements Exception {
 
   @override
   String toString() => message;
+}
+
+/// The interceptor puts the parsed [ApiException] into `DioException.error`.
+ApiException apiFailure(DioException error) {
+  final parsed = error.error;
+  return parsed is ApiException
+      ? parsed
+      : const ApiException(AppText.requestFailed);
 }
 
 /// Reads `message` and `errors[].property` / `errors[].error`.

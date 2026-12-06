@@ -1,3 +1,5 @@
+import '../../core/format.dart';
+
 class BasketView {
   const BasketView({
     required this.lines,
@@ -184,11 +186,14 @@ SmallBasket readSmallBasket(Object? data) {
   final ids = <int>[];
   if (raw is List) {
     for (final item in raw) {
-      final id = _int(item);
+      final id = readInt(item);
       if (id != null) ids.add(id);
     }
   }
-  return SmallBasket(count: _int(data['count']) ?? ids.length, productIds: ids);
+  return SmallBasket(
+    count: readInt(data['count']) ?? ids.length,
+    productIds: ids,
+  );
 }
 
 BasketView readBasket(Object? data) {
@@ -201,7 +206,7 @@ BasketView readBasket(Object? data) {
         for (final item in products)
           if (item is Map) _line(item),
     ].whereType<BasketLine>().toList(),
-    sum: _int(basket['sum']),
+    sum: readInt(basket['sum']),
     promoCode: basket['promoCode'] is String
         ? basket['promoCode'] as String
         : null,
@@ -213,8 +218,8 @@ BasketView readBasket(Object? data) {
 }
 
 BasketLine? _line(Map item) {
-  final basketId = _int(item['basketId']);
-  final productId = _int(item['productId']);
+  final basketId = readInt(item['basketId']);
+  final productId = readInt(item['productId']);
   if (basketId == null || productId == null) return null;
   final info = item['additionalInfo'];
   final extra = info is Map ? info : const {};
@@ -223,15 +228,15 @@ BasketLine? _line(Map item) {
     productId: productId,
     name: item['name'] is String ? item['name'] as String : '',
     picture: item['picture'] is String ? item['picture'] as String : '',
-    price: _int(item['price']) ?? 0,
-    basePrice: _int(item['basePrice']) ?? _int(item['price']) ?? 0,
-    quantity: _int(item['quantity']) ?? 1,
+    price: readInt(item['price']) ?? 0,
+    basePrice: readInt(item['basePrice']) ?? readInt(item['price']) ?? 0,
+    quantity: readInt(item['quantity']) ?? 1,
     canBuy: item['canBuy'] != false,
     article: extra['artnumber'] is String ? extra['artnumber'] as String : '',
     size: extra['size'] is String ? extra['size'] as String : '',
     color: extra['color'] is String ? extra['color'] as String : '',
-    limit: _int(extra['limit']),
-    code: productCode(item['link'] is String ? item['link'] as String : null),
+    limit: readInt(extra['limit']),
+    code: productCode(item['link']),
     selected: item.containsKey('selected')
         ? item['selected'] == true
         : item.containsKey('delay')
@@ -270,16 +275,10 @@ BasketView adoptSelection(BasketView next, BasketView? previous) {
 }
 
 /// `link` is a product path. The catalog call wants its last segment.
-String? productCode(String? link) {
-  if (link == null || link.isEmpty) return null;
+String? productCode(Object? link) {
+  if (link is! String || link.isEmpty) return null;
   final path = Uri.tryParse(link)?.path ?? link;
   final parts = path.split('/').where((part) => part.isNotEmpty);
   if (parts.isEmpty) return null;
   return parts.last;
-}
-
-int? _int(Object? value) {
-  if (value is int) return value;
-  if (value is double && value.isFinite) return value.toInt();
-  return null;
 }

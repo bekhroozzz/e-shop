@@ -1,3 +1,5 @@
+import '../../core/format.dart';
+import '../cart/basket.dart' show productCode;
 import '../catalog/catalog_query.dart';
 
 class ProductPage {
@@ -222,8 +224,8 @@ ProductDetails readProduct(Object? data) {
     description: _string(json['description']),
     labels: _strings(json['labels']),
     images: _images(json['media']),
-    price: _int(json['price']),
-    oldPrice: _int(json['oldPrice']),
+    price: readInt(json['price']),
+    oldPrice: readInt(json['oldPrice']),
     colors: _colors(json['colors']),
     sizes: _sizes(json['sizes']),
     available: json['available'] != false,
@@ -233,8 +235,8 @@ ProductDetails readProduct(Object? data) {
     care: _string(careMap['care']),
     deliveries: readDeliveries(json['deliveries']),
     shops: _shops(json['availableShops']),
-    rating: _int(json['rating']),
-    points: _int(json['points']),
+    rating: readInt(json['rating']),
+    points: readInt(json['points']),
     cityName: _cityName(json['city']),
     fit: readFit(json),
     careSteps: _careSteps(careMap['careDetailed']),
@@ -310,25 +312,17 @@ List<String> _images(Object? media) {
   ];
 }
 
-String? _colorCode(Object? value) {
-  if (value is! String || value.isEmpty) return null;
-  final path = Uri.tryParse(value)?.path ?? value;
-  final parts = path.split('/').where((part) => part.isNotEmpty);
-  if (parts.isEmpty) return null;
-  return parts.last;
-}
-
 List<ProductColor> _colors(Object? value) {
   if (value is! List) return const [];
   return [
     for (final item in value)
       if (item is Map)
         ProductColor(
-          productId: _int(item['productId']),
+          productId: readInt(item['productId']),
           name: _string(item['name']),
           hex: item['hex'] is String ? item['hex'] as String : null,
           selected: item['selected'] == true,
-          code: _colorCode(item['url']),
+          code: productCode(item['url']),
         ),
   ];
 }
@@ -339,7 +333,7 @@ List<ProductSize> _sizes(Object? value) {
     for (final item in value)
       if (item is Map && _string(item['name']).isNotEmpty)
         ProductSize(
-          id: _int(item['id']),
+          id: readInt(item['id']),
           name: _string(item['name']),
           available: item['available'] != false,
           note: _string(item['availableText']),
@@ -353,7 +347,7 @@ ProductDelivery _delivery(Map item) {
   final icon = _string(item['icon']);
   return ProductDelivery(
     name: name,
-    price: _int(item['priceFrom']),
+    price: readInt(item['priceFrom']),
     date: _date(item['dateFrom']),
     icon: icon.isEmpty ? null : icon,
     store: type == 'omni' || name.toLowerCase().contains('самовывоз'),
@@ -389,7 +383,7 @@ List<GarmentSize> _garments(Object? value) {
                     : const [])
               if (measure is Map && _string(measure['name']).isNotEmpty)
                 GarmentMeasure(
-                  number: _int(measure['sketchNumber']) ?? 0,
+                  number: readInt(measure['sketchNumber']) ?? 0,
                   name: _string(measure['name']),
                   value: _string(measure['value']),
                 ),
@@ -464,9 +458,3 @@ List<String> _strings(Object? value) {
 }
 
 String _string(Object? value) => value is String ? value : '';
-
-int? _int(Object? value) {
-  if (value is int) return value;
-  if (value is double && value.isFinite) return value.toInt();
-  return null;
-}

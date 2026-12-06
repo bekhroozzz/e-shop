@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
-import '../../web_pages.dart';
 import 'basket.dart';
 
 final basketProvider = AsyncNotifierProvider<BasketController, BasketView>(
@@ -99,7 +98,7 @@ class SmallBasketController extends AsyncNotifier<SmallBasket> {
       }
     } on DioException catch (error) {
       final current = state.value ?? const SmallBasket();
-      state = AsyncData(current.copy(notice: _error(error).message));
+      state = AsyncData(current.copy(notice: apiFailure(error).message));
     }
   }
 
@@ -308,7 +307,7 @@ class BasketController extends AsyncNotifier<BasketView> {
       if (generation != _generation) return;
       final newer = _pending;
       _pending = {};
-      final failure = _error(error);
+      final failure = apiFailure(error);
       try {
         final fresh = await _load();
         if (generation != _generation) return;
@@ -340,7 +339,7 @@ class BasketController extends AsyncNotifier<BasketView> {
       final response = await dio.get<Object>('/api/basket/full');
       return readBasket(response.data);
     } on DioException catch (error) {
-      throw _error(error);
+      throw apiFailure(error);
     }
   }
 
@@ -353,7 +352,7 @@ class BasketController extends AsyncNotifier<BasketView> {
       if (_pending.isNotEmpty) _arm();
     } on DioException catch (error) {
       final current = state.value;
-      final failure = _error(error);
+      final failure = apiFailure(error);
       if (current == null) {
         state = AsyncError(failure, StackTrace.current);
       } else {
@@ -376,12 +375,6 @@ Map<String, Object?> _syncBody(Map<int, BasketEdit> items, String? promo) {
     ],
     'promoCode': promo != null && promo.isNotEmpty ? promo : null,
   };
-}
-
-ApiException _error(DioException error) {
-  final parsed = error.error;
-  if (parsed is ApiException) return parsed;
-  return ApiException(AppText.requestFailed);
 }
 
 bool _sameIds(List<int> a, List<int> b) {

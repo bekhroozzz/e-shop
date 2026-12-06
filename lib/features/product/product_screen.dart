@@ -790,7 +790,7 @@ class _Swatch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hex = _hex(color.hex);
+    final hex = parseHexColor(color.hex);
     return GestureDetector(
       key: color.code == null ? null : Key('color-${color.code}'),
       onTap: onTap,
@@ -869,13 +869,4 @@ class _IconHit extends StatelessWidget {
       ),
     );
   }
-}
-
-Color? _hex(String? value) {
-  if (value == null) return null;
-  final raw = value.replaceFirst('#', '');
-  if (raw.length != 6) return null;
-  final parsed = int.tryParse(raw, radix: 16);
-  if (parsed == null) return null;
-  return Color(0xFF000000 | parsed);
 }

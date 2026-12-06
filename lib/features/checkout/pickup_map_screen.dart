@@ -9,6 +9,7 @@ import 'package:yandex_mapkit/yandex_mapkit.dart';
 
 import '../../app_config.dart';
 import '../../core/api/api_error.dart';
+import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_error_state.dart';
@@ -1325,14 +1326,7 @@ Future<bool> _allowLocation() async {
   }
 }
 
-Color _color(String? raw) {
-  if (raw == null) return AppColors.textSecondary;
-  var hex = raw.replaceFirst('#', '');
-  if (hex.length == 6) hex = 'FF$hex';
-  final value = int.tryParse(hex, radix: 16);
-  if (value == null) return AppColors.textSecondary;
-  return Color(value);
-}
+Color _color(String? raw) => parseHexColor(raw) ?? AppColors.textSecondary;
 
 const _medium = TextStyle(
   fontFamily: AppTextStyles.family,

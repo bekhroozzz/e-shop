@@ -370,8 +370,6 @@ SavedPoint pointWithDetail(SavedPoint point, PickupDetail detail) {
   );
 }
 
-const _weekdays = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
-
 /// `Доставка: 06 декабря, вс, срок хранения: 7 дней`.
 String? pickupDeliveryLine(String? from, String? to, String? storeDays) {
   final start = _dated(from);
@@ -412,7 +410,7 @@ String? _dated(String? raw) {
   final date = DateTime.utc(year, month, day);
   if (date.month != month || date.day != day) return null;
   final dd = day.toString().padLeft(2, '0');
-  return '$dd ${_months[month - 1]}, ${_weekdays[date.weekday - 1]}';
+  return '$dd ${ruMonths[month - 1]}, ${ruWeekdays[date.weekday - 1]}';
 }
 
 class PickupSpot {
@@ -531,12 +529,14 @@ CheckoutData readCheckout(Object? data) {
       phone: _str(user['phone']) ?? '',
       mailing: user['showMailingCheckbox'] == true,
     ),
-    deliveryPrice: _int(root['deliveryPrice']) ?? 0,
-    totalBasePrice: _int(root['totalBasePrice']) ?? _int(basket['sum']) ?? 0,
-    totalPrice: _int(root['totalPrice']) ?? _int(basket['chosenSum']) ?? 0,
-    totalDiscount: _int(root['totalDiscount']) ?? 0,
-    totalProducts: _int(root['totalProducts']) ?? 0,
-    loyaltyToAdd: _int(info['loyaltyToAdd']) ?? 0,
+    deliveryPrice: readInt(root['deliveryPrice']) ?? 0,
+    totalBasePrice:
+        readInt(root['totalBasePrice']) ?? readInt(basket['sum']) ?? 0,
+    totalPrice:
+        readInt(root['totalPrice']) ?? readInt(basket['chosenSum']) ?? 0,
+    totalDiscount: readInt(root['totalDiscount']) ?? 0,
+    totalProducts: readInt(root['totalProducts']) ?? 0,
+    loyaltyToAdd: readInt(info['loyaltyToAdd']) ?? 0,
     promoCode: _str(basket['promoCode']),
     promoError: _str(basket['promoError']),
   );
@@ -714,25 +714,12 @@ String deliveryCaption(CheckoutDelivery delivery) {
 String bonusLine(int points) {
   if (points <= 0) return '';
   final grouped = formatRubles(points).replaceAll(' ₽', '');
-  final mod10 = points % 10;
-  final mod100 = points % 100;
-  final word = mod10 == 1 && mod100 != 11
-      ? 'бонус'
-      : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)
-      ? 'бонуса'
-      : 'бонусов';
+  final word = plural(points, 'бонус', 'бонуса', 'бонусов');
   return '${AppText.bonusLead} $grouped $word';
 }
 
 String parcelsLead(int count) {
-  final mod10 = count % 10;
-  final mod100 = count % 100;
-  final word = mod10 == 1 && mod100 != 11
-      ? 'посылку'
-      : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)
-      ? 'посылки'
-      : 'посылок';
-  return 'Доставим $count $word';
+  return 'Доставим ${counted(count, 'посылку', 'посылки', 'посылок')}';
 }
 
 SavedPoint? pointFor(List<SavedPoint> saved, String shipment, String? id) {
@@ -1043,21 +1030,6 @@ List<CheckoutShipment> outgoingShipments(
   ];
 }
 
-const _months = [
-  'января',
-  'февраля',
-  'марта',
-  'апреля',
-  'мая',
-  'июня',
-  'июля',
-  'августа',
-  'сентября',
-  'октября',
-  'ноября',
-  'декабря',
-];
-
 String? _when(String? term, String? from, String? to) {
   if (term != null && term.trim().isNotEmpty) return term.trim();
   final start = _ruDate(from);
@@ -1074,7 +1046,7 @@ String? _ruDate(String? raw) {
   final month = int.tryParse(parts[1]);
   final day = int.tryParse(parts[2]);
   if (month == null || day == null || month < 1 || month > 12) return null;
-  return '$day ${_months[month - 1]}';
+  return '$day ${ruMonths[month - 1]}';
 }
 
 List<CheckoutItem> _items(Object? raw, {required bool canBuy}) {
@@ -1082,7 +1054,7 @@ List<CheckoutItem> _items(Object? raw, {required bool canBuy}) {
   final items = <CheckoutItem>[];
   for (final item in raw) {
     if (item is! Map) continue;
-    final id = _int(item['productId']);
+    final id = readInt(item['productId']);
     if (id == null) continue;
     final info = item['additionalInfo'];
     final extra = info is Map ? info : const {};
@@ -1091,7 +1063,7 @@ List<CheckoutItem> _items(Object? raw, {required bool canBuy}) {
         productId: id,
         name: _str(item['name']) ?? '',
         picture: _str(item['picture']) ?? '',
-        quantity: _int(item['quantity']) ?? 1,
+        quantity: readInt(item['quantity']) ?? 1,
         size: _str(extra['size']) ?? '',
         canBuy: canBuy && item['canBuy'] != false,
       ),
@@ -1102,14 +1074,14 @@ List<CheckoutItem> _items(Object? raw, {required bool canBuy}) {
 
 CheckoutDelivery? _delivery(Map item) {
   final name = _str(item['name']);
-  final id = _int(item['id']);
+  final id = readInt(item['id']);
   if (name == null || id == null) return null;
   final raw = item['shipments'];
   return CheckoutDelivery(
     name: name,
     id: id,
     code: _str(item['code']) ?? '',
-    price: _int(item['price']) ?? 0,
+    price: readInt(item['price']) ?? 0,
     selected: item['selected'] == true,
     term: _str(item['term']),
     dateFrom: _str(item['dateFrom']),
@@ -1137,7 +1109,7 @@ Map<String, int> _offers(Object? raw) {
   if (raw is Map) {
     final offers = <String, int>{};
     for (final entry in raw.entries) {
-      final qty = _int(entry.value) ?? 1;
+      final qty = readInt(entry.value) ?? 1;
       offers['${entry.key}'] = qty;
     }
     return offers;
@@ -1161,7 +1133,7 @@ CheckoutPayment? _payment(Map item) {
     description: _str(item['description']) ?? '',
     selected: item['selected'] == true,
     active: item['active'] != false,
-    id: _int(item['id']),
+    id: readInt(item['id']),
     shortLabel: label == null || label.isEmpty ? null : label,
     cardId: _str(extra['cardId']),
     cardName: _str(extra['cardName']),
@@ -1172,11 +1144,4 @@ CheckoutPayment? _payment(Map item) {
 String? _str(Object? value) {
   if (value is! String) return null;
   return value;
-}
-
-int? _int(Object? value) {
-  if (value is int) return value;
-  if (value is double && value.isFinite) return value.toInt();
-  if (value is String) return int.tryParse(value);
-  return null;
 }

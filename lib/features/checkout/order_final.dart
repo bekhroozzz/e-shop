@@ -362,7 +362,9 @@ FinalShipment _shipment(Map<String, Object?> row) {
         _text(buyer['DELIVERY_DATE']),
     dayOfWeek: _text(delivery['deliveryDayOfWeek']),
     deliveryTime: _time(delivery, buyer),
-    storageDays: kind == FinalKind.pickup ? _int(buyer['STORAGE_DAYS']) : null,
+    storageDays: kind == FinalKind.pickup
+        ? readInt(buyer['STORAGE_DAYS'])
+        : null,
     porch: _text(buyer['DELIVERY_ADDRESS_PORCH']),
     floor: _text(buyer['DELIVERY_ADDRESS_FLOOR']),
     withFitting: delivery['withFitting'] == true,
@@ -376,10 +378,10 @@ FinalShipment _shipment(Map<String, Object?> row) {
     phone: _text(buyer['PHONE']),
     paymentTitle: _text(payment['title']) ?? _text(order['paymentName']) ?? '',
     cardName: _card(payment['card']),
-    goodsPrice: _int(order['price']) ?? 0,
-    discount: _int(order['discountPrice']) ?? 0,
-    deliveryPrice: _int(order['deliveryPrice']) ?? 0,
-    totalPrice: _int(order['totalPrice']) ?? 0,
+    goodsPrice: readInt(order['price']) ?? 0,
+    discount: readInt(order['discountPrice']) ?? 0,
+    deliveryPrice: readInt(order['deliveryPrice']) ?? 0,
+    totalPrice: readInt(order['totalPrice']) ?? 0,
     loyalty: _loyalty(row['additionalInfo']),
     itemCount: _count(order['items']),
     buttonName: _text(button['name']) ?? '',
@@ -459,7 +461,7 @@ String? _dated(String? raw, DateTime now, {required bool withDay}) {
 String? _calendar(String? raw) {
   final parsed = _day(raw);
   if (parsed == null) return raw;
-  return '${parsed.day} ${_months[parsed.month - 1]}';
+  return dayMonth(parsed);
 }
 
 DateTime? _day(String? raw) {
@@ -468,21 +470,6 @@ DateTime? _day(String? raw) {
   if (parsed == null) return null;
   return DateTime(parsed.year, parsed.month, parsed.day);
 }
-
-const _months = [
-  'января',
-  'февраля',
-  'марта',
-  'апреля',
-  'мая',
-  'июня',
-  'июля',
-  'августа',
-  'сентября',
-  'октября',
-  'ноября',
-  'декабря',
-];
 
 String? _time(Map<String, Object?> delivery, Map<String, Object?> buyer) {
   final ready = _text(delivery['deliveryTime']);
@@ -510,7 +497,7 @@ String? _card(Object? value) {
 
 int? _loyalty(Object? value) {
   final map = _map(value);
-  if (map != null) return _int(map['loyaltyToAdd']);
+  if (map != null) return readInt(map['loyaltyToAdd']);
   if (value is! List) return null;
   var sum = 0;
   var any = false;
@@ -534,7 +521,7 @@ List<FinalPhoto> _photos(Object? value) {
     final url = _text(map['pictureUrl']) ?? '';
     final key = url.isEmpty ? 'id:${_text(map['id'])}' : url;
     if (!counts.containsKey(key)) order.add(key);
-    counts[key] = (counts[key] ?? 0) + (_int(map['quantity']) ?? 1);
+    counts[key] = (counts[key] ?? 0) + (readInt(map['quantity']) ?? 1);
     urls[key] = url;
   }
   return [
@@ -549,7 +536,7 @@ int _count(Object? value) {
   for (final item in value) {
     final map = _map(item);
     if (map == null) continue;
-    sum += _int(map['quantity']) ?? 1;
+    sum += readInt(map['quantity']) ?? 1;
   }
   return sum;
 }
@@ -567,13 +554,6 @@ String? _link(Object? value) {
   final text = _text(value);
   if (text == null || text.isEmpty) return null;
   return text;
-}
-
-int? _int(Object? value) {
-  if (value is int) return value;
-  if (value is num) return value.round();
-  if (value is String) return int.tryParse(value);
-  return null;
 }
 
 String? _text(Object? value) {

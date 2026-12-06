@@ -268,7 +268,7 @@ class CheckoutController extends AsyncNotifier<CheckoutState> {
       if (orders.isEmpty) throw const ApiException(AppText.requestFailed);
       return orders;
     } on DioException catch (error) {
-      throw _failure(error);
+      throw apiFailure(error);
     }
   }
 
@@ -318,7 +318,7 @@ class CheckoutController extends AsyncNotifier<CheckoutState> {
         shipmentCode: shipmentCode,
       );
     } on DioException catch (error) {
-      throw _failure(error);
+      throw apiFailure(error);
     }
   }
 
@@ -446,7 +446,7 @@ class CheckoutController extends AsyncNotifier<CheckoutState> {
       );
       return readCourierIntervals(response.data);
     } on DioException catch (error) {
-      throw _failure(error);
+      throw apiFailure(error);
     }
   }
 
@@ -467,7 +467,7 @@ class CheckoutController extends AsyncNotifier<CheckoutState> {
       );
       return readCheckout(response.data);
     } on DioException catch (error) {
-      throw _failure(error);
+      throw apiFailure(error);
     }
   }
 }
@@ -486,10 +486,4 @@ CheckoutPayment? _otherThanCash(CheckoutData data) {
     return payment;
   }
   return null;
-}
-
-ApiException _failure(DioException error) {
-  final parsed = error.error;
-  if (parsed is ApiException) return parsed;
-  return const ApiException(AppText.requestFailed);
 }

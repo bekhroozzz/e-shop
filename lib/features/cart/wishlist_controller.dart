@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
-import '../../web_pages.dart';
 import 'wishlist.dart';
 
 final favoriteIdsProvider =
@@ -32,7 +31,7 @@ final wishlistProvider = FutureProvider<List<WishItem>>((ref) async {
     );
     return readWishlist(response.data);
   } on DioException catch (error) {
-    throw favoriteError(error);
+    throw apiFailure(error);
   }
 }, retry: (count, error) => null);
 
@@ -56,7 +55,7 @@ class FavoriteController extends AsyncNotifier<List<int>> {
       return await _load();
     } on DioException catch (error) {
       if (state.hasValue) return state.value!;
-      throw favoriteError(error);
+      throw apiFailure(error);
     }
   }
 
@@ -142,7 +141,7 @@ class FavoriteController extends AsyncNotifier<List<int>> {
       if (!ref.mounted) return;
       state = AsyncData(next);
     } on DioException catch (error) {
-      final failure = favoriteError(error);
+      final failure = apiFailure(error);
       if (store && state.value == null && ref.mounted) {
         state = AsyncError(failure, StackTrace.current);
       }
@@ -168,10 +167,4 @@ Future<List<WishItem>> _pages(Dio dio) async {
   final last = (wishlistPages(first) ?? 1).clamp(1, 20);
   final rest = await Future.wait([for (var n = 2; n <= last; n++) page(n)]);
   return [for (final data in [first, ...rest]) ...readWishlist(data)];
-}
-
-ApiException favoriteError(DioException error) {
-  final parsed = error.error;
-  if (parsed is ApiException) return parsed;
-  return ApiException(AppText.requestFailed);
 }

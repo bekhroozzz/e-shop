@@ -334,7 +334,7 @@ class _Hit extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = _hex(hex);
+    final color = parseHexColor(hex);
     return SizedBox(
       height: 44,
       child: InkWell(
@@ -379,11 +379,4 @@ class _Hit extends StatelessWidget {
       ),
     );
   }
-}
-
-Color? _hex(String? value) {
-  if (value == null || !value.startsWith('#') || value.length != 7) return null;
-  final parsed = int.tryParse(value.substring(1), radix: 16);
-  if (parsed == null) return null;
-  return Color(0xFF000000 | parsed);
 }

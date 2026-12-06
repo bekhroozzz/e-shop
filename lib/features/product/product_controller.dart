@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
-import '../../web_pages.dart';
 import 'product_page.dart';
 
 final productLoaderProvider =
@@ -60,9 +59,7 @@ Future<ProductPage> loadProduct(Dio dio, String code) async {
       rails: results[1] as List<ProductRail>,
     );
   } on DioException catch (error) {
-    final parsed = error.error;
-    if (parsed is ApiException) throw parsed;
-    throw ApiException(AppText.requestFailed);
+    throw apiFailure(error);
   }
 }
 

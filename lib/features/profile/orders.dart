@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
+import '../../core/format.dart';
 import '../../web_pages.dart';
 
 final ordersProvider =
@@ -229,9 +230,7 @@ Future<OrdersPage> loadOrders(Dio dio, String tab, int page) async {
     );
     return readOrders(response.data, tab: tab);
   } on DioException catch (error) {
-    final parsed = error.error;
-    if (parsed is ApiException) throw parsed;
-    throw const ApiException(AppText.requestFailed);
+    throw apiFailure(error);
   }
 }
 
@@ -258,8 +257,8 @@ OrdersPage readOrders(Object? data, {required String tab}) {
     tab: tab,
     tabs: tabs,
     orders: orders,
-    page: pagination is Map ? _int(pagination['current']) ?? 1 : 1,
-    pages: pagination is Map ? _int(pagination['pages']) ?? 1 : 1,
+    page: pagination is Map ? readInt(pagination['current']) ?? 1 : 1,
+    pages: pagination is Map ? readInt(pagination['pages']) ?? 1 : 1,
   );
 }
 
@@ -278,11 +277,11 @@ OrderCard _order(Map<dynamic, dynamic> json) {
     }
   }
   return OrderCard(
-    id: _int(json['id']) ?? 0,
+    id: readInt(json['id']) ?? 0,
     accountNumber: _text(json['accountNumber']) ?? '',
     online: json['online'] == true,
     statusName: _text(json['statusName']) ?? '',
-    totalPrice: _int(json['totalPrice']) ?? 0,
+    totalPrice: readInt(json['totalPrice']) ?? 0,
     dateLabel: formatOrderDate(_text(json['dateCreated'])),
     giftCard: json['giftCardData'] != null,
     paymentLink: _text(json['paymentLink']),
@@ -317,7 +316,7 @@ String? formatOrderDate(String? raw) {
   if (raw == null) return null;
   final parsed = DateTime.tryParse(raw.replaceFirst(' ', 'T'));
   if (parsed == null) return raw;
-  return '${parsed.day} ${_months[parsed.month - 1]} ${parsed.year}';
+  return '${dayMonth(parsed)} ${parsed.year}';
 }
 
 String? _text(Object? value) {
@@ -325,24 +324,3 @@ String? _text(Object? value) {
   final trimmed = value.trim();
   return trimmed.isEmpty ? null : trimmed;
 }
-
-int? _int(Object? value) {
-  if (value is int) return value;
-  if (value is num) return value.round();
-  return null;
-}
-
-const _months = [
-  'января',
-  'февраля',
-  'марта',
-  'апреля',
-  'мая',
-  'июня',
-  'июля',
-  'августа',
-  'сентября',
-  'октября',
-  'ноября',
-  'декабря',
-];

@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api/api_error.dart';
-import '../../../core/api/generated/catalog/models/product2.dart';
 import '../../../core/api/generated/pages/models/collection_item.dart';
 import '../../../core/api/generated/pages/models/linked_media_pair.dart';
 import '../../../core/api/generated/pages/models/look_collection_item_second_animation.dart';
@@ -28,6 +27,7 @@ import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/home_header.dart';
 import '../../../core/widgets/product_card.dart';
 import '../../../web_pages.dart';
+import '../../catalog/catalog_query.dart' show productImage;
 import '../../product/product_info.dart';
 import 'home_controller.dart';
 
@@ -664,7 +664,7 @@ class _Collection extends StatelessWidget {
                 ? null
                 : formatRubles(product.oldPrice!),
             badges: [for (final label in product.labels) label.name],
-            image: _FramedImage(url: _cardImage(product)),
+            image: _FramedImage(url: productImage(product, smallFirst: true)),
           ),
         ),
       );
@@ -877,13 +877,6 @@ String? _sectionUrl(CollectionItem item) {
     return image.value;
   }
   return null;
-}
-
-String? _cardImage(Product2 product) {
-  final images = product.images;
-  final set = images.small ?? images.medium ?? images.large;
-  if (set == null || set.isEmpty) return null;
-  return set.first.src;
 }
 
 void _open(BuildContext context, String? link) {

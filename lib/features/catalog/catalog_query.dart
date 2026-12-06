@@ -5,6 +5,7 @@ import '../../core/api/generated/catalog/models/catalog_page_response.dart';
 import '../../core/api/generated/catalog/models/filter_tag_item.dart';
 import '../../core/api/generated/catalog/models/linked_products.dart';
 import '../../core/api/generated/catalog/models/product2.dart';
+import '../../core/format.dart';
 
 /// Women's dresses. Verified on staging: tags, filters, and products.
 const womenDressesPath = '/catalog/woman/odezhda/platya/';
@@ -193,9 +194,11 @@ List<CatalogTag> readTags(CatalogBodyPage body) {
 int? catalogTotal(CatalogPageResponse page) =>
     page.catalogBody.pagination?['total'];
 
-String? productImage(Product2 product) {
+String? productImage(Product2 product, {bool smallFirst = false}) {
   final images = product.images;
-  final set = images.medium ?? images.small ?? images.large;
+  final set = smallFirst
+      ? images.small ?? images.medium ?? images.large
+      : images.medium ?? images.small ?? images.large;
   if (set == null || set.isEmpty) return null;
   return set.first.src;
 }
@@ -260,10 +263,10 @@ Facet _facet(AbstractFilterView filter) {
     type: filter.type,
     name: filter.name ?? '',
     items: _items(extra['items']),
-    min: _int(extra['min']),
-    max: _int(extra['max']),
-    from: _int(extra['from']),
-    to: _int(extra['to']),
+    min: readInt(extra['min']),
+    max: readInt(extra['max']),
+    from: readInt(extra['from']),
+    to: readInt(extra['to']),
   );
 }
 
@@ -292,10 +295,4 @@ String _text(CatalogBodyPageSortItemValue? value) {
 
 bool _flag(CatalogBodyPageSortItemValue? value) {
   return value is CatalogBodyPageSortItemValueBoolean && value.value;
-}
-
-int? _int(Object? value) {
-  if (value is int) return value;
-  if (value is double && value.isFinite) return value.toInt();
-  return null;
 }

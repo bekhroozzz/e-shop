@@ -50,9 +50,7 @@ final catalogLoaderProvider =
           if (data is! Map) throw ApiException(AppText.requestFailed);
           return CatalogPageResponse.fromJson(catalogJson(data));
         } on DioException catch (error) {
-          final parsed = error.error;
-          if (parsed is ApiException) throw parsed;
-          throw ApiException(AppText.requestFailed);
+          throw apiFailure(error);
         }
       };
     });
@@ -200,9 +198,7 @@ class SearchClient {
       }
       throw ApiException(AppText.requestFailed);
     } on DioException catch (error) {
-      final parsed = error.error;
-      if (parsed is ApiException) throw parsed;
-      throw ApiException(AppText.requestFailed);
+      throw apiFailure(error);
     }
   }
 }

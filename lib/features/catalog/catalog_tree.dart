@@ -19,9 +19,7 @@ final menuProvider = FutureProvider<MainMenuResponse>((ref) async {
   try {
     return await ref.watch(idolApiProvider).menu.getMenuBlocks();
   } on DioException catch (error) {
-    final parsed = error.error;
-    if (parsed is ApiException) throw parsed;
-    throw ApiException(AppText.requestFailed);
+    throw apiFailure(error);
   }
 });
 

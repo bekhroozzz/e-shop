@@ -3,6 +3,8 @@ library;
 
 import 'dart:math' as math;
 
+import '../../core/format.dart';
+
 class PickupStockItem {
   const PickupStockItem(this.id, this.picture);
 
@@ -108,7 +110,8 @@ class PickupPlace {
     final ready = products.where((item) => item.available).length;
     if (ready <= 0) return '';
     if (ready >= products.length) return 'Доступны все товары';
-    return 'Доступно $ready ${_goods(ready)} из ${products.length}';
+    final goods = counted(ready, 'товар', 'товара', 'товаров');
+    return 'Доступно $goods из ${products.length}';
   }
 
   String slotTitle({required bool store}) {
@@ -408,7 +411,7 @@ Map<String, int> _intMap(Object? raw) {
   if (raw is! Map) return const {};
   final values = <String, int>{};
   for (final entry in raw.entries) {
-    final value = _int(entry.value);
+    final value = readInt(entry.value);
     if (value == null) continue;
     values['${entry.key}'] = value;
   }
@@ -434,28 +437,11 @@ List<String>? _strings(Object? raw) {
   ];
 }
 
-String _goods(int count) {
-  final mod10 = count % 10;
-  final mod100 = count % 100;
-  if (mod10 == 1 && mod100 != 11) return 'товар';
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
-    return 'товара';
-  }
-  return 'товаров';
-}
-
 String? _str(Object? value) {
   if (value is! String) return null;
   final trimmed = value.trim();
   if (trimmed.isEmpty) return null;
   return trimmed;
-}
-
-int? _int(Object? value) {
-  if (value is int) return value;
-  if (value is double && value.isFinite) return value.toInt();
-  if (value is String) return int.tryParse(value);
-  return null;
 }
 
 double? _double(Object? value) {

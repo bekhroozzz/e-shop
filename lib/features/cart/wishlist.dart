@@ -1,3 +1,5 @@
+import '../../core/format.dart';
+
 class WishItem {
   const WishItem({
     required this.id,
@@ -24,7 +26,7 @@ List<int> readFavoriteIds(Object? data) {
   final ids = <int>[];
   for (final item in data) {
     if (item is! Map) continue;
-    final id = _int(item['productId']);
+    final id = readInt(item['productId']);
     if (id != null) ids.add(id);
   }
   return ids;
@@ -46,7 +48,7 @@ List<WishItem> readWishlist(Object? data) {
       (item) => item['selected'] == true,
       orElse: () => maps.first,
     );
-    final id = _int(product['id']);
+    final id = readInt(product['id']);
     final name = product['name'];
     if (id == null || name is! String || name.isEmpty) continue;
     final code = product['code'];
@@ -56,8 +58,8 @@ List<WishItem> readWishlist(Object? data) {
         id: id,
         code: code is String ? code : null,
         name: name,
-        price: _int(product['price']),
-        oldPrice: _int(product['oldPrice']),
+        price: readInt(product['price']),
+        oldPrice: readInt(product['oldPrice']),
         badges: [
           if (labels is List)
             for (final label in labels)
@@ -93,11 +95,5 @@ int? wishlistPages(Object? data) {
   if (data is! Map) return null;
   final pagination = data['pagination'];
   if (pagination is! Map) return null;
-  return _int(pagination['pages']);
-}
-
-int? _int(Object? value) {
-  if (value is int) return value;
-  if (value is num && value == value.roundToDouble()) return value.toInt();
-  return null;
+  return readInt(pagination['pages']);
 }

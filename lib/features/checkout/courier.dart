@@ -391,7 +391,7 @@ String serviceCaption(CourierSlot slot) {
 String courierDateLabel(String iso) {
   final date = DateTime.tryParse(iso);
   if (date == null) return iso;
-  return '${date.day} ${_months[date.month - 1]}, ${_weekdays[date.weekday - 1]}';
+  return '${dayMonth(date)}, ${ruWeekdays[date.weekday - 1]}';
 }
 
 String courierDay(String iso, {DateTime? today}) {
@@ -401,7 +401,7 @@ String courierDay(String iso, {DateTime? today}) {
   if (date.year == now.year && date.month == now.month && date.day == now.day) {
     return AppText.today;
   }
-  return '${date.day} ${_months[date.month - 1]}';
+  return dayMonth(date);
 }
 
 String paceLine(String date, int count, {DateTime? today}) {
@@ -435,23 +435,6 @@ List<CheckoutItem> courierLeftOut(
       if (item.canBuy && !covered.contains('${item.productId}')) item,
   ];
 }
-
-const _months = [
-  'января',
-  'февраля',
-  'марта',
-  'апреля',
-  'мая',
-  'июня',
-  'июля',
-  'августа',
-  'сентября',
-  'октября',
-  'ноября',
-  'декабря',
-];
-
-const _weekdays = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
 
 CourierGroup _match(List<CourierGroup> groups, String code) {
   for (final group in groups) {
@@ -570,8 +553,8 @@ List<String> _strings(Object? raw) {
 
 int? _money(Map raw) {
   for (final key in ['price', 'cost', 'deliveryPrice']) {
-    final value = raw[key];
-    if (value is num) return value.round();
+    final value = readInt(raw[key]);
+    if (value != null) return value;
   }
   return null;
 }
