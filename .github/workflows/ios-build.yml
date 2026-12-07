@@ -24,10 +24,8 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Install CocoaPods
-        run: |
-          cd ios
-          pod install
+      - name: Regenerate iOS platform files
+        run: flutter create --platforms=ios .
 
       - name: Build unsigned iOS app (release)
         run: flutter build ios --release --no-codesign
