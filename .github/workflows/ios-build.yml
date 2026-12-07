@@ -24,11 +24,13 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Regenerate iOS platform files
-        run: flutter create --platforms=ios .
+      - name: Build iOS (verbose)
+        shell: bash
+        run: flutter build ios --release --no-codesign -v 2>&1 | tee build.log
 
-      - name: Build unsigned iOS app (release)
-        run: flutter build ios --release --no-codesign
+      - name: Show real errors
+        if: failure()
+        run: grep -n -B2 -A6 "error:" build.log | head -80
 
       - name: Package IPA
         run: |
