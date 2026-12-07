@@ -24,18 +24,19 @@ jobs:
       - name: Create .env
         env:
           API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          DADATA_API_KEY: ${{ secrets.DADATA_API_KEY }}
           YANDEX_MAP_API_KEY: ${{ secrets.YANDEX_MAP_API_KEY }}
         run: |
-          if [ -z "$YANDEX_MAP_API_KEY" ]; then
-            echo "Repository secret YANDEX_MAP_API_KEY is empty"
+          if [ -z "$API_BASE_URL" ] || [ -z "$DADATA_API_KEY" ] || [ -z "$YANDEX_MAP_API_KEY" ]; then
+            echo "Repository secrets API_BASE_URL, DADATA_API_KEY, and YANDEX_MAP_API_KEY must all be set"
             exit 1
           fi
-          if [ -f .env.example ]; then cp .env.example .env; else touch .env; fi
-          sed -i '' "s/^YANDEX_MAP_API_KEY=.*/YANDEX_MAP_API_KEY=${YANDEX_MAP_API_KEY}/" .env
-          if [ -n "$API_BASE_URL" ]; then
-            sed -i '' "s|^API_BASE_URL=.*|API_BASE_URL=${API_BASE_URL}|" .env
-          fi
-          /usr/libexec/PlistBuddy -c "Set :YANDEX_MAP_API_KEY $YANDEX_MAP_API_KEY" ios/Runner/Info.plist
+          umask 077
+          {
+            printf 'API_BASE_URL=%s\n' "$API_BASE_URL"
+            printf 'DADATA_API_KEY=%s\n' "$DADATA_API_KEY"
+            printf 'YANDEX_MAP_API_KEY=%s\n' "$YANDEX_MAP_API_KEY"
+          } > .env
 
       - name: Install dependencies
         run: flutter pub get
