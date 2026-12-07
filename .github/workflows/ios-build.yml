@@ -21,14 +21,14 @@ jobs:
         with:
           channel: stable
 
-      - name: Flutter dependencies
+      - name: Install dependencies
         run: flutter pub get
 
       - name: Build iOS
-        run: flutter build ios --release --no-codesign
+        run: flutter build ios --debug --no-codesign
 
-      - name: Upload build
+      - name: Upload iOS app
         uses: actions/upload-artifact@v4
         with:
-          name: ios-build
+          name: ios-app
           path: build/ios/iphoneos/Runner.app
