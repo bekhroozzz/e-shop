@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:idol/core/api/api_error.dart';
 import 'package:idol/core/api/generated/catalog/models/catalog_page_response.dart';
 import 'package:idol/core/widgets/app_loader.dart';
@@ -41,6 +42,16 @@ void main() {
 
     final cleared = colored.toggle('color_group', '1');
     expect(cleared.filters, isEmpty);
+
+    expect(catalogRequestPath(plain, page: 1), womenDressesPath);
+    expect(
+      catalogRequestPath(plain, page: 2),
+      '$womenDressesPath?sort=default&order=desc&page=2',
+    );
+    expect(
+      catalogRequestPath(colored, page: 3),
+      '$womenDressesPath?sort=default&order=desc&color_group[]=1&page=3',
+    );
   });
 
   test('saved catalog page exposes sort, tags, color and price', () {
@@ -271,6 +282,53 @@ void main() {
     expect(find.text('ПЛАТЬЯ'), findsOneWidget);
   });
 
+  testWidgets('scrolling to the end loads the next page once', (tester) async {
+    final paths = <String>[];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          catalogLoaderProvider.overrideWith((ref) {
+            return (path) async {
+              paths.add(path);
+              return CatalogPageResponse.fromJson(
+                jsonDecode(jsonEncode(_paged(path.contains('page=2') ? 2 : 1)))
+                    as Map<String, Object?>,
+              );
+            };
+          }),
+        ],
+        child: const MaterialApp(home: Scaffold(body: CatalogScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(paths, [womenDressesPath]);
+    final list = find.byWidgetPredicate(
+      (widget) => widget is ListView && widget.scrollDirection == Axis.vertical,
+    );
+    await tester.drag(list, const Offset(0, -5000));
+    await tester.pumpAndSettle();
+    expect(paths, [
+      womenDressesPath,
+      '$womenDressesPath?sort=default&order=desc&page=2',
+    ]);
+
+    await tester.drag(list, const Offset(0, -5000));
+    await tester.pumpAndSettle();
+    expect(find.text('P2-11'), findsOneWidget);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(CatalogScreen)),
+    );
+    final view = container.read(catalogProvider(womenDressesPath)).value!;
+    expect(view.products.map((item) => item.linkedProducts.single.name), [
+      for (final page in [1, 2])
+        for (var i = 0; i < 12; i++) 'p$page-$i',
+    ]);
+
+    await tester.drag(list, const Offset(0, -5000));
+    await tester.pumpAndSettle();
+    expect(paths, hasLength(2));
+  });
+
   testWidgets('a category tag filters in place and the layout cycles', (
     tester,
   ) async {
@@ -327,6 +385,193 @@ void main() {
     await tester.pump();
     expect(find.text('БЛУЗА ИЗ ВИСКОЗЫ'), findsOneWidget);
   });
+
+  test('tags filter in place only when one of them is "Все"', () {
+    CatalogTag tag(String title) =>
+        CatalogTag(title: title, url: '/x/', selected: false);
+    expect(catalogTagsFilterInPlace([tag('Мини'), tag('Все')]), isTrue);
+    expect(catalogTagsFilterInPlace([tag(' ВСЕ ')]), isTrue);
+    expect(catalogTagsFilterInPlace([tag('Мини'), tag('Платья')]), isFalse);
+    expect(catalogTagsFilterInPlace([tag('Все товары')]), isFalse);
+  });
+
+  testWidgets('tags without "Все" push a catalog screen and back pops it', (
+    tester,
+  ) async {
+    final paths = <String>[];
+    final router = GoRouter(
+      initialLocation:
+          '/catalog/list?path=${Uri.encodeQueryComponent('/catalog/odezhda/')}',
+      routes: [
+        GoRoute(
+          path: '/catalog/list',
+          builder: (context, state) => Scaffold(
+            body: CatalogScreen(
+              scope: state.uri.queryParameters['path']!,
+              showBack: true,
+              showSearch: false,
+            ),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          catalogLoaderProvider.overrideWith((ref) {
+            return (path) async {
+              paths.add(path);
+              final dresses = path.contains('platya');
+              return CatalogPageResponse.fromJson(
+                jsonDecode(
+                  jsonEncode(
+                    _tagsPage(
+                      h1: dresses ? 'Платья' : 'Одежда',
+                      product: dresses ? 'платье шелк' : 'юбка',
+                      tags: dresses
+                          ? [_tag('Мини', '/catalog/odezhda/platya/mini/')]
+                          : [
+                              _tag('Вся одежда', '/catalog/odezhda/', true),
+                              _tag('Платья', '/catalog/woman/odezhda/platya/'),
+                            ],
+                    ),
+                  ),
+                ) as Map<String, Object?>,
+              );
+            };
+          }),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('ОДЕЖДА'), findsOneWidget);
+    expect(find.text('ЮБКА'), findsOneWidget);
+    expect(paths, hasLength(1));
+
+    await tester.tap(find.text('ВСЯ ОДЕЖДА'));
+    await tester.pumpAndSettle();
+    expect(paths, hasLength(1));
+    expect(find.text('ОДЕЖДА'), findsOneWidget);
+    expect(find.text('ЮБКА'), findsOneWidget);
+
+    await tester.tap(find.text('ПЛАТЬЯ'));
+    await tester.pumpAndSettle();
+    expect(find.text('ПЛАТЬЯ'), findsOneWidget);
+    expect(find.text('ПЛАТЬЕ ШЕЛК'), findsOneWidget);
+    expect(find.text('ЮБКА'), findsNothing);
+    expect(paths.last, contains('platya'));
+    expect(find.byType(CatalogScreen), findsOneWidget);
+    expect(find.byType(CatalogScreen, skipOffstage: false), findsNWidgets(2));
+
+    await tester.tap(find.bySemanticsLabel('Назад'));
+    await tester.pumpAndSettle();
+    expect(find.text('ОДЕЖДА'), findsOneWidget);
+    expect(find.text('ЮБКА'), findsOneWidget);
+    expect(find.text('ПЛАТЬЕ ШЕЛК'), findsNothing);
+
+    await tester.tap(find.text('ПЛАТЬЯ'));
+    await tester.pumpAndSettle();
+    expect(find.text('ПЛАТЬЕ ШЕЛК'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('ОДЕЖДА'), findsOneWidget);
+    expect(find.text('ЮБКА'), findsOneWidget);
+    expect(find.text('ПЛАТЬЕ ШЕЛК'), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('mosaic follows five_left then one_long templates', (
+    tester,
+  ) async {
+    final json = _page(h1: 'Одежда', product: '', blouseSelected: false);
+    final body = Map<String, Object?>.from(json['catalogBody']! as Map);
+    final card = Map<String, Object?>.from(
+      (body['products']! as List).first as Map,
+    );
+    final item = Map<String, Object?>.from(
+      (card['linkedProducts']! as List).first as Map,
+    );
+    body['products'] = [
+      for (var i = 0; i < 6; i++)
+        {
+          ...card,
+          'linkedProducts': [
+            {...item, 'id': i + 1, 'name': 'товар $i'},
+          ],
+        },
+    ];
+    body['templates'] = [
+      {'view': 'five_left', 'productsAmount': 5},
+      {'view': 'one_long', 'productsAmount': 1},
+    ];
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 3000);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          catalogLoaderProvider.overrideWith((ref) {
+            return (path) async => CatalogPageResponse.fromJson(
+              jsonDecode(jsonEncode({...json, 'catalogBody': body}))
+                  as Map<String, Object?>,
+            );
+          }),
+        ],
+        child: const MaterialApp(home: Scaffold(body: CatalogScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final aspects = tester
+        .widgetList<AspectRatio>(find.byType(AspectRatio))
+        .map((item) => item.aspectRatio)
+        .toList();
+    expect(aspects, hasLength(6));
+    const expected = [5 / 7, 165 / 216, 165 / 216, 165 / 216, 165 / 216, 5 / 7];
+    for (var i = 0; i < expected.length; i++) {
+      expect(aspects[i], closeTo(expected[i], 0.001));
+    }
+  });
+}
+
+Map<String, Object?> _tag(String title, String url, [bool selected = false]) =>
+    {'selected': selected, 'title': title, 'url': url, 'count': 0};
+
+/// [_page] card shape with custom tags.
+Map<String, Object?> _tagsPage({
+  required String h1,
+  required String product,
+  required List<Map<String, Object?>> tags,
+}) {
+  final json = _page(h1: h1, product: product, blouseSelected: false);
+  final body = Map<String, Object?>.from(json['catalogBody']! as Map);
+  body['tags'] = tags;
+  return {...json, 'catalogBody': body};
+}
+
+/// Two pages of 12 cards named `p<page>-<i>`.
+Map<String, Object?> _paged(int page) {
+  final json = _page(h1: 'Одежда', product: '', blouseSelected: false);
+  final body = Map<String, Object?>.from(json['catalogBody']! as Map);
+  final card = Map<String, Object?>.from(
+    (body['products']! as List).first as Map,
+  );
+  final item = Map<String, Object?>.from(
+    (card['linkedProducts']! as List).first as Map,
+  );
+  body['products'] = [
+    for (var i = 0; i < 12; i++)
+      {
+        ...card,
+        'linkedProducts': [
+          {...item, 'name': 'p$page-$i'},
+        ],
+      },
+  ];
+  body['pagination'] = {'total': 24, 'current': page, 'pages': 2};
+  return {...json, 'catalogBody': body};
 }
 
 Map<String, Object?> _page({

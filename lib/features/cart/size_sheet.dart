@@ -25,6 +25,7 @@ Future<int?> showSizeSheet(
 }) {
   return showModalBottomSheet<int>(
     context: context,
+    useRootNavigator: true,
     backgroundColor: AppColors.backgroundBase,
     elevation: 0,
     shape: const RoundedRectangleBorder(),

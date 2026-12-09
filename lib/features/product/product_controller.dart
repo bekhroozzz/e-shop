@@ -11,9 +11,8 @@ final productLoaderProvider =
       return (code) => loadProduct(dio, code);
     });
 
-final productProvider =
-    AsyncNotifierProvider.autoDispose
-        .family<ProductController, ProductPage, String>(
+final productProvider = AsyncNotifierProvider.autoDispose
+    .family<ProductController, ProductPage, String>(
       ProductController.new,
       retry: (count, error) => null,
     );
@@ -98,6 +97,7 @@ ProductDetails _withExtras(
     cityName: details.cityName,
     fit: nextFit,
     careSteps: details.careSteps,
+    slides: details.slides,
   );
 }
 
@@ -107,7 +107,7 @@ Future<ProductFit?> _fit(Dio dio, String path) async {
       '/api/catalog/product/$path/sketches-sizes',
     );
     return readFit(response.data);
-  } on DioException {
+  } catch (_) {
     return null;
   }
 }
@@ -118,7 +118,7 @@ Future<List<ProductDelivery>?> _options(Dio dio, String path) async {
       '/api/catalog/product/$path/delivery/',
     );
     return readDeliveries(response.data);
-  } on DioException {
+  } catch (_) {
     return null;
   }
 }
@@ -129,7 +129,7 @@ Future<List<ProductRail>> _rails(Dio dio, String path) async {
       '/api/catalog/product/$path/blocks/',
     );
     return readRails(response.data);
-  } on DioException {
+  } catch (_) {
     return const [];
   }
 }

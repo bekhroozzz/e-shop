@@ -67,7 +67,7 @@ class CatalogSelection {
 
 /// Path argument of `GET /api/catalog/?path=`.
 /// Brackets stay literal: Dio encodes the whole argument once.
-String catalogRequestPath(CatalogSelection selection) {
+String catalogRequestPath(CatalogSelection selection, {int page = 1}) {
   final params = <String>[
     'sort=${selection.sort}',
     'order=${selection.order}',
@@ -78,8 +78,10 @@ String catalogRequestPath(CatalogSelection selection) {
     if (selection.priceTo != null) 'price[to]=${selection.priceTo}',
     if (selection.q != null && selection.q!.isNotEmpty)
       'q=${Uri.encodeQueryComponent(selection.q!)}',
+    if (page > 1) 'page=$page',
   ];
   final bare =
+      page == 1 &&
       selection.sort == 'default' &&
       selection.order == 'desc' &&
       selection.filters.isEmpty &&
@@ -191,6 +193,9 @@ List<CatalogTag> readTags(CatalogBodyPage body) {
   return [for (final tag in tags) _tag(tag)];
 }
 
+bool catalogTagsFilterInPlace(List<CatalogTag> tags) =>
+    tags.any((tag) => tag.title.trim().toLowerCase() == 'все');
+
 int? catalogTotal(CatalogPageResponse page) =>
     page.catalogBody.pagination?['total'];
 
@@ -199,8 +204,104 @@ String? productImage(Product2 product, {bool smallFirst = false}) {
   final set = smallFirst
       ? images.small ?? images.medium ?? images.large
       : images.medium ?? images.small ?? images.large;
-  if (set == null || set.isEmpty) return null;
-  return set.first.src;
+  final src = set == null || set.isEmpty ? null : set.first.src;
+  if (src != null && src.isNotEmpty) return src;
+  return _urls(product.additionalProperties['cardImages']).firstOrNull;
+}
+
+class CatalogCardMedia {
+  const CatalogCardMedia({
+    required this.urls,
+    this.video,
+    this.horizontal = false,
+  });
+
+  /// Mobile slider order of the website catalog card.
+  final List<String> urls;
+  final String? video;
+
+  /// Built from `hor_image` / `hor_video` (see `wide`).
+  final bool horizontal;
+}
+
+/// Mirrors the mobile media rules of idol-frontend `Product/Card/index.vue`
+/// (swipe on). Detailed card: etchings on hover, vert image, video.
+/// Compact card: etchings first, no vert image, no video.
+/// Wide (`one_wide`): horizontal image/video when the template has them.
+CatalogCardMedia catalogCardMedia(
+  Product2 product, {
+  bool compact = false,
+  bool wide = false,
+}) {
+  final extra = product.additionalProperties;
+  final template = extra['cardTemplate'];
+  final layout = template is Map ? template : const {};
+  final etchings = _urls(extra['etchings']);
+  final etchingsImages = _urls(
+    extra['cardEtchings'] ?? product.etchingsImages?.toJson(),
+  );
+  final hidden = {...etchings, ...etchingsImages};
+  final photos = [
+    for (final url in _urls(extra['cardImages'] ?? product.images.toJson()))
+      if (!hidden.contains(url)) url,
+  ];
+  final etchingUrls = etchings.isNotEmpty ? etchings : etchingsImages;
+  final photo = photos.firstOrNull;
+  final etching = etchingUrls.firstOrNull;
+  final both = photo != null && etching != null;
+  final ordered = compact
+      ? (both ? [etching, photo] : (etching != null ? etchingUrls : photos))
+      : (both ? [photo, etching] : (photo != null ? photos : etchingUrls));
+  final vert = compact ? const <String>[] : _urls(layout['vert_image']);
+  final visible =
+      (vert.isEmpty
+              ? ordered
+              : etching != null
+              ? [vert.first, etching]
+              : [...vert, ...ordered])
+          .take(2)
+          .toList();
+  final horUrls = wide ? _urls(layout['hor_image']) : const <String>[];
+  final horVideo = wide && layout['hor_video'] is String
+      ? layout['hor_video'] as String
+      : '';
+  final templateVideo = layout['vert_video'];
+  final video = horVideo.isNotEmpty
+      ? horVideo
+      : templateVideo is String && templateVideo.isNotEmpty
+      ? templateVideo
+      : product.video;
+  return CatalogCardMedia(
+    urls: horUrls.isNotEmpty
+        ? horUrls
+        : [...visible, ...photos.where((url) => !visible.contains(url))],
+    video: !compact && product.videoFirst && video != null && video.isNotEmpty
+        ? video
+        : null,
+    horizontal: horUrls.isNotEmpty || horVideo.isNotEmpty,
+  );
+}
+
+List<String> _urls(Object? value) {
+  if (value is String) return value.isEmpty ? const [] : [value];
+  if (value is List) return [for (final item in value) ?_url(item)];
+  if (value is Map) {
+    for (final key in const ['medium', 'small', 'large', 'desktop']) {
+      final list = value[key];
+      if (list is List && list.isNotEmpty) return _urls(list);
+    }
+  }
+  return const [];
+}
+
+String? _url(Object? item) {
+  if (item is String) return item.isEmpty ? null : item;
+  if (item is! Map) return null;
+  for (final key in const ['src', 'webp', 'srcX2']) {
+    final url = item[key];
+    if (url is String && url.isNotEmpty) return url;
+  }
+  return null;
 }
 
 /// Live cards put `[]` in `templateLayout.vert_image`. The generated union
@@ -214,7 +315,7 @@ Map<String, Object?> catalogJson(Map data) {
   if (products is List) {
     mapped['products'] = [
       for (final card in products)
-        if (card is Map) _linkedMap(card),
+        if (card is Map) ?_validLinked(card),
     ];
   }
   json['catalogBody'] = mapped;
@@ -226,8 +327,22 @@ List<LinkedProducts> readLinkedList(Object? value) {
   if (value is! List) return const [];
   return [
     for (final item in value)
-      if (item is Map) LinkedProducts.fromJson(_linkedMap(item)),
+      if (item is Map) ?_tryLinked(_linkedMap(item)),
   ];
+}
+
+LinkedProducts? _tryLinked(Map<String, Object?> json) {
+  try {
+    return LinkedProducts.fromJson(json);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// One malformed card must not fail the whole list.
+Map<String, Object?>? _validLinked(Map card) {
+  final json = _linkedMap(card);
+  return _tryLinked(json) == null ? null : json;
 }
 
 Map<String, Object?> _linkedMap(Map item) {
@@ -246,9 +361,21 @@ Map<String, Object?> _linkedMap(Map item) {
 Map<String, Object?> _productMap(Map product) {
   final map = product.map((key, value) => MapEntry('$key', value));
   if (map['dimensionGrid'] is List) map['dimensionGrid'] = null;
-  map.remove('templateLayout');
+  final template = map.remove('templateLayout');
+  if (template != null) map['cardTemplate'] = template;
   if (map['etchingsImages'] is List) {
+    map['cardEtchings'] = map['etchingsImages'];
     map['etchingsImages'] = <String, Object?>{};
+  }
+  if (map['images'] is List) {
+    map['cardImages'] = map['images'];
+    map['images'] = <String, Object?>{};
+  }
+  final video = map['video'];
+  if (video is Map) {
+    map['video'] = [
+      for (final key in const ['max', 'src', 'url']) video[key],
+    ].whereType<String>().where((url) => url.isNotEmpty).firstOrNull;
   }
   return map;
 }

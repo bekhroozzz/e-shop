@@ -27,7 +27,7 @@ import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/home_header.dart';
 import '../../../core/widgets/product_card.dart';
 import '../../../web_pages.dart';
-import '../../catalog/catalog_query.dart' show productImage;
+import '../../catalog/catalog_query.dart' show catalogSection, productImage;
 import '../../city/city_picker.dart';
 import 'home_controller.dart';
 
@@ -340,8 +340,8 @@ class _Block extends StatelessWidget {
           child: HomeHeader(
             onLocation: () => showCities(context),
             onWomen: () => context.go('/catalog'),
-            onMen: () => context.go('/menu'),
-            onLookbooks: () => context.go('/menu'),
+            onMen: () => context.go('/catalog'),
+            onLookbooks: () => context.go('/catalog'),
           ),
         ),
       ],
@@ -884,6 +884,16 @@ void _open(BuildContext context, String? link) {
   final product = RegExp(r'/product/([^/]+)/?').firstMatch(link);
   if (product != null) {
     context.push('/product/${product.group(1)}');
+    return;
+  }
+  final path = Uri.tryParse(link)?.path ?? '';
+  if (path.startsWith('/catalog')) {
+    context.push(
+      Uri(
+        path: '/catalog/list',
+        queryParameters: {'path': catalogSection(path)},
+      ).toString(),
+    );
     return;
   }
   context.go('/catalog');

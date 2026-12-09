@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../core/api/api_error.dart';
 import '../../core/api/generated/catalog/models/linked_products.dart';
@@ -20,6 +21,10 @@ import 'catalog_query.dart';
 
 /// Photo frame from the catalog grid (165×216).
 const _photoAspect = 165 / 216;
+
+/// Full-width cards of the mosaic (website `aspect-[5/7]` and 16/9 wide).
+const _heroAspect = 5 / 7;
+const _wideAspect = 16 / 9;
 
 enum _CatalogLayout { mosaic, large, compact }
 
@@ -127,14 +132,30 @@ class _CatalogBodyState extends ConsumerState<_CatalogBody> {
                           .read(catalogProvider(widget.scope).notifier)
                           .reload(),
                     ),
-                    child: ListView.builder(
-                      physics: appRefreshPhysics,
-                      clipBehavior: Clip.hardEdge,
-                      padding: EdgeInsets.only(
-                        bottom: AppSpacing.tabBarHeight + bottom,
+                    child: NotificationListener<ScrollNotification>(
+                      onNotification: (notification) {
+                        if (notification.metrics.axis == Axis.vertical &&
+                            notification.metrics.extentAfter < 800) {
+                          ref
+                              .read(catalogProvider(widget.scope).notifier)
+                              .loadMore();
+                        }
+                        return false;
+                      },
+                      child: ListView.builder(
+                        physics: appRefreshPhysics,
+                        clipBehavior: Clip.hardEdge,
+                        padding: EdgeInsets.only(
+                          bottom: AppSpacing.tabBarHeight + bottom,
+                        ),
+                        itemCount: blocks.length + (view.loadingMore ? 1 : 0),
+                        itemBuilder: (context, index) => index < blocks.length
+                            ? blocks[index]
+                            : const Padding(
+                                padding: EdgeInsets.all(AppSpacing.s20),
+                                child: Center(child: AppLoader()),
+                              ),
                       ),
-                      itemCount: blocks.length,
-                      itemBuilder: (context, index) => blocks[index],
                     ),
                   ),
                   if (view.refreshing)
@@ -245,7 +266,7 @@ class _Bar extends StatelessWidget {
                   onTap: onLayout,
                   label: 'Вид',
                 ),
-                const SizedBox(width: AppSpacing.s20),
+                const SizedBox(width: AppSpacing.s12),
                 _NavIcon(
                   asset: 'assets/icons/catalog_filter.svg',
                   onTap: onFilters,
@@ -300,9 +321,12 @@ class _NavIcon extends StatelessWidget {
       label: label,
       child: IconButton(
         onPressed: onTap,
+        style: IconButton.styleFrom(
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
         padding: EdgeInsets.zero,
         constraints: const BoxConstraints.tightFor(width: 24, height: 44),
-        icon: SvgPicture.asset(asset, width: 24, height: 24, fit: BoxFit.fill),
+        icon: SvgPicture.asset(asset, width: 24, height: 24),
       ),
     );
   }
@@ -318,6 +342,7 @@ class _Tags extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tags = readTags(view.page.catalogBody);
     if (tags.isEmpty) return const SizedBox.shrink();
+    final inPlace = catalogTagsFilterInPlace(tags);
     return Padding(
       padding: const EdgeInsets.only(
         top: AppSpacing.s8,
@@ -336,9 +361,24 @@ class _Tags extends ConsumerWidget {
             return InkWell(
               onTap: view.refreshing
                   ? null
-                  : () => ref
-                        .read(catalogProvider(scope).notifier)
-                        .openSection(tag.url),
+                  : () {
+                      if (inPlace) {
+                        ref
+                            .read(catalogProvider(scope).notifier)
+                            .openSection(tag.url);
+                        return;
+                      }
+                      final section = catalogSection(tag.url);
+                      if (section == catalogSection(view.selection.path)) {
+                        return;
+                      }
+                      context.push(
+                        Uri(
+                          path: '/catalog/list',
+                          queryParameters: {'path': section},
+                        ).toString(),
+                      );
+                    },
               child: Center(
                 child: Text(
                   tag.title.toUpperCase(),
@@ -391,20 +431,39 @@ List<Widget> _blocks(CatalogView view, _CatalogLayout layout) {
     final end = (index + template.amount).clamp(0, products.length);
     final chunk = products.sublist(index, end);
     index = end;
-    if (template.view == 'one_long') {
-      for (final product in chunk) {
-        blocks.add(
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
-            child: _Card(product: product),
-          ),
-        );
-      }
+    final view = template.view;
+    if ((view == 'five_left' || view == 'five_right') && chunk.length == 5) {
+      final left = view == 'five_left';
+      blocks.add(
+        Column(
+          children: [
+            if (left) _hero(chunk.first),
+            _pairs(left ? chunk.sublist(1) : chunk.sublist(0, 4)),
+            if (!left) _hero(chunk.last),
+          ],
+        ),
+      );
+    } else if (view == 'one_long' || view == 'one_wide') {
+      blocks.add(
+        Column(
+          children: [
+            for (final product in chunk)
+              _hero(product, wide: view == 'one_wide'),
+          ],
+        ),
+      );
     } else {
       blocks.add(_pairs(chunk));
     }
   }
   return blocks;
+}
+
+Widget _hero(LinkedProducts product, {bool wide = false}) {
+  return Padding(
+    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
+    child: _Card(product: product, aspect: _heroAspect, wide: wide),
+  );
 }
 
 List<Widget> _compactRows(List<LinkedProducts> products) {
@@ -459,17 +518,27 @@ Widget _pairs(List<LinkedProducts> products) {
 }
 
 class _Card extends ConsumerWidget {
-  const _Card({required this.product, this.compact = false});
+  const _Card({
+    required this.product,
+    this.compact = false,
+    this.aspect = _photoAspect,
+    this.wide = false,
+  });
 
   final LinkedProducts product;
   final bool compact;
+  final double aspect;
+
+  /// Full-width `one_wide`: 16/9 with horizontal media, else [aspect].
+  final bool wide;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final item = product.linkedProducts.firstOrNull;
     if (item == null) return const SizedBox.shrink();
     final canAdd = item.sizes.any((size) => size.available);
-    final photo = _Photo(url: productImage(item));
+    final media = catalogCardMedia(item, compact: compact, wide: wide);
+    final photo = _CardMedia(key: ValueKey(item.id), media: media);
     return GestureDetector(
       onTap: item.code == null
           ? null
@@ -491,6 +560,7 @@ class _Card extends ConsumerWidget {
                   ? counted(product.moreColors, 'цвет', 'цвета', 'цветов')
                   : null,
               photo: photo,
+              aspect: media.horizontal ? _wideAspect : aspect,
               canAdd: canAdd,
               onAdd: () => _pickSize(context, ref),
             ),
@@ -520,6 +590,7 @@ class _DetailedCard extends StatelessWidget {
     required this.price,
     required this.badges,
     required this.photo,
+    required this.aspect,
     required this.canAdd,
     required this.onAdd,
     this.oldPrice,
@@ -532,6 +603,7 @@ class _DetailedCard extends StatelessWidget {
   final List<String> badges;
   final String? caption;
   final Widget photo;
+  final double aspect;
   final bool canAdd;
   final VoidCallback onAdd;
 
@@ -543,7 +615,7 @@ class _DetailedCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AspectRatio(
-            aspectRatio: _photoAspect,
+            aspectRatio: aspect,
             child: ColoredBox(
               color: AppColors.backgroundSecondary,
               child: Stack(
@@ -705,13 +777,80 @@ class _ContrastPlusPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-class _Photo extends StatelessWidget {
-  const _Photo({required this.url});
+/// Card picture: muted looping video, or the photo slider (also the fallback
+/// while the video loads or if it fails).
+class _CardMedia extends StatefulWidget {
+  const _CardMedia({super.key, required this.media});
 
-  final String? url;
+  final CatalogCardMedia media;
+
+  @override
+  State<_CardMedia> createState() => _CardMediaState();
+}
+
+class _CardMediaState extends State<_CardMedia> {
+  VideoPlayerController? _video;
+  var _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final url = widget.media.video;
+    if (url == null) return;
+    final video = VideoPlayerController.networkUrl(Uri.parse(url));
+    _video = video;
+    video
+        .initialize()
+        .then((_) async {
+          if (!mounted) return;
+          await video.setVolume(0);
+          await video.setLooping(true);
+          await video.play();
+        })
+        .catchError((Object _) {
+          if (mounted) setState(() => _failed = true);
+        });
+  }
+
+  @override
+  void dispose() {
+    _video?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return AppImage(url, width: double.infinity, height: double.infinity);
+    final urls = widget.media.urls;
+    final video = _video;
+    final slider = urls.length < 2
+        ? AppImage(
+            urls.firstOrNull,
+            width: double.infinity,
+            height: double.infinity,
+          )
+        : PageView.builder(
+            itemCount: urls.length,
+            itemBuilder: (context, index) => AppImage(
+              urls[index],
+              width: double.infinity,
+              height: double.infinity,
+            ),
+          );
+    if (video == null || _failed) return slider;
+    return ValueListenableBuilder<VideoPlayerValue>(
+      valueListenable: video,
+      builder: (context, value, _) => !value.isInitialized || value.hasError
+          ? slider
+          : SizedBox.expand(
+              child: FittedBox(
+                fit: BoxFit.cover,
+                clipBehavior: Clip.hardEdge,
+                child: SizedBox.fromSize(
+                  size: value.size,
+                  child: VideoPlayer(video),
+                ),
+              ),
+            ),
+    );
   }
 }

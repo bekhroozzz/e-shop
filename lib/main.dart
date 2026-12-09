@@ -39,6 +39,12 @@ class MainApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(sessionUserProvider);
-    return MaterialApp.router(theme: AppTheme.light, routerConfig: appRouter);
+    return MaterialApp.router(
+      theme: AppTheme.light,
+      routerConfig: appRouter,
+      // Root routes without a Scaffold would draw text with a yellow underline.
+      builder: (context, child) =>
+          Material(color: AppColors.backgroundBase, child: child),
+    );
   }
 }

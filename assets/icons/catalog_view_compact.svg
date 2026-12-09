@@ -1,12 +1,6 @@
-<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="24" height="216" viewBox="0 0 24 216" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="View-3">
-<g id="Vector">
-<path d="M11 63V99H5L5 63L11 63ZM6 90H10V72H6V90Z" fill="#181818"/>
-<path d="M19 63V99L13 99V63L19 63ZM14 90H18V72H14V90Z" fill="#181818"/>
-</g>
-<g id="Vector_2">
-<path d="M11 117V153H5L5 117L11 117ZM6 144H10V126H6V144Z" fill="#181818"/>
-<path d="M19 117V153L13 153V117H19ZM14 144L18 144V126H14V144Z" fill="#181818"/>
-</g>
-</g>
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M11 7V11H5L5 7L11 7ZM6 10H10V8H6V10Z" fill="#181818"/>
+<path d="M19 7V11L13 11V7L19 7ZM14 10H18V8H14V10Z" fill="#181818"/>
+<path d="M11 13V17H5L5 13L11 13ZM6 16H10V14H6V16Z" fill="#181818"/>
+<path d="M19 13V17L13 17V13H19ZM14 16L18 16V14H14V16Z" fill="#181818"/>
 </svg>

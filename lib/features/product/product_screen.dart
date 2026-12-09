@@ -3,6 +3,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../core/api/api_error.dart';
 import '../../core/format.dart';
@@ -131,7 +132,7 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
                       physics: appRefreshPhysics,
                       children: [
                         _Gallery(
-                          images: details.images,
+                          slides: details.slides,
                           lookTitle: _lookTitle(),
                           onLook: _scrollToLook,
                         ),
@@ -378,35 +379,37 @@ class _ProductHeader extends StatelessWidget {
 
 class _Gallery extends StatelessWidget {
   const _Gallery({
-    required this.images,
+    required this.slides,
     required this.lookTitle,
     required this.onLook,
   });
 
-  final List<String> images;
+  final List<ProductSlide> slides;
   final String? lookTitle;
   final VoidCallback onLook;
 
   @override
   Widget build(BuildContext context) {
-    final images = this.images;
     return AspectRatio(
       aspectRatio: _galleryAspect,
       child: ColoredBox(
         color: AppColors.backgroundSecondary,
         child: Stack(
           children: [
-            if (images.isEmpty)
+            if (slides.isEmpty)
               const SizedBox.expand()
             else
               PageView(
                 children: [
-                  for (final url in images)
-                    AppImage(
-                      url,
-                      width: double.infinity,
-                      height: double.infinity,
-                    ),
+                  for (final slide in slides)
+                    if (slide.video)
+                      _VideoSlide(slide.url)
+                    else
+                      AppImage(
+                        slide.url,
+                        width: double.infinity,
+                        height: double.infinity,
+                      ),
                 ],
               ),
             if (lookTitle != null)
@@ -435,6 +438,63 @@ class _Gallery extends StatelessWidget {
                 ),
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Muted looping video; the grey box shows until it is ready or if it fails.
+class _VideoSlide extends StatefulWidget {
+  const _VideoSlide(this.url);
+
+  final String url;
+
+  @override
+  State<_VideoSlide> createState() => _VideoSlideState();
+}
+
+class _VideoSlideState extends State<_VideoSlide> {
+  late final VideoPlayerController _controller;
+  var _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    _start();
+  }
+
+  Future<void> _start() async {
+    try {
+      await _controller.initialize();
+      await _controller.setVolume(0);
+      await _controller.setLooping(true);
+      await _controller.play();
+      if (mounted) setState(() => _ready = true);
+    } catch (_) {
+      // Stay on the grey box.
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_ready) {
+      return const ColoredBox(color: AppColors.backgroundSecondary);
+    }
+    return SizedBox.expand(
+      child: FittedBox(
+        fit: BoxFit.cover,
+        clipBehavior: Clip.hardEdge,
+        child: SizedBox.fromSize(
+          size: _controller.value.size,
+          child: VideoPlayer(_controller),
         ),
       ),
     );

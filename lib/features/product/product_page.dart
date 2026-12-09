@@ -32,6 +32,7 @@ class ProductDetails {
     this.cityName = '',
     this.fit = const ProductFit(),
     this.careSteps = const [],
+    this.slides = const [],
   });
 
   final String name;
@@ -56,6 +57,9 @@ class ProductDetails {
   final ProductFit fit;
   final List<String> careSteps;
 
+  /// Gallery pages in website order; [images] is their photo urls.
+  final List<ProductSlide> slides;
+
   /// A missing `available` is not treated as out of stock.
   bool get canBuy =>
       available &&
@@ -68,6 +72,13 @@ class ProductDetails {
     if (old == null || current == null || old <= current) return null;
     return ((old - current) * 100 / old).round();
   }
+}
+
+class ProductSlide {
+  const ProductSlide(this.url, {this.video = false});
+
+  final String url;
+  final bool video;
 }
 
 class ProductColor {
@@ -218,12 +229,17 @@ ProductDetails readProduct(Object? data) {
   final json = data is Map ? data : const {};
   final care = json['careAndConsist'];
   final careMap = care is Map ? care : const {};
+  final slides = _slides(json);
   return ProductDetails(
     name: _string(json['name']),
     article: _string(json['article']),
     description: _string(json['description']),
     labels: _strings(json['labels']),
-    images: _images(json['media']),
+    images: [
+      for (final slide in slides)
+        if (!slide.video) slide.url,
+    ],
+    slides: slides,
     price: readInt(json['price']),
     oldPrice: readInt(json['oldPrice']),
     colors: _colors(json['colors']),
@@ -298,17 +314,43 @@ List<ProductRail> readRails(Object? data) {
   return rails;
 }
 
-List<String> _images(Object? media) {
-  if (media is! Map) return const [];
-  final images = media['images'];
-  if (images is! List) return const [];
+/// Same order as the website gallery (`formatData` in product/[code].vue).
+List<ProductSlide> _slides(Map json) {
+  final media = json['media'];
+  final mediaMap = media is Map ? media : const {};
+  final video = mediaMap['video'];
+  final videoMap = video is Map ? video : const {};
+  final etchings = _pictures(json['etchingsImages']);
+  final etchingSet = etchings.toSet();
+  final photos = [
+    for (final url in _pictures(mediaMap['images']))
+      if (!etchingSet.contains(url)) url,
+  ];
+  final lead = photos.isNotEmpty ? photos : etchings;
+  final max = _string(videoMap['max']);
+  final around = _string(videoMap['video360']);
   return [
-    for (final image in images)
-      if (image is Map)
-        if (_string(image['srcX2']).isNotEmpty)
-          _string(image['srcX2'])
-        else if (_string(image['src']).isNotEmpty)
-          _string(image['src']),
+    if (lead.isNotEmpty) ProductSlide(lead.first),
+    if (max.isNotEmpty) ProductSlide(max, video: true),
+    for (final url in lead.skip(1)) ProductSlide(url),
+    if (photos.isNotEmpty)
+      for (final url in etchings) ProductSlide(url),
+    if (around.isNotEmpty) ProductSlide(around, video: true),
+  ];
+}
+
+List<String> _pictures(Object? value) {
+  if (value is! List) return const [];
+  String url(Object? item) {
+    if (item is String) return item;
+    if (item is! Map) return '';
+    final x2 = _string(item['srcX2']);
+    return x2.isNotEmpty ? x2 : _string(item['src']);
+  }
+
+  return [
+    for (final item in value)
+      if (url(item).isNotEmpty) url(item),
   ];
 }
 

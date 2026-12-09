@@ -65,6 +65,51 @@ void main() {
     expect(details.colors.single.code, isNull);
   });
 
+  test('gallery follows the website order', () {
+    Map<String, String> picture(String name) => {
+      'src': 'https://example.test/$name.jpg',
+      'srcX2': 'https://example.test/${name}2.jpg',
+    };
+    final details = readProduct({
+      'media': {
+        'images': [picture('a'), picture('b'), picture('c')],
+        'video': {
+          'max': 'https://example.test/v.mp4',
+          'video360': 'https://example.test/360.mp4',
+        },
+      },
+      'etchingsImages': [picture('c')],
+    });
+
+    expect(
+      [for (final slide in details.slides) (slide.url, slide.video)],
+      [
+        ('https://example.test/a2.jpg', false),
+        ('https://example.test/v.mp4', true),
+        ('https://example.test/b2.jpg', false),
+        ('https://example.test/c2.jpg', false),
+        ('https://example.test/360.mp4', true),
+      ],
+    );
+    expect(details.images, [
+      'https://example.test/a2.jpg',
+      'https://example.test/b2.jpg',
+      'https://example.test/c2.jpg',
+    ]);
+  });
+
+  test('etchings alone are the gallery once', () {
+    final details = readProduct({
+      'etchingsImages': [
+        {'srcX2': 'https://example.test/e2.jpg'},
+      ],
+    });
+
+    expect(details.slides.single.url, 'https://example.test/e2.jpg');
+    expect(details.slides.single.video, isFalse);
+    expect(details.images, ['https://example.test/e2.jpg']);
+  });
+
   test('a color url is the other product code', () {
     final details = readProduct({
       'name': 'топ',
