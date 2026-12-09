@@ -271,7 +271,7 @@ OrderCard _order(Map<dynamic, dynamic> json) {
       items.add(
         OrderThumb(
           pictureUrl: _text(item['pictureUrl']),
-          faded: _faded(item['status']),
+          faded: fadedStatus(item['status']),
         ),
       );
     }
@@ -290,7 +290,7 @@ OrderCard _order(Map<dynamic, dynamic> json) {
 }
 
 /// Statuses the site draws at 40% opacity. Match is the whole status.
-bool _faded(Object? status) {
+bool fadedStatus(Object? status) {
   const faded = {
     'возврат',
     'не выкуплен',

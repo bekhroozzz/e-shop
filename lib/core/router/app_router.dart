@@ -22,6 +22,7 @@ import '../../features/checkout/order_final_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/product/product_screen.dart';
 import '../../features/auth/auth_screen.dart';
+import '../../features/profile/order_detail_screen.dart';
 import '../../features/profile/orders_screen.dart';
 import '../../features/profile/personal_screen.dart';
 import '../../features/profile/profile_screen.dart';
@@ -157,7 +158,10 @@ final appRouter = GoRouter(
       routes: [
         GoRoute(
           path: ':id',
-          builder: (context, state) => const _Stub(AppText.order),
+          builder: (context, state) => OrderDetailScreen(
+            id: state.pathParameters['id']!,
+            orderId: state.uri.queryParameters['orderId'],
+          ),
           routes: [
             GoRoute(
               path: 'return',

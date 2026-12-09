@@ -203,6 +203,40 @@ class AppText {
   static const noStoreOrders = 'Здесь будут ваши розничные покупки';
   static const copied = 'Скопировано';
   static const orderReturn = 'Возврат';
+  static const backToOrders = 'Назад к заказам';
+  static const orderStore = 'Магазин';
+  static const orderBuyer = 'Покупатель';
+  static const orderSender = 'Отправитель';
+  static const waitingPay = 'Ожидает оплаты или отменится через';
+  static const deliverBy = 'Доставим: ';
+  static const storeDays = 'Срок хранения: ';
+  static const track = 'Отследить';
+  static const howToGet = 'Как добраться';
+  static const showOnMap = 'Показать на карте';
+  static const attention = 'Внимание!';
+  static const prolongNote = 'Заканчивается срок хранения заказа';
+  static const prolong = 'Продлить';
+  static const articleLead = 'Арт: ';
+  static const cancelOrder = 'Отменить заказ';
+  static const cancelTitle = 'Отмена заказа';
+  static const cancelSubtitle = 'Подскажите причину отмены заказа';
+  static const cancelReasons = [
+    'Заказ больше не актуален',
+    'Хочу оформить другой заказ',
+    'Не устраивают условия доставки',
+  ];
+  static const cancelOther = 'Другое';
+  static const cancelOtherHint = 'Укажите свою причину...';
+  static const send = 'Отправить';
+  static const purchaseReceipt = 'Чек покупки';
+  static const returnReceipt = 'Чек возврата';
+  static const repeatOrder = 'Повторить заказ';
+  static const giftDate = 'Дата и время получения';
+  static const giftPayment = 'Оплата сертификатом';
+  static const chooseBank = 'Выберите банк для оплаты';
+  static const otherBank = 'Выбрать другой банк';
+  static const popularBanks = 'Показать популярные';
+  static const ofOneOrder = 'одного из заказов';
   static const auth = 'Вход';
   static const authTitle = 'Вход или регистрация';
   static const authPhoneLead =

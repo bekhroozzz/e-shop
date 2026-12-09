@@ -27,7 +27,7 @@ class OrdersScreen extends ConsumerWidget {
       body: SafeArea(
         child: Column(
           children: [
-            AppNavBar(title: AppText.myOrders, onBack: () => context.pop()),
+            AppNavBar(title: AppText.myOrders, onBack: () => context.canPop() ? context.pop() : context.go('/profile')),
             Expanded(
               child: orders.when(
                 loading: () => const Center(child: AppLoader()),
