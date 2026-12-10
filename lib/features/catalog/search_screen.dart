@@ -14,6 +14,10 @@ import '../../core/widgets/app_loader.dart';
 import '../../core/widgets/app_refresh.dart';
 import '../../core/widgets/product_card.dart';
 import '../../web_pages.dart';
+import '../cart/basket.dart';
+import '../cart/basket_controller.dart';
+import '../cart/basket_mark.dart';
+import '../cart/size_sheet.dart';
 import 'catalog_controller.dart';
 import 'catalog_query.dart';
 
@@ -284,15 +288,20 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 }
 
-class _SearchCard extends StatelessWidget {
+class _SearchCard extends ConsumerWidget {
   const _SearchCard({required this.product});
 
   final LinkedProducts product;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final item = product.linkedProducts.firstOrNull;
     if (item == null) return const SizedBox.shrink();
+    final inCart = basketHasAny(ref.watch(cartOfferIdsProvider), [
+      item.id,
+      for (final size in item.sizes) size.id,
+    ]);
+    final canAdd = item.sizes.any((size) => size.available);
     return GestureDetector(
       onTap: item.code == null
           ? null
@@ -305,6 +314,20 @@ class _SearchCard extends StatelessWidget {
             : formatRubles(item.oldPrice!),
         badges: [for (final label in item.labels) label.name],
         image: AppImage(productImage(item)),
+        action: canAdd || inCart
+            ? BasketAddButton(
+                inCart: inCart,
+                onPressed: () => addProductSizes(context, ref, [
+                  for (final size in item.sizes)
+                    SizeOption(
+                      id: size.id,
+                      name: size.name,
+                      available: size.available,
+                      note: size.availableText,
+                    ),
+                ]),
+              )
+            : null,
       ),
     );
   }

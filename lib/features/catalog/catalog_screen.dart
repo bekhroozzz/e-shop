@@ -14,7 +14,9 @@ import '../../core/widgets/app_image.dart';
 import '../../core/widgets/app_loader.dart';
 import '../../core/widgets/app_refresh.dart';
 import '../../web_pages.dart';
+import '../cart/basket.dart';
 import '../cart/basket_controller.dart';
+import '../cart/basket_mark.dart';
 import '../cart/size_sheet.dart';
 import 'catalog_controller.dart';
 import 'catalog_query.dart';
@@ -517,11 +519,7 @@ Widget _pairs(List<LinkedProducts> products) {
 }
 
 class _Card extends ConsumerWidget {
-  const _Card({
-    required this.product,
-    this.compact = false,
-    this.wide = false,
-  });
+  const _Card({required this.product, this.compact = false, this.wide = false});
 
   final LinkedProducts product;
   final bool compact;
@@ -534,6 +532,10 @@ class _Card extends ConsumerWidget {
     final item = product.linkedProducts.firstOrNull;
     if (item == null) return const SizedBox.shrink();
     final canAdd = item.sizes.any((size) => size.available);
+    final inCart = basketHasAny(ref.watch(cartOfferIdsProvider), [
+      item.id,
+      for (final size in item.sizes) size.id,
+    ]);
     final media = catalogCardMedia(item, compact: compact, wide: wide);
     final photo = _CardMedia(key: ValueKey(item.id), media: media);
     return GestureDetector(
@@ -544,6 +546,7 @@ class _Card extends ConsumerWidget {
           ? _CompactPhoto(
               photo: photo,
               canAdd: canAdd,
+              inCart: inCart,
               onAdd: () => _pickSize(context, ref),
             )
           : _DetailedCard(
@@ -559,6 +562,7 @@ class _Card extends ConsumerWidget {
               photo: photo,
               aspect: media.horizontal ? _wideAspect : _photoAspect,
               canAdd: canAdd,
+              inCart: inCart,
               onAdd: () => _pickSize(context, ref),
             ),
     );
@@ -567,7 +571,7 @@ class _Card extends ConsumerWidget {
   Future<void> _pickSize(BuildContext context, WidgetRef ref) async {
     final item = product.linkedProducts.firstOrNull;
     if (item == null) return;
-    final id = await showSizeSheet(context, [
+    await addProductSizes(context, ref, [
       for (final size in item.sizes)
         SizeOption(
           id: size.id,
@@ -576,8 +580,6 @@ class _Card extends ConsumerWidget {
           note: size.availableText,
         ),
     ]);
-    if (!context.mounted || id == null) return;
-    await ref.read(smallBasketProvider.notifier).add(id);
   }
 }
 
@@ -589,6 +591,7 @@ class _DetailedCard extends StatelessWidget {
     required this.photo,
     required this.aspect,
     required this.canAdd,
+    required this.inCart,
     required this.onAdd,
     this.oldPrice,
     this.caption,
@@ -602,6 +605,7 @@ class _DetailedCard extends StatelessWidget {
   final Widget photo;
   final double aspect;
   final bool canAdd;
+  final bool inCart;
   final VoidCallback onAdd;
 
   @override
@@ -676,24 +680,8 @@ class _DetailedCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (canAdd)
-                SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: IconButton(
-                    onPressed: onAdd,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 20,
-                      height: 20,
-                    ),
-                    icon: SvgPicture.asset(
-                      'assets/icons/product_plus.svg',
-                      width: 16,
-                      height: 16,
-                    ),
-                  ),
-                ),
+              if (canAdd || inCart)
+                BasketAddButton(inCart: inCart, onPressed: onAdd),
             ],
           ),
         ],
@@ -706,11 +694,13 @@ class _CompactPhoto extends StatelessWidget {
   const _CompactPhoto({
     required this.photo,
     required this.canAdd,
+    required this.inCart,
     required this.onAdd,
   });
 
   final Widget photo;
   final bool canAdd;
+  final bool inCart;
   final VoidCallback onAdd;
 
   @override
@@ -725,24 +715,14 @@ class _CompactPhoto extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               photo,
-              if (canAdd)
+              if (canAdd || inCart)
                 Positioned(
                   right: 0,
                   bottom: 0,
-                  child: GestureDetector(
-                    onTap: onAdd,
-                    behavior: HitTestBehavior.opaque,
-                    child: const Padding(
-                      padding: EdgeInsets.all(AppSpacing.s4),
-                      child: ClipRect(
-                        child: RepaintBoundary(
-                          child: CustomPaint(
-                            size: Size(16, 16),
-                            painter: _ContrastPlusPainter(),
-                          ),
-                        ),
-                      ),
-                    ),
+                  child: BasketAddButton(
+                    inCart: inCart,
+                    onPressed: onAdd,
+                    contrast: true,
                   ),
                 ),
             ],
@@ -751,27 +731,6 @@ class _CompactPhoto extends StatelessWidget {
       ),
     );
   }
-}
-
-/// White plus composited with difference, so it flips against the photo.
-class _ContrastPlusPainter extends CustomPainter {
-  const _ContrastPlusPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.saveLayer(
-      Offset.zero & size,
-      Paint()..blendMode = BlendMode.difference,
-    );
-    canvas.scale(size.width / 16, size.height / 16);
-    final bar = Paint()..color = const Color(0xFFFFFFFF);
-    canvas.drawRect(const Rect.fromLTRB(7.66667, 4, 8.33333, 12), bar);
-    canvas.drawRect(const Rect.fromLTRB(4, 7.66667, 12, 8.33333), bar);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Card picture: muted looping video, or the photo slider (also the fallback

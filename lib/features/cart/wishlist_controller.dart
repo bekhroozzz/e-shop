@@ -1,9 +1,49 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
 import 'wishlist.dart';
+
+/// Color product id for a cart line's product code. Cached for the session.
+final cartColorIdProvider = NotifierProvider<CartColorIds, Map<String, int>>(
+  CartColorIds.new,
+);
+
+class CartColorIds extends Notifier<Map<String, int>> {
+  final _busy = <String, Future<int?>>{};
+
+  @override
+  Map<String, int> build() => const {};
+
+  void ensure(String code) {
+    unawaited(resolve(code).catchError((Object _) => null));
+  }
+
+  Future<int?> resolve(String code) {
+    final cached = state[code];
+    if (cached != null) return Future.value(cached);
+    return _busy[code] ??= _load(code);
+  }
+
+  Future<int?> _load(String code) async {
+    try {
+      final response = await ref
+          .read(dioProvider)
+          .get<Object>('/api/catalog/product/${Uri.encodeComponent(code)}/');
+      final id = favoriteColorId(response.data);
+      if (!ref.mounted) return id;
+      if (id != null) state = {...state, code: id};
+      return id;
+    } on DioException catch (error) {
+      throw apiFailure(error);
+    } finally {
+      _busy.remove(code);
+    }
+  }
+}
 
 final favoriteIdsProvider =
     AsyncNotifierProvider<FavoriteController, List<int>>(
@@ -166,5 +206,7 @@ Future<List<WishItem>> _pages(Dio dio) async {
   final first = await page(1);
   final last = (wishlistPages(first) ?? 1).clamp(1, 20);
   final rest = await Future.wait([for (var n = 2; n <= last; n++) page(n)]);
-  return [for (final data in [first, ...rest]) ...readWishlist(data)];
+  return [
+    for (final data in [first, ...rest]) ...readWishlist(data),
+  ];
 }

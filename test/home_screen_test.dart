@@ -10,6 +10,8 @@ import 'package:idol/core/api/generated/pages/models/main_page_adjacent_slide.da
 import 'package:idol/core/api/generated/pages/models/main_page_slide.dart';
 import 'package:idol/core/format.dart';
 import 'package:idol/core/widgets/app_loader.dart';
+import 'package:idol/features/cart/basket.dart';
+import 'package:idol/features/cart/basket_controller.dart';
 import 'package:idol/features/home/presentation/home_controller.dart';
 import 'package:idol/features/home/presentation/home_screen.dart';
 import 'package:idol/web_pages.dart';
@@ -187,7 +189,15 @@ Widget _app(Future<MainPageSlide> Function(int page) load) {
     ],
   );
   return ProviderScope(
-    overrides: [homeLoaderProvider.overrideWithValue(load)],
+    overrides: [
+      smallBasketProvider.overrideWith(_StillBasket.new),
+      homeLoaderProvider.overrideWithValue(load),
+    ],
     child: MaterialApp.router(theme: ThemeData(), routerConfig: router),
   );
+}
+
+class _StillBasket extends SmallBasketController {
+  @override
+  Future<SmallBasket> build() async => const SmallBasket();
 }

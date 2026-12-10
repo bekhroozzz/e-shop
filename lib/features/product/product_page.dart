@@ -210,9 +210,11 @@ class RailItem {
     required this.oldPrice,
     required this.image,
     required this.badges,
+    this.productId,
     List<ProductSize>? sizes,
   }) : _sizes = sizes ?? const [];
 
+  final int? productId;
   final String? code;
   final String name;
   final int? price;
@@ -290,6 +292,7 @@ List<ProductRail> readRails(Object? data) {
       if (product == null) continue;
       items.add(
         RailItem(
+          productId: product.id,
           code: product.code,
           name: product.name,
           price: product.price,

@@ -2,6 +2,34 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:idol/features/cart/wishlist.dart';
 
 void main() {
+  test('the favorite id is the selected color, not a size offer', () {
+    expect(
+      favoriteColorId({
+        'colors': [
+          {'productId': 42730, 'selected': false},
+          {'productId': 42728, 'selected': true},
+        ],
+      }),
+      42728,
+    );
+    expect(favoriteColorId({'colors': []}), isNull);
+    expect(favoriteColorId(null), isNull);
+  });
+
+  test('a cart size maps to the wishlist color id', () {
+    const wishes = [
+      WishItem(
+        id: 42728,
+        code: 'top',
+        name: 'топ',
+        sizes: [WishSize(id: 42730, name: 'M', available: true)],
+      ),
+    ];
+    expect(cartFavoriteId(offerId: 42730, code: 'top', wishes: wishes), 42728);
+    expect(cartFavoriteId(offerId: 42730, code: 'top'), 42730);
+    expect(cartFavoriteId(offerId: 9, code: 'top', wishes: wishes), 42728);
+  });
+
   test('reads favorite ids and ignores a row without one', () {
     final ids = readFavoriteIds([
       {'productId': 45944, 'date': '2026-11-28T00:00:00Z'},
@@ -33,6 +61,15 @@ void main() {
                 {'id': 412, 'name': 'НОВИНКА', 'url': '/catalog/new/'},
               ],
               'selected': true,
+              'sizes': [
+                {
+                  'id': 501,
+                  'name': 'S',
+                  'available': true,
+                  'availableText': 'Последний',
+                },
+                {'name': ''},
+              ],
               'dimensionGrid': {'id': 2, 'grid': []},
               'templateLayout': {
                 'vert_image': ['https://test01.idol.ru/upload/items/27/v.webp'],
@@ -123,6 +160,8 @@ void main() {
     );
     expect(items[0].badges, ['НОВИНКА']);
     expect(items[0].code, 'bluza');
+    expect(items[0].sizes.single.id, 501);
+    expect(items[0].sizes.single.note, 'Последний');
     expect(items[1].id, 43314);
     expect(items[1].image, 'https://test01.idol.ru/upload/items/20/p_01.webp');
     expect(items[1].price, 16990);

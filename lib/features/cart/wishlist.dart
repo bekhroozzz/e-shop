@@ -9,6 +9,7 @@ class WishItem {
     this.oldPrice,
     this.badges = const [],
     this.image,
+    this.sizes = const [],
   });
 
   final int id;
@@ -18,6 +19,56 @@ class WishItem {
   final int? oldPrice;
   final List<String> badges;
   final String? image;
+  final List<WishSize> sizes;
+}
+
+class WishSize {
+  const WishSize({
+    required this.id,
+    required this.name,
+    required this.available,
+    this.note = '',
+  });
+
+  final int? id;
+  final String name;
+  final bool available;
+  final String note;
+}
+
+/// Selected color on `GET /api/catalog/product/{code}/`. That id is what
+/// `POST /api/catalog/favorite-products` accepts. A size offer is rejected.
+int? favoriteColorId(Object? data) {
+  if (data is! Map) return null;
+  final colors = data['colors'];
+  if (colors is! List) return null;
+  for (final item in colors) {
+    if (item is! Map || item['selected'] != true) continue;
+    final id = readInt(item['productId']);
+    if (id != null) return id;
+  }
+  return null;
+}
+
+/// Wishlist stores the color id. A cart line's productId is the size offer.
+int cartFavoriteId({
+  required int offerId,
+  String? code,
+  List<WishItem>? wishes,
+}) {
+  final items = wishes;
+  if (items != null) {
+    for (final item in items) {
+      for (final size in item.sizes) {
+        if (size.id == offerId) return item.id;
+      }
+    }
+    for (final item in items) {
+      if (item.id == offerId) return item.id;
+      if (code != null && item.code == code) return item.id;
+    }
+  }
+  return offerId;
 }
 
 /// `GET /api/catalog/favorite-products` is a list of `{ productId, date }`.
@@ -67,6 +118,7 @@ List<WishItem> readWishlist(Object? data) {
                 label['name'] as String,
         ],
         image: _image(product['images']),
+        sizes: _sizes(product['sizes']),
       ),
     );
   }
@@ -88,6 +140,26 @@ String? _image(Object? images) {
     }
   }
   return null;
+}
+
+List<WishSize> _sizes(Object? value) {
+  if (value is! List) return const [];
+  final sizes = <WishSize>[];
+  for (final item in value) {
+    if (item is! Map) continue;
+    final name = item['name'];
+    if (name is! String || name.isEmpty) continue;
+    final note = item['availableText'];
+    sizes.add(
+      WishSize(
+        id: readInt(item['id']),
+        name: name,
+        available: item['available'] != false,
+        note: note is String ? note : '',
+      ),
+    );
+  }
+  return sizes;
 }
 
 /// `pagination.pages` on `GET /api/catalog/favorite-products/full`.

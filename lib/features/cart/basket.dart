@@ -180,6 +180,15 @@ class SmallBasket {
   }
 }
 
+/// [ids] are the card's product id and its size offer ids.
+bool basketHasAny(List<int> cart, Iterable<int?> ids) {
+  if (cart.isEmpty) return false;
+  for (final id in ids) {
+    if (id != null && cart.contains(id)) return true;
+  }
+  return false;
+}
+
 SmallBasket readSmallBasket(Object? data) {
   if (data is! Map) return const SmallBasket();
   final raw = data['productsIds'];

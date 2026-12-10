@@ -22,6 +22,7 @@ import '../catalog/catalog_query.dart';
 import '../city/city_picker.dart';
 import 'basket.dart';
 import 'basket_controller.dart';
+import 'basket_mark.dart';
 import 'size_sheet.dart';
 import 'wishlist.dart';
 import 'wishlist_controller.dart';
@@ -135,10 +136,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       color: AppColors.backgroundBase,
       child: Column(
         children: [
-          _Bar(
-            collapsed: hidden,
-            onLocation: () => showCities(context),
-          ),
+          _Bar(collapsed: hidden, onLocation: () => showCities(context)),
           ClipRect(
             child: AnimatedAlign(
               alignment: Alignment.topCenter,
@@ -369,15 +367,58 @@ Future<void> _moveSelected(WidgetRef ref, BasketView view) async {
   if (chosen.isEmpty) return;
   final notifier = ref.read(basketProvider.notifier);
   try {
-    await ref.read(favoriteIdsProvider.notifier).add([
-      for (final line in chosen) line.productId,
-    ]);
+    final ids = <int>[];
+    for (final line in chosen) {
+      final id = await _favoriteId(ref, line);
+      if (id == null) {
+        notifier.note(AppText.requestFailed);
+        return;
+      }
+      ids.add(id);
+    }
+    await ref.read(favoriteIdsProvider.notifier).add(ids);
   } on ApiException catch (error) {
     notifier.note(error.message);
     return;
   }
   for (final line in chosen) {
     notifier.remove(line.basketId);
+  }
+}
+
+/// The favorite call wants the color id, the same one the product page sends.
+Future<int?> _favoriteId(WidgetRef ref, BasketLine line) async {
+  final code = line.code;
+  if (code != null) {
+    final id = await ref.read(cartColorIdProvider.notifier).resolve(code);
+    if (id != null) return id;
+  }
+  final mapped = cartFavoriteId(
+    offerId: line.productId,
+    code: line.code,
+    wishes: ref.read(wishlistProvider).value,
+  );
+  if (mapped != line.productId) return mapped;
+  return null;
+}
+
+Future<void> _toggleFavorite(
+  BuildContext context,
+  WidgetRef ref,
+  BasketLine line,
+) async {
+  final basket = ref.read(basketProvider.notifier);
+  try {
+    final id = await _favoriteId(ref, line);
+    if (!context.mounted) return;
+    if (id == null) {
+      basket.note(AppText.requestFailed);
+      return;
+    }
+    await ref.read(favoriteIdsProvider.notifier).toggle(id);
+  } on ApiException catch (error) {
+    if (!context.mounted) return;
+    basket.note(error.message);
   }
 }
 
@@ -431,19 +472,47 @@ class _SelectRow extends StatelessWidget {
   }
 }
 
-class _Line extends ConsumerWidget {
+class _Line extends ConsumerStatefulWidget {
   const _Line({required this.line});
 
   final BasketLine line;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Line> createState() => _LineState();
+}
+
+class _LineState extends ConsumerState<_Line> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final code = widget.line.code;
+      if (code != null) ref.read(cartColorIdProvider.notifier).ensure(code);
+    });
+  }
+
+  BasketLine get line => widget.line;
+
+  @override
+  Widget build(BuildContext context) {
     final options = [
       line.color,
       line.size,
     ].where((part) => part.isNotEmpty).join(' • ');
+    final wishes = ref.watch(wishlistProvider).value;
+    final colorId = line.code == null
+        ? null
+        : ref.watch(cartColorIdProvider)[line.code];
+    final savedId =
+        colorId ??
+        cartFavoriteId(
+          offerId: line.productId,
+          code: line.code,
+          wishes: wishes,
+        );
     final saved = ref.watch(
-      favoriteIdsProvider.select((ids) => ids.value?.contains(line.productId)),
+      favoriteIdsProvider.select((ids) => ids.value?.contains(savedId)),
     );
     final muted = line.canBuy
         ? AppColors.textPrimary
@@ -551,16 +620,8 @@ class _Line extends ConsumerWidget {
                           ),
                         const Spacer(),
                         GestureDetector(
-                          onTap: () async {
-                            final basket = ref.read(basketProvider.notifier);
-                            try {
-                              await ref
-                                  .read(favoriteIdsProvider.notifier)
-                                  .toggle(line.productId);
-                            } on ApiException catch (error) {
-                              basket.note(error.message);
-                            }
-                          },
+                          key: Key('cart-heart-${line.basketId}'),
+                          onTap: () => _toggleFavorite(context, ref, line),
                           child: saved == true
                               ? const Icon(
                                   Icons.favorite,
@@ -1003,6 +1064,10 @@ class _Novelty extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final item = card.linkedProducts.first;
     final canAdd = item.sizes.any((size) => size.available);
+    final inCart = basketHasAny(ref.watch(cartOfferIdsProvider), [
+      item.id,
+      for (final size in item.sizes) size.id,
+    ]);
     final open = item.code == null
         ? null
         : () => context.push('/product/${item.code}');
@@ -1064,14 +1129,10 @@ class _Novelty extends ConsumerWidget {
                   ),
                 ),
               ),
-              if (canAdd)
-                GestureDetector(
-                  onTap: () => _add(context, ref),
-                  child: SvgPicture.asset(
-                    'assets/icons/product_plus.svg',
-                    width: 16,
-                    height: 16,
-                  ),
+              if (canAdd || inCart)
+                BasketAddButton(
+                  inCart: inCart,
+                  onPressed: () => _add(context, ref),
                 ),
             ],
           ),
@@ -1082,7 +1143,7 @@ class _Novelty extends ConsumerWidget {
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
     final item = card.linkedProducts.first;
-    final id = await showSizeSheet(context, [
+    await addProductSizes(context, ref, [
       for (final size in item.sizes)
         SizeOption(
           id: size.id,
@@ -1091,8 +1152,6 @@ class _Novelty extends ConsumerWidget {
           note: size.availableText,
         ),
     ]);
-    if (!context.mounted || id == null) return;
-    await ref.read(smallBasketProvider.notifier).add(id);
   }
 }
 

@@ -13,6 +13,7 @@ class ProductCard extends StatelessWidget {
     this.badges = const [],
     this.caption,
     this.image,
+    this.action,
   });
 
   final String name;
@@ -21,6 +22,9 @@ class ProductCard extends StatelessWidget {
   final List<String> badges;
   final String? caption;
   final Widget? image;
+
+  /// Plus or check beside the price. Omitted on cards that cannot be bought.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -57,24 +61,32 @@ class ProductCard extends StatelessWidget {
               AppSpacing.s8,
               AppSpacing.s16,
             ),
-            child: Column(
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name.toUpperCase(), style: AppTextStyles.cardNameS),
-                const SizedBox(height: AppSpacing.s4),
-                Row(
-                  children: [
-                    Text(price, style: AppTextStyles.cardPrice),
-                    if (oldPrice != null) ...[
-                      const SizedBox(width: AppSpacing.s8),
-                      Text(oldPrice!, style: AppTextStyles.cardPriceOld),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name.toUpperCase(), style: AppTextStyles.cardNameS),
+                      const SizedBox(height: AppSpacing.s4),
+                      Row(
+                        children: [
+                          Text(price, style: AppTextStyles.cardPrice),
+                          if (oldPrice != null) ...[
+                            const SizedBox(width: AppSpacing.s8),
+                            Text(oldPrice!, style: AppTextStyles.cardPriceOld),
+                          ],
+                        ],
+                      ),
+                      if (caption != null) ...[
+                        const SizedBox(height: AppSpacing.s4),
+                        Text(caption!, style: AppTextStyles.caption),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-                if (caption != null) ...[
-                  const SizedBox(height: AppSpacing.s4),
-                  Text(caption!, style: AppTextStyles.caption),
-                ],
+                ?action,
               ],
             ),
           ),

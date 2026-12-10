@@ -1,7 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:idol/core/api/api_client.dart';
 import 'package:idol/core/api/api_error.dart';
 import 'package:idol/core/theme/app_theme.dart';
 import 'package:idol/core/widgets/app_error_state.dart';
@@ -152,10 +157,65 @@ void main() {
     expect(find.text('ПАЛЬТО'), findsOneWidget);
   });
 
-  testWidgets('unfavoriting hides the item without loading the list again', (
+  testWidgets('the cart heart is filled when the color is in the wishlist', (
     tester,
   ) async {
-    var loads = 0;
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _app(
+        const CartScreen(),
+        basket: _HeartBasket.new,
+        favorites: () => _Ids([42728]),
+        wishlist: (ref) async => const [
+          WishItem(
+            id: 42728,
+            code: 'top',
+            name: 'топ',
+            sizes: [WishSize(id: 42730, name: 'M', available: true)],
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.favorite), findsOneWidget);
+  });
+
+  testWidgets('the cart heart adds and removes the color, not the size', (
+    tester,
+  ) async {
+    final toggled = <int>[];
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _app(
+        const CartScreen(),
+        basket: _HeartBasket.new,
+        favorites: () => _RecordingFavorites(toggled),
+        wishlist: (ref) async => const [],
+        dio: _dio(_ProductApi()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.favorite), findsNothing);
+
+    await tester.tap(find.byKey(const Key('cart-heart-1')));
+    await tester.pumpAndSettle();
+    expect(toggled, [42728]);
+    expect(find.byIcon(Icons.favorite), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('cart-heart-1')));
+    await tester.pumpAndSettle();
+    expect(toggled, [42728, 42728]);
+    expect(find.byIcon(Icons.favorite), findsNothing);
+  });
+
+  testWidgets('a size already in the cart shows a check, the tap still adds', (
+    tester,
+  ) async {
+    final added = <int>[];
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -163,25 +223,39 @@ void main() {
       _app(
         const CartScreen(wishlist: true),
         favorites: _RemovableFavorites.new,
+        small: () => _StockedSmall(added),
         wishlist: (ref) async {
-          loads++;
           await ref.read(favoriteIdsProvider.future);
           return const [
-            WishItem(id: 7, name: 'пальто', price: 1000),
-            WishItem(id: 8, name: 'шарф', price: 500),
+            WishItem(
+              id: 7,
+              name: 'пальто',
+              price: 1000,
+              sizes: [WishSize(id: 70, name: 'S', available: true)],
+            ),
+            WishItem(
+              id: 8,
+              name: 'шарф',
+              price: 500,
+              sizes: [WishSize(id: 80, name: 'M', available: true)],
+            ),
           ];
         },
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('ШАРФ'), findsOneWidget);
+    expect(_mark(tester, 'wish-add-7'), 'assets/icons/check.svg');
+    expect(_mark(tester, 'wish-add-8'), 'assets/icons/product_plus.svg');
 
-    await tester.tap(find.byIcon(Icons.check).first);
+    await tester.tap(find.byKey(const Key('wish-add-8')));
+    await tester.pumpAndSettle();
+    expect(find.text(AppText.chooseSize.toUpperCase()), findsOneWidget);
+    await tester.tap(find.text('M'));
     await tester.pumpAndSettle();
 
-    expect(find.text('ПАЛЬТО'), findsNothing);
+    expect(added, [80]);
+    expect(find.text('ПАЛЬТО'), findsOneWidget);
     expect(find.text('ШАРФ'), findsOneWidget);
-    expect(loads, 1);
   });
 
   testWidgets('a failed wishlist shows the error, not an empty list', (
@@ -216,11 +290,15 @@ Widget _app(
   void Function(ProviderContainer container)? container,
   BasketController Function()? basket,
   FavoriteController Function()? favorites,
+  SmallBasketController Function()? small,
   Future<List<WishItem>> Function(Ref ref)? wishlist,
+  Dio? dio,
 }) {
   final scope = ProviderContainer(
     overrides: [
+      dioProvider.overrideWithValue(dio ?? _dio(_QuietApi())),
       basketProvider.overrideWith(basket ?? _EmptyBasket.new),
+      smallBasketProvider.overrideWith(small ?? _EmptySmall.new),
       favoriteIdsProvider.overrideWith(favorites ?? _EmptyFavorites.new),
       if (wishlist != null) wishlistProvider.overrideWith(wishlist),
       popularProvider.overrideWith((ref) async => const []),
@@ -232,6 +310,109 @@ Widget _app(
     container: scope,
     child: MaterialApp(theme: AppTheme.light, home: home),
   );
+}
+
+class _HeartBasket extends BasketController {
+  @override
+  Future<BasketView> build() async => const BasketView(
+    lines: [
+      BasketLine(
+        basketId: 1,
+        productId: 42730,
+        name: 'топ',
+        picture: '',
+        price: 1000,
+        basePrice: 1000,
+        quantity: 1,
+        canBuy: true,
+        article: 'A',
+        size: 'M',
+        color: 'черный',
+        limit: null,
+        code: 'top',
+      ),
+    ],
+    sum: 1000,
+  );
+
+  @override
+  Future<void> reload() async {}
+}
+
+class _RecordingFavorites extends FavoriteController {
+  _RecordingFavorites(this.toggled);
+
+  final List<int> toggled;
+
+  @override
+  Future<List<int>> build() async => const [];
+
+  @override
+  Future<void> toggle(int id) async {
+    toggled.add(id);
+    final current = state.value ?? const <int>[];
+    state = AsyncData([
+      if (!current.contains(id)) id,
+      for (final item in current)
+        if (item != id) item,
+    ]);
+  }
+}
+
+Dio _dio(HttpClientAdapter adapter) {
+  final dio = Dio(BaseOptions(baseUrl: 'https://example.test'));
+  dio.httpClientAdapter = adapter;
+  return dio;
+}
+
+class _QuietApi implements HttpClientAdapter {
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    return ResponseBody.fromString('{}', 404, headers: _jsonHeaders);
+  }
+}
+
+class _ProductApi implements HttpClientAdapter {
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    return ResponseBody.fromString(
+      jsonEncode({
+        'colors': [
+          {'productId': 42730, 'name': 'размер', 'selected': false},
+          {'productId': 42728, 'name': 'черный', 'selected': true},
+        ],
+      }),
+      200,
+      headers: _jsonHeaders,
+    );
+  }
+}
+
+const _jsonHeaders = {
+  Headers.contentTypeHeader: [Headers.jsonContentType],
+};
+
+class _Ids extends FavoriteController {
+  _Ids(this.ids);
+
+  final List<int> ids;
+
+  @override
+  Future<List<int>> build() async => ids;
 }
 
 class _EmptyBasket extends BasketController {
@@ -256,6 +437,39 @@ class _CountingBasket extends BasketController {
   @override
   Future<void> reload() async {
     loads[0]++;
+  }
+}
+
+String _mark(WidgetTester tester, String key) {
+  final picture = tester.widget<SvgPicture>(
+    find.descendant(
+      of: find.byKey(Key(key)),
+      matching: find.byType(SvgPicture),
+    ),
+  );
+  return (picture.bytesLoader as SvgAssetLoader).assetName;
+}
+
+class _EmptySmall extends SmallBasketController {
+  @override
+  Future<SmallBasket> build() async => const SmallBasket();
+
+  @override
+  Future<void> add(int productId) async {}
+}
+
+class _StockedSmall extends SmallBasketController {
+  _StockedSmall(this.added);
+
+  final List<int> added;
+
+  @override
+  Future<SmallBasket> build() async =>
+      const SmallBasket(count: 1, productIds: [70]);
+
+  @override
+  Future<void> add(int productId) async {
+    added.add(productId);
   }
 }
 

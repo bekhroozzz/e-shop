@@ -17,6 +17,7 @@ import '../../core/widgets/app_refresh.dart';
 import '../../web_pages.dart';
 import '../cart/basket.dart';
 import '../cart/basket_controller.dart';
+import '../cart/basket_mark.dart';
 import '../cart/wishlist_controller.dart';
 import '../cart/size_sheet.dart';
 import 'product_controller.dart';
@@ -96,6 +97,9 @@ class _ProductBody extends ConsumerStatefulWidget {
 class _ProductBodyState extends ConsumerState<_ProductBody> {
   final _look = GlobalKey();
   String? _notice;
+
+  /// Shown only after an add on this visit. Reopening the page offers add again.
+  var _added = false;
   var _pastPhoto = false;
   var _photoEdge = double.infinity;
 
@@ -176,9 +180,7 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
           _ActionBar(
             details: details,
             notice: _notice,
-            inCart: ref.watch(
-              smallBasketProvider.select((s) => _inCart(details, s.value)),
-            ),
+            inCart: _added,
             favorite: ref.watch(
               favoriteIdsProvider.select((s) => _saved(details, s.value)),
             ),
@@ -189,20 +191,6 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
         ],
       ),
     );
-  }
-
-  bool _inCart(ProductDetails details, SmallBasket? basket) {
-    if (basket == null) return false;
-    final ids = <int>{
-      for (final size in details.sizes)
-        if (size.id != null) size.id!,
-      for (final color in details.colors)
-        if (color.productId != null) color.productId!,
-    };
-    for (final id in basket.productIds) {
-      if (ids.contains(id)) return true;
-    }
-    return false;
   }
 
   bool _saved(ProductDetails details, List<int>? ids) {
@@ -226,7 +214,9 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
           .where((item) => item.selected && item.productId != null)
           .firstOrNull;
       final id = color?.productId ?? details.colors.firstOrNull?.productId;
-      if (id != null) await _send(id);
+      if (id != null && await _send(id) && mounted) {
+        setState(() => _added = true);
+      }
       return;
     }
     final id = await showSizeSheet(context, [
@@ -239,7 +229,7 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
         ),
     ], onChart: _openSizes);
     if (!mounted || id == null) return;
-    await _send(id);
+    if (await _send(id) && mounted) setState(() => _added = true);
   }
 
   void _openSizes() {
@@ -247,10 +237,13 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
     showSizeChart(context, widget.page.details.fit);
   }
 
-  Future<void> _send(int id) async {
+  /// False when the add did not land. The notice is the server message.
+  Future<bool> _send(int id) async {
     await ref.read(smallBasketProvider.notifier).add(id);
-    if (!mounted) return;
-    setState(() => _notice = ref.read(smallBasketProvider).value?.notice);
+    if (!mounted) return false;
+    final notice = ref.read(smallBasketProvider).value?.notice;
+    setState(() => _notice = notice);
+    return notice == null;
   }
 
   Future<void> _favorite() async {
@@ -570,15 +563,19 @@ class _Rail extends StatelessWidget {
   }
 }
 
-class _RailCard extends StatelessWidget {
+class _RailCard extends ConsumerWidget {
   const _RailCard({required this.item, required this.onAdd});
 
   final RailItem item;
   final VoidCallback onAdd;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final canAdd = item.sizes.any((size) => size.available);
+    final inCart = basketHasAny(ref.watch(cartOfferIdsProvider), [
+      item.productId,
+      for (final size in item.sizes) size.id,
+    ]);
     final old = item.oldPrice;
     final showOld = old != null && item.price != null && old != item.price;
     return SizedBox(
@@ -653,24 +650,11 @@ class _RailCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (canAdd)
-                  SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: IconButton(
-                      key: Key('rail-add-${item.code}'),
-                      onPressed: onAdd,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints.tightFor(
-                        width: 20,
-                        height: 20,
-                      ),
-                      icon: SvgPicture.asset(
-                        'assets/icons/product_plus.svg',
-                        width: 16,
-                        height: 16,
-                      ),
-                    ),
+                if (canAdd || inCart)
+                  BasketAddButton(
+                    key: Key('rail-add-${item.code}'),
+                    inCart: inCart,
+                    onPressed: onAdd,
                   ),
               ],
             ),

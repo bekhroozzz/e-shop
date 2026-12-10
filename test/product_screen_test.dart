@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:idol/core/api/api_error.dart';
@@ -253,6 +254,7 @@ void main() {
     expect(rails.single.items.single.image, 'https://example.test/j.jpg');
     expect(rails.single.items.single.sizes.single.name, 'S');
     expect(rails.single.items.single.sizes.single.id, 9);
+    expect(rails.single.items.single.productId, 1);
   });
 
   testWidgets('shows a loader', (tester) async {
@@ -360,9 +362,14 @@ void main() {
     await tester.tap(find.text('S'));
     await tester.pumpAndSettle();
     expect(added, [11]);
+    await tester.tap(
+      find.widgetWithText(TextButton, AppText.goCart.toUpperCase()),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('opened-cart'), findsOneWidget);
   });
 
-  testWidgets('a size already in the basket opens the cart', (tester) async {
+  testWidgets('a size already in the basket still offers add', (tester) async {
     await tester.pumpWidget(
       _app(
         () async => ProductPage(
@@ -380,11 +387,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.widgetWithText(TextButton, AppText.goCart.toUpperCase()),
+    expect(
+      find.widgetWithText(TextButton, AppText.addToCart.toUpperCase()),
+      findsOneWidget,
     );
-    await tester.pumpAndSettle();
-    expect(find.text('opened-cart'), findsOneWidget);
+    expect(
+      find.widgetWithText(TextButton, AppText.goCart.toUpperCase()),
+      findsNothing,
+    );
   });
 
   testWidgets('header stays clear over the photo, then shows logo and cart', (
@@ -525,6 +535,58 @@ void main() {
     await tester.tap(find.text('ДЖИНСЫ'));
     await tester.pumpAndSettle();
     expect(find.text('product-jeans'), findsOneWidget);
+  });
+
+  testWidgets('a recommendation already in the cart shows a check', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        () async => ProductPage(
+          details: readProduct({
+            'name': 'топ',
+            'price': 1000,
+            'available': true,
+          }),
+          rails: [
+            ProductRail(
+              title: 'Рекомендуем',
+              items: [
+                RailItem(
+                  productId: 3,
+                  code: 'jeans',
+                  name: 'джинсы',
+                  price: 4990,
+                  oldPrice: null,
+                  image: null,
+                  badges: const [],
+                  sizes: const [
+                    ProductSize(id: 9, name: 'S', available: true, note: ''),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+        basket: _MarkedBasket.new,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, -2500));
+    await tester.pumpAndSettle();
+    final picture = tester.widget<SvgPicture>(
+      find.descendant(
+        of: find.byKey(const Key('rail-add-jeans')),
+        matching: find.byType(SvgPicture),
+      ),
+    );
+    expect(
+      (picture.bytesLoader as SvgAssetLoader).assetName,
+      'assets/icons/check.svg',
+    );
+    await tester.tap(find.byKey(const Key('rail-add-jeans')));
+    await tester.pumpAndSettle();
+    expect(find.text(AppText.chooseSize.toUpperCase()), findsOneWidget);
   });
 
   testWidgets('another color opens that product', (tester) async {
@@ -687,6 +749,12 @@ class _EmptyBasket extends SmallBasketController {
 class _EmptyFavorites extends FavoriteController {
   @override
   Future<List<int>> build() async => const [];
+}
+
+class _MarkedBasket extends SmallBasketController {
+  @override
+  Future<SmallBasket> build() async =>
+      const SmallBasket(count: 1, productIds: [3]);
 }
 
 class _StockedBasket extends SmallBasketController {

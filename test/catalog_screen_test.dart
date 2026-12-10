@@ -9,6 +9,8 @@ import 'package:idol/core/api/api_error.dart';
 import 'package:idol/core/api/generated/catalog/models/catalog_page_response.dart';
 import 'package:idol/core/widgets/app_loader.dart';
 import 'package:idol/core/api/generated/menu/models/main_menu_response.dart';
+import 'package:idol/features/cart/basket.dart';
+import 'package:idol/features/cart/basket_controller.dart';
 import 'package:idol/features/catalog/catalog_controller.dart';
 import 'package:idol/features/catalog/catalog_query.dart';
 import 'package:idol/features/catalog/catalog_screen.dart';
@@ -181,6 +183,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          smallBasketProvider.overrideWith(_StillBasket.new),
           catalogLoaderProvider.overrideWith((ref) {
             return (path) => Completer<CatalogPageResponse>().future;
           }),
@@ -196,6 +199,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          smallBasketProvider.overrideWith(_StillBasket.new),
           catalogLoaderProvider.overrideWith((ref) {
             return (path) async {
               calls += 1;
@@ -218,6 +222,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          smallBasketProvider.overrideWith(_StillBasket.new),
           catalogLoaderProvider.overrideWith((ref) {
             return (path) async => CatalogPageResponse.fromJson({
               'catalogBody': {
@@ -287,6 +292,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          smallBasketProvider.overrideWith(_StillBasket.new),
           catalogLoaderProvider.overrideWith((ref) {
             return (path) async {
               paths.add(path);
@@ -336,6 +342,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          smallBasketProvider.overrideWith(_StillBasket.new),
           catalogLoaderProvider.overrideWith((ref) {
             return (path) async {
               paths.add(path);
@@ -420,6 +427,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          smallBasketProvider.overrideWith(_StillBasket.new),
           catalogLoaderProvider.overrideWith((ref) {
             return (path) async {
               paths.add(path);
@@ -513,6 +521,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          smallBasketProvider.overrideWith(_StillBasket.new),
           catalogLoaderProvider.overrideWith((ref) {
             return (path) async => CatalogPageResponse.fromJson(
               jsonDecode(jsonEncode({...json, 'catalogBody': body}))
@@ -629,4 +638,9 @@ Map<String, Object?> _page({
     },
     'seo': {'h1': h1},
   };
+}
+
+class _StillBasket extends SmallBasketController {
+  @override
+  Future<SmallBasket> build() async => const SmallBasket();
 }

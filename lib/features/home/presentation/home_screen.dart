@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api/api_error.dart';
+import '../../../core/api/generated/catalog/models/product2.dart';
 import '../../../core/api/generated/pages/models/collection_item.dart';
 import '../../../core/api/generated/pages/models/linked_media_pair.dart';
 import '../../../core/api/generated/pages/models/look_collection_item_second_animation.dart';
@@ -27,6 +28,10 @@ import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/home_header.dart';
 import '../../../core/widgets/product_card.dart';
 import '../../../web_pages.dart';
+import '../../cart/basket.dart';
+import '../../cart/basket_controller.dart';
+import '../../cart/basket_mark.dart';
+import '../../cart/size_sheet.dart';
 import '../../catalog/catalog_query.dart' show catalogSection, productImage;
 import '../../city/city_picker.dart';
 import 'home_controller.dart';
@@ -746,23 +751,7 @@ class _Collection extends StatelessWidget {
     for (final group in block.products) {
       final product = group.linkedProducts.firstOrNull;
       if (product == null) continue;
-      cards.add(
-        GestureDetector(
-          onTap: product.code == null
-              ? null
-              : () => context.push('/product/${product.code}'),
-          child: ProductCard(
-            name: product.name,
-            price: product.price == null ? '' : formatRubles(product.price!),
-            oldPrice:
-                product.oldPrice == null || product.oldPrice == product.price
-                ? null
-                : formatRubles(product.oldPrice!),
-            badges: [for (final label in product.labels) label.name],
-            image: _FramedImage(url: productImage(product, smallFirst: true)),
-          ),
-        ),
-      );
+      cards.add(_CollectionCard(product: product));
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -792,6 +781,49 @@ class _Collection extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _CollectionCard extends ConsumerWidget {
+  const _CollectionCard({required this.product});
+
+  final Product2 product;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final inCart = basketHasAny(ref.watch(cartOfferIdsProvider), [
+      product.id,
+      for (final size in product.sizes) size.id,
+    ]);
+    final canAdd = product.sizes.any((size) => size.available);
+    return GestureDetector(
+      onTap: product.code == null
+          ? null
+          : () => context.push('/product/${product.code}'),
+      child: ProductCard(
+        name: product.name,
+        price: product.price == null ? '' : formatRubles(product.price!),
+        oldPrice: product.oldPrice == null || product.oldPrice == product.price
+            ? null
+            : formatRubles(product.oldPrice!),
+        badges: [for (final label in product.labels) label.name],
+        image: _FramedImage(url: productImage(product, smallFirst: true)),
+        action: canAdd || inCart
+            ? BasketAddButton(
+                inCart: inCart,
+                onPressed: () => addProductSizes(context, ref, [
+                  for (final size in product.sizes)
+                    SizeOption(
+                      id: size.id,
+                      name: size.name,
+                      available: size.available,
+                      note: size.availableText,
+                    ),
+                ]),
+              )
+            : null,
       ),
     );
   }

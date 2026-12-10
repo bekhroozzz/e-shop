@@ -26,6 +26,15 @@ final basketCountProvider = Provider<int>((ref) {
       .maybeWhen(data: (basket) => basket.count, orElse: () => 0);
 });
 
+/// Offer ids already in the cart. `GET /api/basket/small` → `productsIds`.
+final cartOfferIdsProvider = Provider<List<int>>((ref) {
+  return ref.watch(
+    smallBasketProvider.select(
+      (state) => state.value?.productIds ?? const <int>[],
+    ),
+  );
+});
+
 /// True only while `POST /api/basket/sync` is on the wire, not during the wait.
 final basketSyncingProvider = NotifierProvider<BasketSyncFlag, bool>(
   BasketSyncFlag.new,

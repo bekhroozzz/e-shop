@@ -10,6 +10,9 @@ void main() {
     expect(basket.count, 12);
     expect(basket.productIds, [7498, 2076]);
     expect(readSmallBasket(null).count, 0);
+    expect(basketHasAny(const [], [1]), isFalse);
+    expect(basketHasAny(const [2], [1, null]), isFalse);
+    expect(basketHasAny(basket.productIds, [1, 2076]), isTrue);
   });
 
   test('reads the live basket shape', () {

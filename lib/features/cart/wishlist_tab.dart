@@ -69,45 +69,48 @@ class _WishCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final inCart = basketHasAny(ref.watch(cartOfferIdsProvider), [
+      item.id,
+      for (final size in item.sizes) size.id,
+    ]);
+    final canAdd =
+        item.sizes.isEmpty || item.sizes.any((size) => size.available);
     return GestureDetector(
       onTap: item.code == null
           ? null
           : () => context.push('/product/${item.code}'),
-      child: Stack(
-        children: [
-          ProductCard(
-            name: item.name,
-            price: item.price == null ? '' : formatRubles(item.price!),
-            oldPrice: item.oldPrice == null || item.oldPrice == item.price
-                ? null
-                : formatRubles(item.oldPrice!),
-            badges: item.badges,
-            image: item.image == null
-                ? null
-                : AppImage(item.image),
-          ),
-          Positioned(
-            right: 0,
-            bottom: AppSpacing.s12,
-            child: GestureDetector(
-              onTap: () async {
-                try {
-                  await ref.read(favoriteIdsProvider.notifier).remove([
-                    item.id,
-                  ]);
-                } on ApiException {
-                  // The card stays when the delete does not land.
-                }
-              },
-              child: const Icon(
-                Icons.check,
-                size: 18,
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ),
-        ],
+      child: ProductCard(
+        name: item.name,
+        price: item.price == null ? '' : formatRubles(item.price!),
+        oldPrice: item.oldPrice == null || item.oldPrice == item.price
+            ? null
+            : formatRubles(item.oldPrice!),
+        badges: item.badges,
+        image: item.image == null ? null : AppImage(item.image),
+        action: canAdd || inCart
+            ? BasketAddButton(
+                key: Key('wish-add-${item.id}'),
+                inCart: inCart,
+                onPressed: () => _add(context, ref),
+              )
+            : null,
       ),
     );
+  }
+
+  Future<void> _add(BuildContext context, WidgetRef ref) async {
+    if (item.sizes.isEmpty) {
+      await ref.read(smallBasketProvider.notifier).add(item.id);
+      return;
+    }
+    await addProductSizes(context, ref, [
+      for (final size in item.sizes)
+        SizeOption(
+          id: size.id,
+          name: size.name,
+          available: size.available,
+          note: size.note,
+        ),
+    ]);
   }
 }
