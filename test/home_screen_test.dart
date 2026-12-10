@@ -108,8 +108,11 @@ void main() {
           .height,
       greaterThanOrEqualTo(44),
     );
+    final logo = find.byKey(const ValueKey('home-logo'));
+    final logoTop = tester.getTopLeft(logo).dy;
     await tester.scrollUntilVisible(find.text('НОВАЯ КОЛЛЕКЦИЯ'), 500);
     expect(find.text('НОВАЯ КОЛЛЕКЦИЯ'), findsOneWidget);
+    expect(tester.getTopLeft(logo).dy, logoTop);
   });
 
   testWidgets('next arrow loads the following slide', (tester) async {
@@ -127,6 +130,40 @@ void main() {
     await tester.pumpWidget(_app((page) async => page == 1 ? first : second));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('home-next')));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: homeSlideMs + 50));
+    await tester.pump();
+    await tester.scrollUntilVisible(find.text('ВТОРОЙ СЛАЙД'), 400);
+    expect(find.text('ВТОРОЙ СЛАЙД'), findsOneWidget);
+    expect(find.text('НОВАЯ КОЛЛЕКЦИЯ'), findsNothing);
+  });
+
+  testWidgets('swipe on the first banner loads the following slide', (
+    tester,
+  ) async {
+    final raw = jsonDecode(
+      File('test/fixtures/main_page.json').readAsStringSync(),
+    ) as Map<String, Object?>;
+    final first = MainPageSlide.fromJson(raw);
+    final secondRaw = jsonDecode(jsonEncode(raw)) as Map<String, Object?>;
+    secondRaw['next'] = {'page': 3, 'name': 'Дальше'};
+    secondRaw['previous'] = {'page': 1, 'name': 'Назад'};
+    final blocks = secondRaw['blocks']! as List<Object?>;
+    final collection = blocks.last as Map<String, Object?>;
+    collection['title'] = 'Второй слайд';
+    final second = MainPageSlide.fromJson(secondRaw);
+    await tester.pumpWidget(_app((page) async => page == 1 ? first : second));
+    await tester.pump();
+    await tester.dragFrom(const Offset(400, 320), const Offset(0, -240));
+    await tester.pump();
+    expect(
+      tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels,
+      greaterThan(80),
+    );
+    // The banner is taller than the test surface, so the fling starts on the
+    // visible part of it, under the header.
+    await tester.flingFrom(const Offset(400, 320), const Offset(-320, 0), 2000);
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: homeSlideMs + 50));

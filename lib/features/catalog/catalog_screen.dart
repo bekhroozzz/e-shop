@@ -19,11 +19,10 @@ import '../cart/size_sheet.dart';
 import 'catalog_controller.dart';
 import 'catalog_query.dart';
 
-/// Photo frame from the catalog grid (165×216).
+/// Photo frame of the catalog grids (165×216), including full-width cards.
 const _photoAspect = 165 / 216;
 
-/// Full-width cards of the mosaic (website `aspect-[5/7]` and 16/9 wide).
-const _heroAspect = 5 / 7;
+/// Horizontal `one_wide` cards.
 const _wideAspect = 16 / 9;
 
 enum _CatalogLayout { mosaic, large, compact }
@@ -462,7 +461,7 @@ List<Widget> _blocks(CatalogView view, _CatalogLayout layout) {
 Widget _hero(LinkedProducts product, {bool wide = false}) {
   return Padding(
     padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
-    child: _Card(product: product, aspect: _heroAspect, wide: wide),
+    child: _Card(product: product, wide: wide),
   );
 }
 
@@ -521,15 +520,13 @@ class _Card extends ConsumerWidget {
   const _Card({
     required this.product,
     this.compact = false,
-    this.aspect = _photoAspect,
     this.wide = false,
   });
 
   final LinkedProducts product;
   final bool compact;
-  final double aspect;
 
-  /// Full-width `one_wide`: 16/9 with horizontal media, else [aspect].
+  /// Full-width `one_wide`: 16/9 with horizontal media, else [_photoAspect].
   final bool wide;
 
   @override
@@ -560,7 +557,7 @@ class _Card extends ConsumerWidget {
                   ? counted(product.moreColors, 'цвет', 'цвета', 'цветов')
                   : null,
               photo: photo,
-              aspect: media.horizontal ? _wideAspect : aspect,
+              aspect: media.horizontal ? _wideAspect : _photoAspect,
               canAdd: canAdd,
               onAdd: () => _pickSize(context, ref),
             ),

@@ -276,6 +276,9 @@ class AppText {
   static const loyalty = 'Лояльность';
   static const myCard = 'My card';
   static const mailing = 'Рассылки';
+  static const mailingTitle = 'Управление рассылками';
+  static const mailingNote =
+      'Уведомления об изменении статуса заказа будут приходить на почту и по SMS даже если вы отпишетесь от всех рассылок.';
   static const notifications = 'Уведомления';
   static const push = 'Пуш-уведомления';
   static const settings = 'Настройки';

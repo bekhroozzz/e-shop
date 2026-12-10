@@ -26,18 +26,12 @@ class HomeHeader extends StatelessWidget {
           height: AppSpacing.navBarHeight,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: _Hit(
-                    onPressed: onLocation,
-                    child: SvgPicture.asset('assets/icons/pin.svg'),
-                  ),
-                ),
-                SvgPicture.asset('assets/icons/logo.svg'),
-              ],
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: _Hit(
+                onPressed: onLocation,
+                child: SvgPicture.asset('assets/icons/pin.svg'),
+              ),
             ),
           ),
         ),

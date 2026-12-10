@@ -1,8 +1,11 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import 'app_config.dart';
+import 'core/theme/app_theme.dart';
+import 'core/widgets/app_nav_bar.dart';
 import 'web_pages.dart';
 
 class WebViewScreen extends StatefulWidget {
@@ -10,7 +13,7 @@ class WebViewScreen extends StatefulWidget {
     super.key,
     required this.title,
     required this.path,
-    this.short = false,
+    this.short = true,
   });
 
   final String title;
@@ -73,6 +76,14 @@ class _WebViewScreenState extends State<WebViewScreen> {
     if (!request.isMainFrame) return NavigationDecision.navigate;
     final target = Uri.tryParse(request.url);
     if (target != null && opensInWebView(_base, target)) {
+      if (widget.short && target.queryParameters['short'] != 'true') {
+        _controller.loadRequest(
+          target.replace(
+            queryParameters: {...target.queryParameters, 'short': 'true'},
+          ),
+        );
+        return NavigationDecision.prevent;
+      }
       return NavigationDecision.navigate;
     }
     if (target != null &&
@@ -93,34 +104,40 @@ class _WebViewScreenState extends State<WebViewScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        leading: TextButton(
-          onPressed: () => Navigator.maybePop(context),
-          child: const Text(AppText.back),
-        ),
-        leadingWidth: 96,
-        title: Text(widget.title),
-      ),
-      body: _failed
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(AppText.networkError),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: _retry,
-                    child: const Text(AppText.retry),
-                  ),
-                ],
-              ),
-            )
-          : Stack(
-              children: [
-                WebViewWidget(controller: _controller),
-                if (_loading) const Center(child: CircularProgressIndicator()),
-              ],
+      backgroundColor: AppColors.backgroundBase,
+      body: SafeArea(
+        child: Column(
+          children: [
+            AppNavBar(
+              title: widget.title,
+              onBack: () =>
+                  context.canPop() ? context.pop() : context.go('/profile'),
             ),
+            Expanded(child: _body()),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _body() {
+    if (_failed) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(AppText.networkError),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: _retry, child: const Text(AppText.retry)),
+          ],
+        ),
+      );
+    }
+    return Stack(
+      children: [
+        WebViewWidget(controller: _controller),
+        if (_loading) const Center(child: CircularProgressIndicator()),
+      ],
     );
   }
 }

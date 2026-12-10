@@ -529,7 +529,14 @@ void main() {
         .map((item) => item.aspectRatio)
         .toList();
     expect(aspects, hasLength(6));
-    const expected = [5 / 7, 165 / 216, 165 / 216, 165 / 216, 165 / 216, 5 / 7];
+    const expected = [
+      165 / 216,
+      165 / 216,
+      165 / 216,
+      165 / 216,
+      165 / 216,
+      165 / 216,
+    ];
     for (var i = 0; i < expected.length; i++) {
       expect(aspects[i], closeTo(expected[i], 0.001));
     }

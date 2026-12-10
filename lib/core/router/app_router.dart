@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPage;
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,6 +23,7 @@ import '../../features/checkout/order_final_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/product/product_screen.dart';
 import '../../features/auth/auth_screen.dart';
+import '../../features/profile/mailing_screen.dart';
 import '../../features/profile/order_detail_screen.dart';
 import '../../features/profile/orders_screen.dart';
 import '../../features/profile/personal_screen.dart';
@@ -52,16 +54,19 @@ final appRouter = GoRouter(
                 ),
                 GoRoute(
                   path: 'list',
-                  builder: (context, state) {
+                  pageBuilder: (context, state) {
                     final query = state.uri.queryParameters['q'];
                     final path = state.uri.queryParameters['path'];
                     final scope = query != null
                         ? 'q:$query'
                         : (path ?? womenDressesPath);
-                    return CatalogScreen(
-                      scope: scope,
-                      showBack: true,
-                      showSearch: query != null,
+                    return CupertinoPage<void>(
+                      key: state.pageKey,
+                      child: CatalogScreen(
+                        scope: scope,
+                        showBack: true,
+                        showSearch: query != null,
+                      ),
                     );
                   },
                 ),
@@ -192,7 +197,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/mailing',
-      builder: (context, state) => const _Stub(AppText.mailing),
+      builder: (context, state) => const MailingScreen(),
     ),
     GoRoute(
       path: '/notifications',
@@ -219,7 +224,7 @@ final appRouter = GoRouter(
       builder: (context, state) => WebViewScreen(
         title: state.uri.queryParameters['title'] ?? '',
         path: state.uri.queryParameters['path'] ?? '/',
-        short: state.uri.queryParameters['short'] == 'true',
+        short: state.uri.queryParameters['short'] != 'false',
       ),
     ),
     if (kDebugMode)

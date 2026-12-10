@@ -182,15 +182,26 @@ class _HomePagerState extends ConsumerState<_HomePager>
     final moving = _leaving != null;
     return ColoredBox(
       color: AppColors.backgroundBase,
-      child: ClipRect(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (_leaving != null)
-              _placed(_leaving!, entering: false, width: width, moving: moving),
-            _placed(_current, entering: true, width: width, moving: moving),
-          ],
-        ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ClipRect(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (_leaving != null)
+                  _placed(
+                    _leaving!,
+                    entering: false,
+                    width: width,
+                    moving: moving,
+                  ),
+                _placed(_current, entering: true, width: width, moving: moving),
+              ],
+            ),
+          ),
+          const _HomeLogo(),
+        ],
       ),
     );
   }
@@ -233,6 +244,31 @@ class _HomePagerState extends ConsumerState<_HomePager>
           ),
         );
       },
+    );
+  }
+}
+
+/// Stays on screen while the page scrolls. The pin and menu stay in the list.
+class _HomeLogo extends StatelessWidget {
+  const _HomeLogo();
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      bottom: false,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: SizedBox(
+          height: AppSpacing.navBarHeight,
+          width: 120,
+          child: Center(
+            child: SvgPicture.asset(
+              'assets/icons/logo.svg',
+              key: ValueKey('home-logo'),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -322,32 +358,91 @@ class _Block extends StatelessWidget {
       final CategoriesBlockView block => _Categories(block: block),
     };
     if (!hero) return child;
-    return Stack(
-      children: [
-        child,
-        const _HeroScrim(),
-        Positioned.fill(
-          child: _SlideArrows(
-            previous: previous,
-            next: next,
-            onPrevious: onPrevious,
-            onNext: onNext,
-            painted: block is! BigMediaBlock,
+    return _HeroSwipe(
+      onPrevious: onPrevious,
+      onNext: onNext,
+      child: Stack(
+        children: [
+          child,
+          const _HeroScrim(),
+          Positioned.fill(
+            child: _SlideArrows(
+              previous: previous,
+              next: next,
+              onPrevious: onPrevious,
+              onNext: onNext,
+              painted: block is! BigMediaBlock,
+            ),
           ),
-        ),
-        SafeArea(
-          bottom: false,
-          child: HomeHeader(
-            onLocation: () => showCities(context),
-            onWomen: () => context.go('/catalog'),
-            onMen: () => context.go('/catalog'),
-            onLookbooks: () => context.go('/catalog'),
+          SafeArea(
+            bottom: false,
+            child: HomeHeader(
+              onLocation: () => showCities(context),
+              onWomen: () => context.go('/catalog'),
+              onMen: () => context.go('/catalog'),
+              onLookbooks: () => context.go('/catalog'),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
+
+/// Swipe on the first banner only. The rest of the page stays a vertical list.
+class _HeroSwipe extends StatefulWidget {
+  const _HeroSwipe({
+    required this.onPrevious,
+    required this.onNext,
+    required this.child,
+  });
+
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+  final Widget child;
+
+  @override
+  State<_HeroSwipe> createState() => _HeroSwipeState();
+}
+
+class _HeroSwipeState extends State<_HeroSwipe> {
+  var _dx = 0.0;
+
+  void _end(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    final distance = _dx;
+    _dx = 0;
+    // A flick decides the direction. A slow drag still counts past [_heroDrag].
+    if (velocity.abs() >= _heroFling) {
+      if (velocity < 0) {
+        widget.onNext();
+      } else {
+        widget.onPrevious();
+      }
+      return;
+    }
+    if (distance <= -_heroDrag) {
+      widget.onNext();
+    } else if (distance >= _heroDrag) {
+      widget.onPrevious();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      key: const ValueKey('home-hero'),
+      onHorizontalDragStart: (_) => _dx = 0,
+      onHorizontalDragUpdate: (details) => _dx += details.delta.dx,
+      onHorizontalDragCancel: () => _dx = 0,
+      onHorizontalDragEnd: _end,
+      child: widget.child,
+    );
+  }
+}
+
+const _heroFling = 250.0;
+const _heroDrag = 48.0;
 
 class _HeroScrim extends StatelessWidget {
   const _HeroScrim();

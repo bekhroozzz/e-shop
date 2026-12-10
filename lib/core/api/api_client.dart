@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,9 +30,11 @@ class ApiSession {
   static const userKey = 'user';
   static const cityKey = 'city';
   static const favoritesKey = 'favorites';
+  static const deviceKey = 'deviceUUID';
 
   final FlutterSecureStorage? _storage;
   final Map<String, String> _memory = {};
+  String? _deviceId;
   List<_Cookie>? _cookies;
   UserResponse? _user;
 
@@ -240,6 +243,26 @@ class ApiSession {
     return pairs.join('; ');
   }
 
+  /// Stable id sent as `deviceUUID`, same header the site puts on every call.
+  Future<String> deviceId() async {
+    final cached = _deviceId;
+    if (cached != null && cached.isNotEmpty) return cached;
+    try {
+      final stored = await _read(deviceKey);
+      if (stored != null && stored.isNotEmpty) return _deviceId = stored;
+    } on Object {
+      // A failed read still needs an id for this process.
+    }
+    final created = _randomUuid();
+    _deviceId = created;
+    try {
+      await _write(deviceKey, created);
+    } on Object {
+      // The next launch creates another id if the store rejected this one.
+    }
+    return created;
+  }
+
   Future<String?> readFuser() => _read(fuserKey);
 
   Future<void> writeFuser(String token) => _write(fuserKey, token);
@@ -430,6 +453,7 @@ class _SessionInterceptor extends Interceptor {
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
+    options.headers['deviceUUID'] = await session.deviceId();
     options.headers.putIfAbsent(
       'User-Location-Id',
       () => '${session.locationId}',
@@ -685,4 +709,16 @@ class _Cookie {
       secure: json['secure'] == true,
     );
   }
+}
+
+String _randomUuid() {
+  final random = Random.secure();
+  final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  final hex = bytes
+      .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+      .join();
+  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+      '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
 }

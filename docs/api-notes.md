@@ -169,7 +169,7 @@ Do not call create, pay, cancel, or repeat until that is explicitly allowed. Sta
 `GET /api/account/profile`: `profiles[].name` is the saved address line shown in the locality field.
 | `GET /api/loyalty/`, `POST /api/loyalty/register`, `GET /api/loyalty/history`, `GET /api/loyalty/next-offs` | loyalty card on the logged-in profile |
 | `GET /api/employee/is-employee`, `GET /api/employee/card`, `POST /api/employee/unset` | employee card, "My card" row |
-| `GET/POST /api/account/mailing` | mailing row |
+| `GET/POST /api/account/mailing` | mailing screen. `type_name` is `Email`, `Push`, or `СМС`. POST sends only the changed `{id, active}` |
 | `GET /api/location/cities/`, `by-name/`, `detect/` | city picker |
 | `GET /api/shops/`, `GET /api/shops/city/{cityId}`, `GET /api/shops/city-list` | stores row |
 | `GET /api/pages/`, `GET /api/page/{code}/`, `GET /api/pages/{category}/` | not used for the profile info pages; those open the site in WebView |

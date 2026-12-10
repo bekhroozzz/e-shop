@@ -21,6 +21,7 @@ void main() {
       await dio.get<Object>('/api/basket');
 
       expect(adapter.fuserCalls, 1);
+      expect(adapter.deviceIds.toSet(), hasLength(1));
       expect(adapter.calls, [
         [adapter.token, null, '216'],
         [adapter.token, 'Bearer user-jwt', '216'],
@@ -58,6 +59,7 @@ class _Adapter implements HttpClientAdapter {
   final String token;
   var fuserCalls = 0;
   final calls = <List<String?>>[];
+  final deviceIds = <String>[];
 
   @override
   void close({bool force = false}) {}
@@ -78,6 +80,7 @@ class _Adapter implements HttpClientAdapter {
         },
       );
     }
+    deviceIds.add(options.headers['deviceUUID'] as String);
     calls.add([
       options.headers['Fuser-Token'] as String?,
       options.headers['Authorization'] as String?,

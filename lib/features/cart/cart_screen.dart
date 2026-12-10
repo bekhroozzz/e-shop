@@ -137,7 +137,6 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         children: [
           _Bar(
             collapsed: hidden,
-            title: _wishlist ? AppText.wishlist : AppText.cart,
             onLocation: () => showCities(context),
           ),
           ClipRect(
@@ -1098,14 +1097,9 @@ class _Novelty extends ConsumerWidget {
 }
 
 class _Bar extends StatelessWidget {
-  const _Bar({
-    required this.collapsed,
-    required this.title,
-    required this.onLocation,
-  });
+  const _Bar({required this.collapsed, required this.onLocation});
 
   final bool collapsed;
-  final String title;
   final VoidCallback onLocation;
 
   @override
@@ -1143,15 +1137,7 @@ class _Bar extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (collapsed)
-                  Text(
-                    title.toUpperCase(),
-                    style: AppTextStyles.textM.copyWith(
-                      fontVariations: const [FontVariation.weight(500)],
-                    ),
-                  )
-                else
-                  SvgPicture.asset('assets/icons/logo.svg', colorFilter: ink),
+                SvgPicture.asset('assets/icons/logo.svg', colorFilter: ink),
                 Align(
                   alignment: Alignment.centerRight,
                   child: Semantics(

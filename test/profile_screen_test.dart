@@ -71,6 +71,12 @@ void main() {
     expect(find.text('ЛИЧНЫЙ КАБИНЕТ'), findsOneWidget);
     expect(find.text('ВОЙТИ / ЗАРЕГИСТРИРОВАТЬСЯ'), findsOneWidget);
     expect(find.text('КАЗАНЬ'), findsOneWidget);
+    expect(find.text('ЛИЧНЫЕ ДАННЫЕ'), findsNothing);
+    expect(find.text('МОИ ЗАКАЗЫ'), findsNothing);
+    expect(find.text('РАССЫЛКИ'), findsNothing);
+    expect(find.text('УВЕДОМЛЕНИЯ'), findsNothing);
+    expect(find.text('ПРОГРАММА ЛОЯЛЬНОСТИ'), findsNothing);
+    expect(find.text('MY CARD'), findsNothing);
     await tester.tap(find.text('КАЗАНЬ'));
     expect(openedCity, isTrue);
     await tester.tap(find.text('МАГАЗИНЫ'));
@@ -107,6 +113,8 @@ void main() {
     expect(find.text('ВЫЙТИ'), findsOneWidget);
     expect(find.text('ВОЙТИ / ЗАРЕГИСТРИРОВАТЬСЯ'), findsNothing);
     expect(find.text('ЛИЧНЫЕ ДАННЫЕ'), findsOneWidget);
+    expect(find.text('МОИ ЗАКАЗЫ'), findsOneWidget);
+    expect(find.text('РАССЫЛКИ'), findsOneWidget);
   });
 }
 
