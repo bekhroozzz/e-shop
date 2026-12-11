@@ -99,8 +99,17 @@ class _WishCard extends ConsumerWidget {
   }
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
+    final line = AddedLine(
+      image: item.flatImage ?? item.image,
+      color: item.color,
+      code: item.code,
+    );
     if (item.sizes.isEmpty) {
+      final pending = startMayLike(ref, item.code);
       await ref.read(smallBasketProvider.notifier).add(item.id);
+      if (!context.mounted) return;
+      if (ref.read(smallBasketProvider).value?.notice != null) return;
+      await showAddedSheet(context, line, pending: pending);
       return;
     }
     await addProductSizes(context, ref, [
@@ -111,6 +120,6 @@ class _WishCard extends ConsumerWidget {
           available: size.available,
           note: size.note,
         ),
-    ]);
+    ], line: line);
   }
 }

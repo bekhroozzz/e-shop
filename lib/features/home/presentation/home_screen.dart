@@ -32,7 +32,8 @@ import '../../cart/basket.dart';
 import '../../cart/basket_controller.dart';
 import '../../cart/basket_mark.dart';
 import '../../cart/size_sheet.dart';
-import '../../catalog/catalog_query.dart' show catalogSection, productImage;
+import '../../catalog/catalog_query.dart'
+    show catalogSection, flatCardImage, productImage;
 import '../../city/city_picker.dart';
 import 'home_controller.dart';
 
@@ -813,15 +814,24 @@ class _CollectionCard extends ConsumerWidget {
         action: canAdd || inCart
             ? BasketAddButton(
                 inCart: inCart,
-                onPressed: () => addProductSizes(context, ref, [
-                  for (final size in product.sizes)
-                    SizeOption(
-                      id: size.id,
-                      name: size.name,
-                      available: size.available,
-                      note: size.availableText,
-                    ),
-                ]),
+                onPressed: () => addProductSizes(
+                  context,
+                  ref,
+                  [
+                    for (final size in product.sizes)
+                      SizeOption(
+                        id: size.id,
+                        name: size.name,
+                        available: size.available,
+                        note: size.availableText,
+                      ),
+                  ],
+                  line: AddedLine(
+                    image: flatCardImage(product),
+                    color: product.color.name,
+                    code: product.code,
+                  ),
+                ),
               )
             : null,
       ),

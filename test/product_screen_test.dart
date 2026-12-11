@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:idol/core/api/api_error.dart';
 import 'package:idol/core/widgets/app_back_bar.dart';
+import 'package:idol/core/widgets/app_image.dart';
 import 'package:idol/core/widgets/app_loader.dart';
 import 'package:idol/features/cart/basket.dart';
 import 'package:idol/features/cart/basket_controller.dart';
@@ -92,6 +93,7 @@ void main() {
         ('https://example.test/360.mp4', true),
       ],
     );
+    expect(details.flatImage, 'https://example.test/c2.jpg');
     expect(details.images, [
       'https://example.test/a2.jpg',
       'https://example.test/b2.jpg',
@@ -248,6 +250,7 @@ void main() {
     ]);
 
     expect(rails.single.title, 'Весь образ');
+    expect(rails.single.code, 'OUTFIT_ITEMS');
     expect(rails.single.items.single.name, 'джинсы');
     expect(rails.single.items.single.code, 'jeans');
     expect(rails.single.items.single.price, 4990);
@@ -255,6 +258,74 @@ void main() {
     expect(rails.single.items.single.sizes.single.name, 'S');
     expect(rails.single.items.single.sizes.single.id, 9);
     expect(rails.single.items.single.productId, 1);
+  });
+
+  test('the product sheet takes the first style or outfit block', () {
+    RailItem item(String code) => RailItem(
+      code: code,
+      name: code,
+      price: 1,
+      oldPrice: null,
+      image: 'https://example.test/model.jpg',
+      flatImage: 'https://example.test/flat.jpg',
+      badges: const [],
+    );
+    final like = ProductRail(
+      title: 'Может быть интересно',
+      code: 'MAY_LIKE',
+      items: [item('c')],
+    );
+    final outfit = ProductRail(
+      title: 'Весь образ',
+      code: 'OUTFIT_ITEMS',
+      items: [item('a')],
+    );
+    final style = ProductRail(
+      title: 'Идеи стиля',
+      code: 'STYLE_IDEAS',
+      items: [item('b')],
+    );
+
+    expect(addedRail([like, outfit, style])!.code, 'OUTFIT_ITEMS');
+    expect(addedRail([like, style])!.title, 'Идеи стиля');
+    expect(addedRail([like]), isNull);
+    expect(
+      readMayLike({
+        'title': 'Может быть интересно',
+        'code': 'may_like',
+        'products': [
+          {
+            'linkedProducts': [
+              {
+                'id': 1,
+                'name': 'юбка',
+                'article': 'ID1',
+                'images': {
+                  'medium': [
+                    {'src': 'https://example.test/model.jpg'},
+                  ],
+                },
+                'etchingsImages': [
+                  {'src': 'https://example.test/flat.jpg'},
+                ],
+                'url': '/skirt/',
+                'price': 16990,
+                'oldPrice': 18990,
+                'labels': <Object>[],
+                'color': {'id': 1, 'name': 'черный', 'hex': '#000', 'sort': 0},
+                'videoFirst': false,
+                'sizes': <Object>[],
+                'selected': true,
+                'code': 'skirt',
+              },
+            ],
+            'linkedColors': <Object>[],
+            'moreColors': 0,
+          },
+        ],
+      })!.title,
+      'Может быть интересно',
+    );
   });
 
   testWidgets('shows a loader', (tester) async {
@@ -360,13 +431,108 @@ void main() {
     expect(find.text(AppText.lastPiece.toUpperCase()), findsOneWidget);
     expect(find.text(AppText.notifyArrival.toUpperCase()), findsOneWidget);
     await tester.tap(find.text('S'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text(AppText.addedInCart), findsOneWidget);
     await tester.pumpAndSettle();
     expect(added, [11]);
+    expect(find.text(AppText.addedToCart.toUpperCase()), findsNothing);
     await tester.tap(
       find.widgetWithText(TextButton, AppText.goCart.toUpperCase()),
     );
     await tester.pumpAndSettle();
     expect(find.text('opened-cart'), findsOneWidget);
+  });
+
+  testWidgets('add opens the loaded style or outfit row', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        () async => ProductPage(
+          details: readProduct({
+            'name': 'топ',
+            'price': 1000,
+            'available': true,
+            'colors': [
+              {'name': 'вишнёвый', 'hex': '#800000', 'selected': true},
+            ],
+            'sizes': [
+              {'id': 11, 'name': 'M', 'available': true},
+            ],
+          }),
+          rails: [
+            ProductRail(
+              title: 'Идеи стиля',
+              code: 'STYLE_IDEAS',
+              items: [
+                RailItem(
+                  code: 'skirt',
+                  name: 'юбка',
+                  price: 16990,
+                  oldPrice: 18990,
+                  image: 'https://example.test/model.jpg',
+                  flatImage: 'https://example.test/flat.jpg',
+                  badges: const [],
+                  sizes: const [
+                    ProductSize(id: 21, name: 'S', available: true, note: ''),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+        basket: () => _RecordingBasket([]),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(TextButton, AppText.addToCart.toUpperCase()),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('M'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(AppText.addedToCart.toUpperCase()), findsOneWidget);
+    expect(
+      find.text('${AppText.colorLabel} вишнёвый'.toUpperCase()),
+      findsOneWidget,
+    );
+    expect(find.text('ИДЕИ СТИЛЯ'), findsOneWidget);
+    expect(find.text('ЮБКА'), findsOneWidget);
+    expect(find.text('16 990 ₽'), findsOneWidget);
+    expect(find.text('18 990 ₽'), findsOneWidget);
+    final image = tester.widget<AppImage>(find.byType(AppImage).last);
+    expect(image.url, 'https://example.test/flat.jpg');
+  });
+
+  testWidgets('adding a size already in the basket says so', (tester) async {
+    final added = <int>[];
+    await tester.pumpWidget(
+      _app(
+        () async => ProductPage(
+          details: readProduct({
+            'name': 'топ',
+            'price': 1000,
+            'available': true,
+            'sizes': [
+              {'id': 11, 'name': 'S', 'available': true},
+            ],
+          }),
+          rails: const [],
+        ),
+        basket: () => _RecordingBasket(added, ids: const [11]),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(TextButton, AppText.addToCart.toUpperCase()),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('S'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text(AppText.alreadyInCart), findsOneWidget);
+    expect(added, [11]);
+    await tester.pump(cartTipHold);
   });
 
   testWidgets('a size already in the basket still offers add', (tester) async {
@@ -442,10 +608,63 @@ void main() {
       tester.widget<ColoredBox>(find.byKey(const Key('product-header'))).color,
       const Color(0xFFFFFFFF),
     );
+    expect(
+      tester
+          .getSize(
+            find.descendant(
+              of: find.bySemanticsLabel(AppText.cart),
+              matching: find.byType(SvgPicture),
+            ),
+          )
+          .width,
+      lessThan(20),
+    );
 
     await tester.tap(find.bySemanticsLabel(AppText.cart));
     await tester.pumpAndSettle();
     expect(find.text('opened-cart'), findsOneWidget);
+  });
+
+  testWidgets('the header bag shows the small-basket count', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        () async => ProductPage(
+          details: readProduct({
+            'name': 'топ',
+            'price': 1000,
+            'available': true,
+          }),
+          rails: [
+            for (var i = 0; i < 3; i++)
+              ProductRail(
+                title: 'ряд $i',
+                items: [
+                  RailItem(
+                    code: '$i',
+                    name: 'вещь',
+                    price: 1,
+                    oldPrice: null,
+                    image: null,
+                    badges: const [],
+                  ),
+                ],
+              ),
+          ],
+        ),
+        basket: _CountedBasket.new,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.bySemanticsLabel(AppText.cart),
+        matching: find.text('4'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('two rails with the same title build without a key clash', (
@@ -530,6 +749,8 @@ void main() {
     await tester.tap(find.text('S'));
     await tester.pumpAndSettle();
     expect(added, [9]);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.text('ДЖИНСЫ'));
     await tester.tap(find.text('ДЖИНСЫ'));
@@ -763,16 +984,27 @@ class _StockedBasket extends SmallBasketController {
       const SmallBasket(count: 1, productIds: [11]);
 }
 
+class _CountedBasket extends SmallBasketController {
+  @override
+  Future<SmallBasket> build() async =>
+      const SmallBasket(count: 4, productIds: [1, 2, 3, 4]);
+}
+
 class _RecordingBasket extends SmallBasketController {
-  _RecordingBasket(this.added);
+  _RecordingBasket(this.added, {this.ids = const []});
 
   final List<int> added;
+  final List<int> ids;
 
   @override
-  Future<SmallBasket> build() async => const SmallBasket();
+  Future<SmallBasket> build() async =>
+      SmallBasket(count: ids.length, productIds: ids);
 
   @override
   Future<void> add(int productId) async {
     added.add(productId);
+    ref
+        .read(cartHintProvider.notifier)
+        .show(cartAddedLabel(ids.contains(productId)));
   }
 }

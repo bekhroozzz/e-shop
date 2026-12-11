@@ -571,15 +571,24 @@ class _Card extends ConsumerWidget {
   Future<void> _pickSize(BuildContext context, WidgetRef ref) async {
     final item = product.linkedProducts.firstOrNull;
     if (item == null) return;
-    await addProductSizes(context, ref, [
-      for (final size in item.sizes)
-        SizeOption(
-          id: size.id,
-          name: size.name,
-          available: size.available,
-          note: size.availableText,
-        ),
-    ]);
+    await addProductSizes(
+      context,
+      ref,
+      [
+        for (final size in item.sizes)
+          SizeOption(
+            id: size.id,
+            name: size.name,
+            available: size.available,
+            note: size.availableText,
+          ),
+      ],
+      line: AddedLine(
+        image: flatCardImage(item),
+        color: item.color.name,
+        code: item.code,
+      ),
+    );
   }
 }
 

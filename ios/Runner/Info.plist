@@ -4,6 +4,10 @@
 <dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Чтобы показать расстояние до пункта выдачи</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Чтобы сфотографироваться для виртуальной примерки</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Чтобы выбрать фото для виртуальной примерки</string>
 	<key>YANDEX_MAP_API_KEY</key>
 	<string></string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

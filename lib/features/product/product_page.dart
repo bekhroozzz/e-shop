@@ -33,6 +33,8 @@ class ProductDetails {
     this.fit = const ProductFit(),
     this.careSteps = const [],
     this.slides = const [],
+    this.flatImage,
+    this.fitting = false,
   });
 
   final String name;
@@ -59,6 +61,12 @@ class ProductDetails {
 
   /// Gallery pages in website order; [images] is their photo urls.
   final List<ProductSlide> slides;
+
+  /// First product-only photo (no model). Null when the product has none.
+  final String? flatImage;
+
+  /// Virtual try-on is offered for this product.
+  final bool fitting;
 
   /// A missing `available` is not treated as out of stock.
   bool get canBuy =>
@@ -196,9 +204,10 @@ class ProductFit {
 }
 
 class ProductRail {
-  const ProductRail({required this.title, required this.items});
+  const ProductRail({required this.title, required this.items, this.code = ''});
 
   final String title;
+  final String code;
   final List<RailItem> items;
 }
 
@@ -211,15 +220,21 @@ class RailItem {
     required this.image,
     required this.badges,
     this.productId,
+    this.color = '',
+    this.flatImage,
     List<ProductSize>? sizes,
   }) : _sizes = sizes ?? const [];
 
   final int? productId;
   final String? code;
   final String name;
+  final String color;
   final int? price;
   final int? oldPrice;
   final String? image;
+
+  /// Product-only photo. The added-to-cart sheet uses this, not [image].
+  final String? flatImage;
   final List<String> badges;
 
   /// Empty when a hot reload kept an instance from before this field existed.
@@ -258,6 +273,8 @@ ProductDetails readProduct(Object? data) {
     cityName: _cityName(json['city']),
     fit: readFit(json),
     careSteps: _careSteps(careMap['careDetailed']),
+    flatImage: _pictures(json['etchingsImages']).firstOrNull,
+    fitting: json['fitting'] == true,
   );
 }
 
@@ -298,6 +315,8 @@ List<ProductRail> readRails(Object? data) {
           price: product.price,
           oldPrice: product.oldPrice,
           image: productImage(product),
+          flatImage: catalogCardMedia(product, compact: true).urls.firstOrNull,
+          color: product.color.name,
           badges: [for (final label in product.labels) label.name],
           sizes: [
             for (final size in product.sizes)
@@ -312,9 +331,29 @@ List<ProductRail> readRails(Object? data) {
       );
     }
     if (items.isEmpty) continue;
-    rails.add(ProductRail(title: title, items: items));
+    rails.add(
+      ProductRail(title: title, code: _string(block['code']), items: items),
+    );
   }
   return rails;
+}
+
+/// Product-page sheet. The first `STYLE_IDEAS` or `OUTFIT_ITEMS` in the
+/// order `/blocks/` returned them. `MAY_LIKE` stays on the page.
+ProductRail? addedRail(List<ProductRail> rails) {
+  for (final rail in rails) {
+    final code = rail.code.toUpperCase();
+    if (code != 'STYLE_IDEAS' && code != 'OUTFIT_ITEMS') continue;
+    if (rail.items.isEmpty) continue;
+    return rail;
+  }
+  return null;
+}
+
+/// `GET /linked/may_like/` is one block, or a list of them.
+ProductRail? readMayLike(Object? data) {
+  final rails = readRails(data is Map ? [data] : data);
+  return rails.isEmpty ? null : rails.first;
 }
 
 /// Same order as the website gallery (`formatData` in product/[code].vue).

@@ -14,12 +14,16 @@ import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_image.dart';
 import '../../core/widgets/app_loader.dart';
 import '../../core/widgets/app_refresh.dart';
+import '../../core/widgets/app_tab_bar.dart';
+import '../../core/widgets/app_tooltip.dart';
 import '../../web_pages.dart';
 import '../cart/basket.dart';
 import '../cart/basket_controller.dart';
 import '../cart/basket_mark.dart';
 import '../cart/wishlist_controller.dart';
 import '../cart/size_sheet.dart';
+import 'fitting.dart';
+import 'fitting_sheet.dart';
 import 'product_controller.dart';
 import 'product_info.dart';
 import 'product_page.dart';
@@ -106,6 +110,7 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
   @override
   Widget build(BuildContext context) {
     final details = widget.page.details;
+    final hint = ref.watch(cartHintProvider);
     final bar = MediaQuery.paddingOf(context).top + AppSpacing.navBarHeight;
     // Photo has left the bar once its bottom reaches the bar's bottom.
     _photoEdge = MediaQuery.sizeOf(context).width / _galleryAspect - bar;
@@ -139,6 +144,9 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
                           slides: details.slides,
                           lookTitle: _lookTitle(),
                           onLook: _scrollToLook,
+                          tryOn: details.fitting
+                              ? TryOnLink(code: widget.code, onPressed: _tryOn)
+                              : null,
                         ),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(
@@ -170,13 +178,37 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
                   right: 0,
                   child: _ProductHeader(
                     solid: _pastPhoto,
+                    count: ref.watch(basketCountProvider),
+                    showCart: _pastPhoto || hint != null,
                     onBack: () => context.pop(),
                     onCart: () => context.go('/cart'),
                   ),
                 ),
+                if (hint != null)
+                  Positioned(
+                    // Tail center sits under the cart icon: 8px padding + 22px
+                    // to the icon center, minus 20px to the tail center.
+                    top: bar,
+                    right: 10,
+                    child: IgnorePointer(
+                      child: AppTooltip(
+                        key: const Key('cart-added-tip'),
+                        message: hint,
+                        tail: TooltipTail.up,
+                        align: TooltipAlign.end,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
+          if (ref.watch(fittingProvider).toast case final toast?)
+            FitToast(
+              message: toast,
+              onSee: () => openFittingResult(context, ref, onAdd: _add),
+              onDismiss: () =>
+                  ref.read(fittingProvider.notifier).dismissToast(),
+            ),
           _ActionBar(
             details: details,
             notice: _notice,
@@ -207,6 +239,8 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
 
   String? _lookTitle() => _lookIndex < 0 ? null : AppText.wholeLook;
 
+  Future<void> _tryOn() => startFitting(context, ref, widget.code, onAdd: _add);
+
   Future<void> _add() async {
     final details = widget.page.details;
     if (details.sizes.isEmpty) {
@@ -214,9 +248,8 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
           .where((item) => item.selected && item.productId != null)
           .firstOrNull;
       final id = color?.productId ?? details.colors.firstOrNull?.productId;
-      if (id != null && await _send(id) && mounted) {
-        setState(() => _added = true);
-      }
+      if (id == null) return;
+      await _addedSheet(id, '');
       return;
     }
     final id = await showSizeSheet(context, [
@@ -229,7 +262,30 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
         ),
     ], onChart: _openSizes);
     if (!mounted || id == null) return;
-    if (await _send(id) && mounted) setState(() => _added = true);
+    final size = details.sizes.where((item) => item.id == id).firstOrNull;
+    await _addedSheet(id, size?.name ?? '');
+  }
+
+  /// Already loaded blocks. The sheet opens only for style ideas or the outfit.
+  Future<void> _addedSheet(int id, String size) async {
+    if (!await _send(id) || !mounted) return;
+    setState(() => _added = true);
+    final rail = addedRail(widget.page.rails);
+    if (rail == null || !mounted) return;
+    final details = widget.page.details;
+    final selected = details.colors.where((item) => item.selected);
+    final color = selected.isEmpty
+        ? (details.colors.isEmpty ? '' : details.colors.first.name)
+        : selected.first.name;
+    await showAddedSheet(
+      context,
+      AddedLine(
+        image: details.flatImage ?? details.images.firstOrNull,
+        color: color,
+        size: size,
+        rail: rail,
+      ),
+    );
   }
 
   void _openSizes() {
@@ -271,7 +327,19 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
         ),
     ]);
     if (!mounted || id == null) return;
-    await _send(id);
+    final pending = startMayLike(ref, item.code);
+    if (!await _send(id) || !mounted) return;
+    final size = item.sizes.where((option) => option.id == id).firstOrNull;
+    await showAddedSheet(
+      context,
+      AddedLine(
+        image: item.flatImage ?? item.image,
+        color: item.color,
+        size: size?.name ?? '',
+        code: item.code,
+      ),
+      pending: pending,
+    );
   }
 
   void _scrollToLook() {
@@ -298,11 +366,15 @@ const _galleryAspect = 402 / 684;
 class _ProductHeader extends StatelessWidget {
   const _ProductHeader({
     required this.solid,
+    required this.count,
+    required this.showCart,
     required this.onBack,
     required this.onCart,
   });
 
   final bool solid;
+  final int count;
+  final bool showCart;
   final VoidCallback onBack;
   final VoidCallback onCart;
 
@@ -333,12 +405,13 @@ class _ProductHeader extends StatelessWidget {
                   ),
                 ),
               ),
-              if (solid) ...[
+              if (solid)
                 SvgPicture.asset(
                   'assets/icons/logo.svg',
                   key: const Key('product-header-logo'),
                   colorFilter: ink,
                 ),
+              if (showCart)
                 Align(
                   alignment: Alignment.centerRight,
                   child: Semantics(
@@ -346,16 +419,13 @@ class _ProductHeader extends StatelessWidget {
                     label: AppText.cart,
                     child: _IconHit(
                       onPressed: onCart,
-                      child: SvgPicture.asset(
-                        'assets/icons/tab_cart.svg',
-                        width: AppSpacing.tabIcon,
-                        height: AppSpacing.tabIcon,
-                        colorFilter: ink,
+                      child: CartMark(
+                        count: count,
+                        color: AppColors.textPrimary,
                       ),
                     ),
                   ),
                 ),
-              ],
             ],
           ),
         ),
@@ -375,11 +445,13 @@ class _Gallery extends StatelessWidget {
     required this.slides,
     required this.lookTitle,
     required this.onLook,
+    this.tryOn,
   });
 
   final List<ProductSlide> slides;
   final String? lookTitle;
   final VoidCallback onLook;
+  final Widget? tryOn;
 
   @override
   Widget build(BuildContext context) {
@@ -404,6 +476,12 @@ class _Gallery extends StatelessWidget {
                         height: double.infinity,
                       ),
                 ],
+              ),
+            if (tryOn != null)
+              Positioned(
+                left: AppSpacing.s20,
+                bottom: AppSpacing.s16,
+                child: tryOn!,
               ),
             if (lookTitle != null)
               Positioned(

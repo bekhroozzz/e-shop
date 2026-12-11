@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
+import '../../web_pages.dart';
 import 'basket.dart';
 
 final basketProvider = AsyncNotifierProvider<BasketController, BasketView>(
@@ -25,6 +26,34 @@ final basketCountProvider = Provider<int>((ref) {
       .watch(smallBasketProvider)
       .maybeWhen(data: (basket) => basket.count, orElse: () => 0);
 });
+
+/// How long the added-to-cart and cart-open tips stay up.
+const cartTipHold = Duration(seconds: 3);
+
+/// Message under the cart icon after a successful add. Cleared on its own.
+final cartHintProvider = NotifierProvider<CartHint, String?>(CartHint.new);
+
+/// [already] is true when that offer was in `productsIds` before the add.
+String cartAddedLabel(bool already) =>
+    already ? AppText.alreadyInCart : AppText.addedInCart;
+
+class CartHint extends Notifier<String?> {
+  Timer? _timer;
+
+  @override
+  String? build() {
+    ref.onDispose(() => _timer?.cancel());
+    return null;
+  }
+
+  void show(String message) {
+    _timer?.cancel();
+    state = message;
+    _timer = Timer(cartTipHold, () {
+      state = null;
+    });
+  }
+}
 
 /// Offer ids already in the cart. `GET /api/basket/small` → `productsIds`.
 final cartOfferIdsProvider = Provider<List<int>>((ref) {
@@ -114,6 +143,7 @@ class SmallBasketController extends AsyncNotifier<SmallBasket> {
   /// `POST /api/basket/add` already returns the basket, so the badge
   /// changes without `GET /api/basket/full`.
   Future<void> add(int productId) async {
+    final already = state.value?.productIds.contains(productId) ?? false;
     final dio = ref.read(dioProvider);
     final code = ref.read(promoCodeProvider);
     try {
@@ -127,6 +157,7 @@ class SmallBasketController extends AsyncNotifier<SmallBasket> {
       if (ref.read(basketProvider.exists)) {
         ref.read(basketProvider.notifier).replace(view);
       }
+      ref.read(cartHintProvider.notifier).show(cartAddedLabel(already));
     } on DioException catch (error) {
       final current = state.value ?? const SmallBasket();
       state = AsyncData(current.copy(notice: apiFailure(error).message));

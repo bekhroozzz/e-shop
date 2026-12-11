@@ -273,6 +273,40 @@ void main() {
     expect(find.text('Не загрузилось'), findsOneWidget);
     expect(find.text(AppText.wishlistEmpty.toUpperCase()), findsNothing);
   });
+
+  testWidgets('opening the cart shows the city and the first unchecked line', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(const CartScreen(), basket: _Unchecked.new));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byKey(const Key('cart-city-tip')), findsOneWidget);
+    expect(find.text('Москва и область'), findsOneWidget);
+    expect(find.text(AppText.chooseProduct), findsOneWidget);
+    expect(
+      tester.getSize(find.byKey(const Key('cart-choose-tip'))).width,
+      lessThan(200),
+    );
+
+    await tester.tap(find.text(AppText.wishlist.toUpperCase()));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text(AppText.chooseProduct), findsNothing);
+    expect(find.byKey(const Key('cart-city-tip')), findsOneWidget);
+
+    await tester.pump(cartTipHold);
+    await tester.pump();
+    expect(find.byKey(const Key('cart-city-tip')), findsNothing);
+
+    await tester.tap(find.text(AppText.cart.toUpperCase()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byKey(const Key('cart-city-tip')), findsNothing);
+    expect(find.text(AppText.chooseProduct), findsOneWidget);
+    await tester.pump(cartTipHold);
+  });
 }
 
 bool _selected(WidgetTester tester, String label) {
@@ -413,6 +447,33 @@ class _Ids extends FavoriteController {
 
   @override
   Future<List<int>> build() async => ids;
+}
+
+class _Unchecked extends BasketController {
+  @override
+  Future<BasketView> build() async => const BasketView(
+    lines: [
+      BasketLine(
+        basketId: 1,
+        productId: 2,
+        name: 'топ',
+        picture: '',
+        price: 1000,
+        basePrice: 1000,
+        quantity: 1,
+        canBuy: true,
+        article: 'A',
+        size: 'M',
+        color: 'черный',
+        limit: null,
+        selected: false,
+      ),
+    ],
+    sum: 1000,
+  );
+
+  @override
+  Future<void> reload() async {}
 }
 
 class _EmptyBasket extends BasketController {

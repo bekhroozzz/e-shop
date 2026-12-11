@@ -1,7 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:idol/features/cart/basket.dart';
+import 'package:idol/features/cart/basket_controller.dart';
 
 void main() {
+  test('the add tip names a new line and one already there', () {
+    expect(cartAddedLabel(false), 'Товар добавлен в корзину');
+    expect(cartAddedLabel(true), 'Товар уже в корзине');
+  });
+
   test('reads the small basket used by the navbar', () {
     final basket = readSmallBasket({
       'count': 12,

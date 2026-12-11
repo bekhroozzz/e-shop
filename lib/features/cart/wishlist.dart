@@ -9,6 +9,8 @@ class WishItem {
     this.oldPrice,
     this.badges = const [],
     this.image,
+    this.flatImage,
+    this.color = '',
     this.sizes = const [],
   });
 
@@ -19,6 +21,10 @@ class WishItem {
   final int? oldPrice;
   final List<String> badges;
   final String? image;
+
+  /// Product-only photo. The added-to-cart sheet prefers this over [image].
+  final String? flatImage;
+  final String color;
   final List<WishSize> sizes;
 }
 
@@ -118,11 +124,20 @@ List<WishItem> readWishlist(Object? data) {
                 label['name'] as String,
         ],
         image: _image(product['images']),
+        flatImage:
+            _image(product['etchingsImages']) ?? _image(product['etchings']),
+        color: _colorName(product['color']),
         sizes: _sizes(product['sizes']),
       ),
     );
   }
   return result;
+}
+
+String _colorName(Object? value) {
+  if (value is! Map) return '';
+  final name = value['name'];
+  return name is String ? name : '';
 }
 
 /// Wishlist `/full` gives a list of urls, the catalog gives `{medium: [{src}]}`.

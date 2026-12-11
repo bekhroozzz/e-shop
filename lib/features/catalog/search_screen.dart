@@ -317,15 +317,24 @@ class _SearchCard extends ConsumerWidget {
         action: canAdd || inCart
             ? BasketAddButton(
                 inCart: inCart,
-                onPressed: () => addProductSizes(context, ref, [
-                  for (final size in item.sizes)
-                    SizeOption(
-                      id: size.id,
-                      name: size.name,
-                      available: size.available,
-                      note: size.availableText,
-                    ),
-                ]),
+                onPressed: () => addProductSizes(
+                  context,
+                  ref,
+                  [
+                    for (final size in item.sizes)
+                      SizeOption(
+                        id: size.id,
+                        name: size.name,
+                        available: size.available,
+                        note: size.availableText,
+                      ),
+                  ],
+                  line: AddedLine(
+                    image: flatCardImage(item),
+                    color: item.color.name,
+                    code: item.code,
+                  ),
+                ),
               )
             : null,
       ),

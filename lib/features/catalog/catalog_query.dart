@@ -199,6 +199,10 @@ bool catalogTagsFilterInPlace(List<CatalogTag> tags) =>
 int? catalogTotal(CatalogPageResponse page) =>
     page.catalogBody.pagination?['total'];
 
+/// First product-only photo, same order as a compact catalog card.
+String? flatCardImage(Product2 product) =>
+    catalogCardMedia(product, compact: true).urls.firstOrNull;
+
 String? productImage(Product2 product, {bool smallFirst = false}) {
   final images = product.images;
   final set = smallFirst

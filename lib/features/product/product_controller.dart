@@ -98,7 +98,21 @@ ProductDetails _withExtras(
     fit: nextFit,
     careSteps: details.careSteps,
     slides: details.slides,
+    flatImage: details.flatImage,
+    fitting: details.fitting,
   );
+}
+
+/// Card sheet. A failure leaves the header and no row.
+Future<ProductRail?> loadMayLike(Dio dio, String code) async {
+  try {
+    final response = await dio.get<Object>(
+      '/api/catalog/product/${Uri.encodeComponent(code)}/linked/may_like/',
+    );
+    return readMayLike(response.data);
+  } catch (_) {
+    return null;
+  }
 }
 
 Future<ProductFit?> _fit(Dio dio, String path) async {

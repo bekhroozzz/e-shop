@@ -178,37 +178,65 @@ class _AppTabBarState extends State<AppTabBar>
           child: SizedBox(
             width: AppSpacing.tabIcon,
             height: AppSpacing.tabIcon,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                SvgPicture.asset(
-                  _items[index].$2,
-                  colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-                ),
-                if (index == 2 && widget.cartCount > 0)
-                  Positioned(
-                    left: 5,
-                    right: 5,
-                    top: 9,
-                    bottom: 6,
-                    child: Center(
-                      child: Text(
-                        '${widget.cartCount}',
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontFamily: AppTextStyles.family,
-                          fontSize: 7,
-                          height: 8 / 7,
-                          fontVariations: const [FontVariation.weight(600)],
-                          color: color,
-                        ),
+            child: index == 2
+                ? CartMark(count: widget.cartCount, color: color)
+                : Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      SvgPicture.asset(
+                        _items[index].$2,
+                        colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
                       ),
-                    ),
+                    ],
                   ),
-              ],
-            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Bag from `tab_cart.svg` at its own 17×16 size, inside the 24px slot.
+/// The count sits in the bag, same as the bottom navbar.
+class CartMark extends StatelessWidget {
+  const CartMark({super.key, required this.count, required this.color});
+
+  final int count;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: AppSpacing.tabIcon,
+      height: AppSpacing.tabIcon,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          SvgPicture.asset(
+            'assets/icons/tab_cart.svg',
+            colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+          ),
+          if (count > 0)
+            Positioned(
+              left: 5,
+              right: 5,
+              top: 9,
+              bottom: 6,
+              child: Center(
+                child: Text(
+                  '$count',
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontFamily: AppTextStyles.family,
+                    fontSize: 7,
+                    height: 8 / 7,
+                    fontVariations: const [FontVariation.weight(600)],
+                    color: color,
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

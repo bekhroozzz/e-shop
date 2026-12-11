@@ -65,6 +65,12 @@ class AppText {
   static const product = 'Товар';
   static const reviews = 'Отзывы';
   static const addToCart = 'Добавить в корзину';
+  static const addedToCart = 'Добавлен в корзину';
+  static const addedInCart = 'Товар добавлен в корзину';
+  static const alreadyInCart = 'Товар уже в корзине';
+  static const chooseProduct = 'Выберите товар';
+  static const colorLabel = 'Цвет';
+  static const sizeLabel = 'Размер';
   static const goCart = 'Перейти в корзину';
   static const payAndDelivery = 'Оплата и доставка';
   static const productSizes = 'Размеры изделия';
@@ -284,6 +290,29 @@ class AppText {
   static const settings = 'Настройки';
   static const giftCard = 'Сертификат';
   static const fitting = 'Примерка';
+  static const tryOn = 'Примерить';
+  static const fittingUpload = 'Загрузить фото';
+  static const fittingContinue = 'Продолжить';
+  static const fittingRetry = 'Попробовать еще раз';
+  static const fittingFromGallery = 'Выбрать из галереи';
+  static const fittingFromCamera = 'Сделать фото';
+  static const fittingOther = 'Загрузите другое фото';
+  static const fittingLoading = 'Загружаем фото';
+  static const fittingLoadingHint = 'Ещё немного и можно будет примерить...';
+  static const fittingLead =
+      'Загрузите фото в полный рост и посмотрите, как вещь будет выглядеть на вас. Фото нигде не публикуется, результат видите только вы';
+  static const fittingMaking = 'Создаем образ';
+  static const fittingMakingHint =
+      'Окно можно закрыть, когда генерация будет завершена, мы пришлем вам уведомление';
+  static const fittingNotStored = 'Мы не сохраняем результат примерки';
+  static const fittingPhotoError =
+      'Недопустимый формат или размер фото. Можно загрузить jpg, webp, png, heif/heic, размер не более 10Мб';
+  static const fittingStartError = 'Не удалось запустить примерку';
+  static const fittingTimeout = 'Превышено время ожидания';
+  static const fittingFailed = 'Не удалось создать образ';
+  static const fittingResultError = 'Не удалось загрузить результат';
+  static const fittingReady = 'Ваш образ сгенерирован';
+  static const fittingSee = 'Смотреть';
   static const care = 'Уход за изделием';
   static const paymentAndDelivery = 'Оплата и доставка';
   static const exchange = 'Обмен и возврат';

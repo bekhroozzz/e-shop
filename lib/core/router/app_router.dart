@@ -9,6 +9,7 @@ import '../../web_pages.dart';
 import '../../webview_screen.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_tab_bar.dart';
+import '../widgets/app_tooltip.dart';
 import '../widgets/widget_catalog.dart';
 import '../../features/catalog/catalog_query.dart';
 import '../../features/catalog/catalog_screen.dart';
@@ -268,9 +269,12 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   Widget build(BuildContext context) {
     final count = ref.watch(basketCountProvider);
+    final hint = ref.watch(cartHintProvider);
     final hidden = ref.watch(chromeHiddenProvider);
     ref.watch(favoriteIdsProvider);
     final shell = widget.shell;
+    final safe = MediaQuery.paddingOf(context).bottom;
+    final tabBottom = safe > 0 ? safe : AppSpacing.tabBarBottom;
     return Scaffold(
       extendBody: true,
       body: Stack(
@@ -279,6 +283,22 @@ class _AppShellState extends ConsumerState<AppShell> {
             onNotification: _onScroll,
             child: shell,
           ),
+          if (hint != null && !hidden)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: tabBottom + AppSpacing.tabBarHeight + AppSpacing.s8,
+              child: IgnorePointer(
+                child: Center(
+                  child: AppTooltip(
+                    key: const Key('navbar-cart-tip'),
+                    message: hint,
+                    tail: TooltipTail.down,
+                    align: TooltipAlign.center,
+                  ),
+                ),
+              ),
+            ),
           Positioned(
             left: 0,
             right: 0,

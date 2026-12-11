@@ -3,7 +3,10 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'added_sheet.dart';
 import 'basket_controller.dart';
+
+export 'added_sheet.dart' show AddedLine, showAddedSheet, startMayLike;
 import 'size_sheet.dart';
 
 /// Plus, or a check when this product is already in the cart.
@@ -58,15 +61,26 @@ class BasketAddButton extends StatelessWidget {
   }
 }
 
-/// Same add as the catalog card: pick a size, then `POST /api/basket/add`.
+/// Same add as the catalog card: pick a size, then `POST /api/basket/add`,
+/// then the sheet. `linked/may_like/` runs in parallel with the add.
 Future<void> addProductSizes(
   BuildContext context,
   WidgetRef ref,
-  List<SizeOption> sizes,
-) async {
+  List<SizeOption> sizes, {
+  AddedLine line = const AddedLine(),
+}) async {
   final id = await showSizeSheet(context, sizes);
   if (!context.mounted || id == null) return;
+  final pending = startMayLike(ref, line.code);
   await ref.read(smallBasketProvider.notifier).add(id);
+  if (!context.mounted) return;
+  if (ref.read(smallBasketProvider).value?.notice != null) return;
+  final size = sizes.where((option) => option.id == id).firstOrNull;
+  await showAddedSheet(
+    context,
+    line.copyWith(size: size?.name ?? ''),
+    pending: pending,
+  );
 }
 
 class _ContrastMarkPainter extends CustomPainter {

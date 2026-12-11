@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -15,6 +17,7 @@ import '../../core/widgets/app_image.dart';
 import '../../core/widgets/app_loader.dart';
 import '../../core/widgets/app_refresh.dart';
 import '../../core/widgets/app_tab_bar.dart';
+import '../../core/widgets/app_tooltip.dart';
 import '../../core/widgets/product_card.dart';
 import '../../web_pages.dart';
 import '../catalog/catalog_controller.dart';
@@ -48,6 +51,12 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   var _onScreen = false;
   var _cartLive = false;
   var _wishLive = false;
+  var _city = false;
+  var _choose = false;
+  var _cityGen = 0;
+  var _chooseGen = 0;
+  Timer? _cityTimer;
+  Timer? _chooseTimer;
 
   @override
   void didChangeDependencies() {
@@ -57,12 +66,20 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         ModalRoute.isCurrentOf(context) != false;
     if (_onScreen && !onScreen) _openRouteTab();
     if (onScreen == _onScreen) return;
+    final opened = onScreen && !_onScreen;
     setState(() => _onScreen = onScreen);
+    if (!onScreen) {
+      _stopCity();
+    } else if (opened) {
+      _armCity();
+    }
     _onTabs();
   }
 
   @override
   void dispose() {
+    _cityTimer?.cancel();
+    _chooseTimer?.cancel();
     _promo.dispose();
     _pages.dispose();
     super.dispose();
@@ -90,6 +107,11 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     final live = _onScreen && !_wishlist;
     if (live == _cartLive) return;
     _cartLive = live;
+    if (live) {
+      _armChoose();
+    } else {
+      _stopChoose();
+    }
     if (!live || !ref.read(basketProvider.exists)) return;
     final current = ref.read(basketProvider);
     if (!current.hasValue) return;
@@ -114,6 +136,51 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     });
   }
 
+  /// The pin is on the header both tabs share, so a tab change does not repeat it.
+  void _armCity() {
+    final gen = ++_cityGen;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || gen != _cityGen || !_onScreen) return;
+      _cityTimer?.cancel();
+      setState(() => _city = true);
+      _cityTimer = Timer(cartTipHold, () {
+        if (!mounted || gen != _cityGen) return;
+        setState(() => _city = false);
+      });
+    });
+  }
+
+  void _stopCity() {
+    _cityGen++;
+    _cityTimer?.cancel();
+    if (!_city) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _city) setState(() => _city = false);
+    });
+  }
+
+  void _armChoose() {
+    final gen = ++_chooseGen;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || gen != _chooseGen || !_cartLive) return;
+      _chooseTimer?.cancel();
+      setState(() => _choose = true);
+      _chooseTimer = Timer(cartTipHold, () {
+        if (!mounted || gen != _chooseGen) return;
+        setState(() => _choose = false);
+      });
+    });
+  }
+
+  void _stopChoose() {
+    _chooseGen++;
+    _chooseTimer?.cancel();
+    if (!_choose) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _choose) setState(() => _choose = false);
+    });
+  }
+
   void _openRouteTab() {
     final page = widget.wishlist ? 1 : 0;
     final here = _pages.hasClients ? _pages.page : page.toDouble();
@@ -132,53 +199,83 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     });
     final hidden = ref.watch(chromeHiddenProvider);
     final bottom = _navInset(context, hidden);
-    return ColoredBox(
-      color: AppColors.backgroundBase,
-      child: Column(
-        children: [
-          _Bar(collapsed: hidden, onLocation: () => showCities(context)),
-          ClipRect(
-            child: AnimatedAlign(
-              alignment: Alignment.topCenter,
-              heightFactor: hidden ? 0 : 1,
-              duration: _chrome,
-              curve: Curves.easeOut,
-              child: IgnorePointer(
-                ignoring: hidden,
-                child: _Tabs(
-                  wishlist: _wishlist,
-                  onCart: () => _show(false),
-                  onWishlist: () => _show(true),
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: PageView(
-              controller: _pages,
-              onPageChanged: (index) {
-                final wishlist = index == 1;
-                if (_wishlist != wishlist) setState(() => _wishlist = wishlist);
-                _onTabs();
-              },
+    final city = ref.watch(cityProvider.select((item) => item.name));
+    return NotificationListener<UserScrollNotification>(
+      onNotification: (notification) {
+        if (_city) _stopCity();
+        if (_choose) _stopChoose();
+        return false;
+      },
+      child: ColoredBox(
+        color: AppColors.backgroundBase,
+        child: Stack(
+          children: [
+            Column(
               children: [
-                _Basket(
-                  live: _onScreen && !_wishlist,
-                  bottom: bottom,
-                  promo: _promo,
-                  promoOpen: _promoOpen,
-                  onPromo: () => setState(() => _promoOpen = true),
-                  onApply: () {
-                    ref
-                        .read(basketProvider.notifier)
-                        .applyPromo(_promo.text.trim());
-                  },
+                _Bar(collapsed: hidden, onLocation: () => showCities(context)),
+                ClipRect(
+                  child: AnimatedAlign(
+                    alignment: Alignment.topCenter,
+                    heightFactor: hidden ? 0 : 1,
+                    duration: _chrome,
+                    curve: Curves.easeOut,
+                    child: IgnorePointer(
+                      ignoring: hidden,
+                      child: _Tabs(
+                        wishlist: _wishlist,
+                        onCart: () => _show(false),
+                        onWishlist: () => _show(true),
+                      ),
+                    ),
+                  ),
                 ),
-                _Wishlist(bottom: bottom),
+                Expanded(
+                  child: PageView(
+                    controller: _pages,
+                    onPageChanged: (index) {
+                      final wishlist = index == 1;
+                      if (_wishlist != wishlist) {
+                        setState(() => _wishlist = wishlist);
+                      }
+                      _onTabs();
+                    },
+                    children: [
+                      _Basket(
+                        live: _onScreen && !_wishlist,
+                        tips: _choose,
+                        bottom: bottom,
+                        promo: _promo,
+                        promoOpen: _promoOpen,
+                        onPromo: () => setState(() => _promoOpen = true),
+                        onApply: () {
+                          ref
+                              .read(basketProvider.notifier)
+                              .applyPromo(_promo.text.trim());
+                        },
+                      ),
+                      _Wishlist(bottom: bottom),
+                    ],
+                  ),
+                ),
               ],
             ),
-          ),
-        ],
+            if (_city && city.isNotEmpty)
+              Positioned(
+                // Pin center is 42px in. The tail center is 20px into the bubble.
+                top:
+                    MediaQuery.paddingOf(context).top + AppSpacing.navBarHeight,
+                left: 22,
+                child: IgnorePointer(
+                  child: AppTooltip(
+                    key: const Key('cart-city-tip'),
+                    message: city,
+                    tail: TooltipTail.up,
+                    align: TooltipAlign.start,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -195,6 +292,7 @@ double _navInset(BuildContext context, bool hidden) {
 class _Basket extends ConsumerWidget {
   const _Basket({
     required this.live,
+    required this.tips,
     required this.bottom,
     required this.promo,
     required this.promoOpen,
@@ -203,6 +301,7 @@ class _Basket extends ConsumerWidget {
   });
 
   final bool live;
+  final bool tips;
   final double bottom;
   final TextEditingController promo;
   final bool promoOpen;
@@ -236,6 +335,13 @@ class _Basket extends ConsumerWidget {
             if (line.selected) line,
         ].length;
         final available = view.available;
+        BasketLine? unchecked;
+        for (final line in available) {
+          if (!line.selected) {
+            unchecked = line;
+            break;
+          }
+        }
         final canCheckout = available.any((line) => line.selected);
         final syncing = ref.watch(basketSyncingProvider);
         return Column(
@@ -267,7 +373,20 @@ class _Basket extends ConsumerWidget {
                           ? null
                           : () => _moveSelected(ref, view),
                     ),
-                    for (var i = 0; i < available.length; i++)
+                    for (var i = 0; i < available.length; i++) ...[
+                      if (tips && unchecked?.basketId == available[i].basketId)
+                        const Padding(
+                          padding: EdgeInsets.only(left: 8),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: AppTooltip(
+                              key: Key('cart-choose-tip'),
+                              message: AppText.chooseProduct,
+                              tail: TooltipTail.down,
+                              align: TooltipAlign.start,
+                            ),
+                          ),
+                        ),
                       Padding(
                         padding: EdgeInsets.only(
                           bottom: i == available.length - 1
@@ -276,6 +395,7 @@ class _Basket extends ConsumerWidget {
                         ),
                         child: _Line(line: available[i]),
                       ),
+                    ],
                     if (view.unavailable.isNotEmpty) ...[
                       const Divider(
                         height: 1,
@@ -1143,15 +1263,24 @@ class _Novelty extends ConsumerWidget {
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
     final item = card.linkedProducts.first;
-    await addProductSizes(context, ref, [
-      for (final size in item.sizes)
-        SizeOption(
-          id: size.id,
-          name: size.name,
-          available: size.available,
-          note: size.availableText,
-        ),
-    ]);
+    await addProductSizes(
+      context,
+      ref,
+      [
+        for (final size in item.sizes)
+          SizeOption(
+            id: size.id,
+            name: size.name,
+            available: size.available,
+            note: size.availableText,
+          ),
+      ],
+      line: AddedLine(
+        image: flatCardImage(item),
+        color: item.color.name,
+        code: item.code,
+      ),
+    );
   }
 }
 
