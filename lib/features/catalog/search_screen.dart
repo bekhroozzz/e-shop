@@ -18,6 +18,7 @@ import '../cart/basket.dart';
 import '../cart/basket_controller.dart';
 import '../cart/basket_mark.dart';
 import '../cart/size_sheet.dart';
+import '../cart/wish_heart.dart';
 import 'catalog_controller.dart';
 import 'catalog_query.dart';
 
@@ -302,6 +303,7 @@ class _SearchCard extends ConsumerWidget {
       for (final size in item.sizes) size.id,
     ]);
     final canAdd = item.sizes.any((size) => size.available);
+    final url = productImage(item);
     return GestureDetector(
       onTap: item.code == null
           ? null
@@ -313,7 +315,13 @@ class _SearchCard extends ConsumerWidget {
             ? null
             : formatRubles(item.oldPrice!),
         badges: [for (final label in item.labels) label.name],
-        image: AppImage(productImage(item)),
+        imageUrl: url,
+        heart: WishHeart(
+          productId: item.id,
+          imageUrl: url,
+          frameAspect: ProductCard.photoAspect,
+        ),
+        image: AppImage(url),
         action: canAdd || inCart
             ? BasketAddButton(
                 inCart: inCart,

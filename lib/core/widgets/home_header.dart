@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../web_pages.dart';
 import '../theme/app_theme.dart';
+import 'photo_ink.dart';
 
 class HomeHeader extends StatelessWidget {
   const HomeHeader({
@@ -11,12 +12,16 @@ class HomeHeader extends StatelessWidget {
     required this.onWomen,
     required this.onMen,
     required this.onLookbooks,
+    this.ink = AppColors.textInversion,
   });
 
   final VoidCallback onLocation;
   final VoidCallback onWomen;
   final VoidCallback onMen;
   final VoidCallback onLookbooks;
+
+  /// Black on a light hero, white on a dark one.
+  final Color ink;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +35,10 @@ class HomeHeader extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: _Hit(
                 onPressed: onLocation,
-                child: SvgPicture.asset('assets/icons/pin.svg'),
+                child: SvgPicture.asset(
+                  'assets/icons/pin.svg',
+                  colorFilter: photoInkFilter(ink),
+                ),
               ),
             ),
           ),
@@ -38,11 +46,15 @@ class HomeHeader extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            _MenuLink(label: AppText.women, onPressed: onWomen),
+            _MenuLink(label: AppText.women, onPressed: onWomen, ink: ink),
             const SizedBox(width: AppSpacing.menuGap),
-            _MenuLink(label: AppText.men, onPressed: onMen),
+            _MenuLink(label: AppText.men, onPressed: onMen, ink: ink),
             const SizedBox(width: AppSpacing.menuGap),
-            _MenuLink(label: AppText.lookbooks, onPressed: onLookbooks),
+            _MenuLink(
+              label: AppText.lookbooks,
+              onPressed: onLookbooks,
+              ink: ink,
+            ),
           ],
         ),
       ],
@@ -76,10 +88,15 @@ class _Hit extends StatelessWidget {
 }
 
 class _MenuLink extends StatelessWidget {
-  const _MenuLink({required this.label, required this.onPressed});
+  const _MenuLink({
+    required this.label,
+    required this.onPressed,
+    required this.ink,
+  });
 
   final String label;
   final VoidCallback onPressed;
+  final Color ink;
 
   @override
   Widget build(BuildContext context) {
@@ -89,11 +106,11 @@ class _MenuLink extends StatelessWidget {
         minimumSize: const Size(44, 44),
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s8),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        foregroundColor: AppColors.textInversion,
+        foregroundColor: ink,
       ),
       child: Text(
         label.toUpperCase(),
-        style: AppTextStyles.textS.copyWith(color: AppColors.textInversion),
+        style: AppTextStyles.textS.copyWith(color: ink),
       ),
     );
   }

@@ -9,18 +9,19 @@ import '../../core/api/api_error.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_back_bar.dart';
-import '../../core/widgets/app_badge.dart';
 import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_image.dart';
 import '../../core/widgets/app_loader.dart';
 import '../../core/widgets/app_refresh.dart';
 import '../../core/widgets/app_tab_bar.dart';
 import '../../core/widgets/app_tooltip.dart';
+import '../../core/widgets/photo_ink.dart';
 import '../../web_pages.dart';
 import '../cart/basket.dart';
 import '../cart/basket_controller.dart';
 import '../cart/basket_mark.dart';
 import '../cart/wishlist_controller.dart';
+import '../cart/wish_heart.dart';
 import '../cart/size_sheet.dart';
 import 'fitting.dart';
 import 'fitting_sheet.dart';
@@ -106,11 +107,16 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
   var _added = false;
   var _pastPhoto = false;
   var _photoEdge = double.infinity;
+  var _slide = 0;
 
   @override
   Widget build(BuildContext context) {
     final details = widget.page.details;
     final hint = ref.watch(cartHintProvider);
+    final slides = details.slides;
+    final index = slides.isEmpty ? 0 : _slide.clamp(0, slides.length - 1);
+    final current = slides.isEmpty ? null : slides[index];
+    final photoUrl = current == null || current.video ? null : current.url;
     final bar = MediaQuery.paddingOf(context).top + AppSpacing.navBarHeight;
     // Photo has left the bar once its bottom reaches the bar's bottom.
     _photoEdge = MediaQuery.sizeOf(context).width / _galleryAspect - bar;
@@ -141,12 +147,15 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
                       physics: appRefreshPhysics,
                       children: [
                         _Gallery(
-                          slides: details.slides,
+                          slides: slides,
+                          index: index,
+                          onIndex: (value) {
+                            if (_slide != value) setState(() => _slide = value);
+                          },
                           lookTitle: _lookTitle(),
                           onLook: _scrollToLook,
-                          tryOn: details.fitting
-                              ? TryOnLink(code: widget.code, onPressed: _tryOn)
-                              : null,
+                          fittingCode: details.fitting ? widget.code : null,
+                          onTryOn: _tryOn,
                         ),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(
@@ -178,6 +187,7 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
                   right: 0,
                   child: _ProductHeader(
                     solid: _pastPhoto,
+                    photoUrl: _pastPhoto ? null : photoUrl,
                     count: ref.watch(basketCountProvider),
                     showCart: _pastPhoto || hint != null,
                     onBack: () => context.pop(),
@@ -366,6 +376,7 @@ const _galleryAspect = 402 / 684;
 class _ProductHeader extends StatelessWidget {
   const _ProductHeader({
     required this.solid,
+    required this.photoUrl,
     required this.count,
     required this.showCart,
     required this.onBack,
@@ -373,6 +384,7 @@ class _ProductHeader extends StatelessWidget {
   });
 
   final bool solid;
+  final String? photoUrl;
   final int count;
   final bool showCart;
   final VoidCallback onBack;
@@ -380,7 +392,45 @@ class _ProductHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const ink = ColorFilter.mode(AppColors.textPrimary, BlendMode.srcIn);
+    const logoInk = ColorFilter.mode(AppColors.textPrimary, BlendMode.srcIn);
+    Widget back(Color color) => Semantics(
+      button: true,
+      label: AppText.back,
+      child: _IconHit(
+        onPressed: onBack,
+        child: SvgPicture.asset(
+          'assets/icons/product_back.svg',
+          width: 24,
+          height: 24,
+          colorFilter: photoInkFilter(color),
+        ),
+      ),
+    );
+    Widget cartIcon(Color color) => Semantics(
+      button: true,
+      label: AppText.cart,
+      child: _IconHit(
+        onPressed: onCart,
+        child: CartMark(count: count, color: color),
+      ),
+    );
+    Widget toned({
+      required PhotoSpot spot,
+      required Widget Function(Color color) child,
+    }) {
+      final url = photoUrl;
+      if (solid || url == null || url.isEmpty) {
+        return child(AppColors.textPrimary);
+      }
+      return PhotoInk(
+        urls: [url],
+        spot: spot,
+        frameAspect: _galleryAspect,
+        fallback: AppColors.textPrimary,
+        builder: (context, color) => child(color),
+      );
+    }
+
     final bar = SafeArea(
       bottom: false,
       child: SizedBox(
@@ -392,39 +442,18 @@ class _ProductHeader extends StatelessWidget {
             children: [
               Align(
                 alignment: Alignment.centerLeft,
-                child: Semantics(
-                  button: true,
-                  label: AppText.back,
-                  child: _IconHit(
-                    onPressed: onBack,
-                    child: SvgPicture.asset(
-                      'assets/icons/product_back.svg',
-                      width: 24,
-                      height: 24,
-                    ),
-                  ),
-                ),
+                child: toned(spot: PhotoSpot.topLeft, child: back),
               ),
               if (solid)
                 SvgPicture.asset(
                   'assets/icons/logo.svg',
                   key: const Key('product-header-logo'),
-                  colorFilter: ink,
+                  colorFilter: logoInk,
                 ),
               if (showCart)
                 Align(
                   alignment: Alignment.centerRight,
-                  child: Semantics(
-                    button: true,
-                    label: AppText.cart,
-                    child: _IconHit(
-                      onPressed: onCart,
-                      child: CartMark(
-                        count: count,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
+                  child: toned(spot: PhotoSpot.topRight, child: cartIcon),
                 ),
             ],
           ),
@@ -443,18 +472,34 @@ class _ProductHeader extends StatelessWidget {
 class _Gallery extends StatelessWidget {
   const _Gallery({
     required this.slides,
+    required this.index,
+    required this.onIndex,
     required this.lookTitle,
     required this.onLook,
-    this.tryOn,
+    required this.onTryOn,
+    this.fittingCode,
   });
 
   final List<ProductSlide> slides;
+  final int index;
+  final ValueChanged<int> onIndex;
   final String? lookTitle;
   final VoidCallback onLook;
-  final Widget? tryOn;
+  final String? fittingCode;
+  final VoidCallback onTryOn;
 
   @override
   Widget build(BuildContext context) {
+    final current = slides.isEmpty
+        ? null
+        : slides[index.clamp(0, slides.length - 1)];
+    final url = current == null || current.video ? null : current.url;
+    final urls = [?url];
+    final code = fittingCode;
+    warmPhotoTones(
+      [for (final slide in slides) if (!slide.video) slide.url],
+      frameAspect: _galleryAspect,
+    );
     return AspectRatio(
       aspectRatio: _galleryAspect,
       child: ColoredBox(
@@ -465,6 +510,7 @@ class _Gallery extends StatelessWidget {
               const SizedBox.expand()
             else
               PageView(
+                onPageChanged: onIndex,
                 children: [
                   for (final slide in slides)
                     if (slide.video)
@@ -477,33 +523,46 @@ class _Gallery extends StatelessWidget {
                       ),
                 ],
               ),
-            if (tryOn != null)
+            if (code != null)
               Positioned(
                 left: AppSpacing.s20,
                 bottom: AppSpacing.s16,
-                child: tryOn!,
+                child: PhotoInk(
+                  urls: urls,
+                  spot: PhotoSpot.bottomLeft,
+                  frameAspect: _galleryAspect,
+                  fallback: AppColors.textInversion,
+                  builder: (context, ink) =>
+                      TryOnLink(code: code, onPressed: onTryOn, color: ink),
+                ),
               ),
             if (lookTitle != null)
               Positioned(
                 right: AppSpacing.s20,
                 bottom: AppSpacing.s16,
-                child: TextButton(
-                  onPressed: onLook,
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(44, 44),
-                    foregroundColor: AppColors.textInversion,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.s4,
+                child: PhotoInk(
+                  urls: urls,
+                  spot: PhotoSpot.bottomRight,
+                  frameAspect: _galleryAspect,
+                  fallback: AppColors.textInversion,
+                  builder: (context, ink) => TextButton(
+                    onPressed: onLook,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(44, 44),
+                      foregroundColor: ink,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.s4,
+                      ),
                     ),
-                  ),
-                  child: Text(
-                    lookTitle!.toUpperCase(),
-                    style: AppTextStyles.caption.copyWith(
-                      color: AppColors.textInversion,
-                      fontVariations: const [FontVariation.weight(500)],
-                      decoration: TextDecoration.underline,
-                      decorationColor: AppColors.textInversion,
+                    child: Text(
+                      lookTitle!.toUpperCase(),
+                      style: AppTextStyles.caption.copyWith(
+                        color: ink,
+                        fontVariations: const [FontVariation.weight(500)],
+                        decoration: TextDecoration.underline,
+                        decorationColor: ink,
+                      ),
                     ),
                   ),
                 ),
@@ -681,11 +740,20 @@ class _RailCard extends ConsumerWidget {
                       Positioned(
                         left: AppSpacing.s12,
                         top: AppSpacing.s12,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            for (final badge in item.badges) AppBadge(badge),
-                          ],
+                        child: PhotoLabels(
+                          labels: item.badges,
+                          url: item.image,
+                          frameAspect: _railPhoto,
+                        ),
+                      ),
+                    if (item.productId case final id?)
+                      Positioned(
+                        top: AppSpacing.s8,
+                        right: AppSpacing.s8,
+                        child: WishHeart(
+                          productId: id,
+                          imageUrl: item.image,
+                          frameAspect: _railPhoto,
                         ),
                       ),
                   ],

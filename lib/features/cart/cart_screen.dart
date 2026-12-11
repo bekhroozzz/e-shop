@@ -29,6 +29,7 @@ import 'basket_mark.dart';
 import 'size_sheet.dart';
 import 'wishlist.dart';
 import 'wishlist_controller.dart';
+import 'wish_heart.dart';
 
 part 'wishlist_tab.dart';
 

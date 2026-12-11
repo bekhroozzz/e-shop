@@ -14,6 +14,7 @@ import '../product/product_page.dart';
 import 'basket.dart';
 import 'basket_controller.dart';
 import 'size_sheet.dart';
+import 'wish_heart.dart';
 
 /// What was just added, plus where its recommendation row comes from.
 class AddedLine {
@@ -360,6 +361,16 @@ class _Card extends ConsumerWidget {
                 fit: StackFit.expand,
                 children: [
                   AppImage(photo, placeholder: const SizedBox.shrink()),
+                  if (item.productId case final id?)
+                    Positioned(
+                      top: AppSpacing.s8,
+                      right: AppSpacing.s8,
+                      child: WishHeart(
+                        productId: id,
+                        imageUrl: photo,
+                        frameAspect: 165 / 216,
+                      ),
+                    ),
                   if (canAdd || inCart)
                     Positioned(
                       right: 0,

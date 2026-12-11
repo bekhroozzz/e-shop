@@ -86,6 +86,12 @@ class _WishCard extends ConsumerWidget {
             ? null
             : formatRubles(item.oldPrice!),
         badges: item.badges,
+        imageUrl: item.image,
+        heart: WishHeart(
+          productId: item.id,
+          imageUrl: item.image,
+          frameAspect: ProductCard.photoAspect,
+        ),
         image: item.image == null ? null : AppImage(item.image),
         action: canAdd || inCart
             ? BasketAddButton(

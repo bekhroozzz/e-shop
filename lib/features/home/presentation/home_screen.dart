@@ -26,12 +26,14 @@ import '../../../core/widgets/app_image.dart';
 import '../../../core/widgets/app_loader.dart';
 import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/home_header.dart';
+import '../../../core/widgets/photo_ink.dart';
 import '../../../core/widgets/product_card.dart';
 import '../../../web_pages.dart';
 import '../../cart/basket.dart';
 import '../../cart/basket_controller.dart';
 import '../../cart/basket_mark.dart';
 import '../../cart/size_sheet.dart';
+import '../../cart/wish_heart.dart';
 import '../../catalog/catalog_query.dart'
     show catalogSection, flatCardImage, productImage;
 import '../../city/city_picker.dart';
@@ -186,6 +188,7 @@ class _HomePagerState extends ConsumerState<_HomePager>
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final moving = _leaving != null;
+    final tone = _slideTone(_current);
     return ColoredBox(
       color: AppColors.backgroundBase,
       child: Stack(
@@ -206,7 +209,7 @@ class _HomePagerState extends ConsumerState<_HomePager>
               ],
             ),
           ),
-          const _HomeLogo(),
+          _HomeLogo(tone: tone),
         ],
       ),
     );
@@ -256,10 +259,27 @@ class _HomePagerState extends ConsumerState<_HomePager>
 
 /// Stays on screen while the page scrolls. The pin and menu stay in the list.
 class _HomeLogo extends StatelessWidget {
-  const _HomeLogo();
+  const _HomeLogo({this.tone});
+
+  final _ToneTarget? tone;
 
   @override
   Widget build(BuildContext context) {
+    Widget logo(Color ink) => SvgPicture.asset(
+      'assets/icons/logo.svg',
+      key: const ValueKey('home-logo'),
+      colorFilter: photoInkFilter(ink),
+    );
+    final tone = this.tone;
+    final mark = tone == null
+        ? logo(AppColors.textInversion)
+        : PhotoInk(
+            urls: tone.urls,
+            spot: PhotoSpot.top,
+            frameAspect: tone.aspect,
+            fallback: AppColors.textInversion,
+            builder: (context, ink) => logo(ink),
+          );
     return SafeArea(
       bottom: false,
       child: Align(
@@ -267,12 +287,7 @@ class _HomeLogo extends StatelessWidget {
         child: SizedBox(
           height: AppSpacing.navBarHeight,
           width: 120,
-          child: Center(
-            child: SvgPicture.asset(
-              'assets/icons/logo.svg',
-              key: ValueKey('home-logo'),
-            ),
-          ),
+          child: Center(child: mark),
         ),
       ),
     );
@@ -364,6 +379,14 @@ class _Block extends StatelessWidget {
       final CategoriesBlockView block => _Categories(block: block),
     };
     if (!hero) return child;
+    final tone = _blockTone(block);
+    HomeHeader header(Color ink) => HomeHeader(
+      ink: ink,
+      onLocation: () => showCities(context),
+      onWomen: () => context.go('/catalog'),
+      onMen: () => context.go('/catalog'),
+      onLookbooks: () => context.go('/catalog'),
+    );
     return _HeroSwipe(
       onPrevious: onPrevious,
       onNext: onNext,
@@ -378,16 +401,20 @@ class _Block extends StatelessWidget {
               onPrevious: onPrevious,
               onNext: onNext,
               painted: block is! BigMediaBlock,
+              tone: tone,
             ),
           ),
           SafeArea(
             bottom: false,
-            child: HomeHeader(
-              onLocation: () => showCities(context),
-              onWomen: () => context.go('/catalog'),
-              onMen: () => context.go('/catalog'),
-              onLookbooks: () => context.go('/catalog'),
-            ),
+            child: tone == null
+                ? header(AppColors.textInversion)
+                : PhotoInk(
+                    urls: tone.urls,
+                    spot: PhotoSpot.top,
+                    frameAspect: tone.aspect,
+                    fallback: AppColors.textInversion,
+                    builder: (context, ink) => header(ink),
+                  ),
           ),
         ],
       ),
@@ -481,12 +508,14 @@ class _SlideArrows extends StatelessWidget {
     required this.onPrevious,
     required this.onNext,
     required this.painted,
+    this.tone,
   });
 
   final String previous;
   final String next;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
+  final _ToneTarget? tone;
 
   /// Big-media creatives already print the chevrons. Those stay tappable.
   /// Split heroes do not, so the controls are drawn.
@@ -507,6 +536,7 @@ class _SlideArrows extends StatelessWidget {
             left: true,
             painted: painted,
             onTap: onPrevious,
+            tone: tone,
           ),
         ),
         Positioned(
@@ -518,6 +548,7 @@ class _SlideArrows extends StatelessWidget {
             left: false,
             painted: painted,
             onTap: onNext,
+            tone: tone,
           ),
         ),
       ],
@@ -532,20 +563,55 @@ class _Arrow extends StatelessWidget {
     required this.left,
     required this.painted,
     required this.onTap,
+    this.tone,
   });
 
   final String label;
   final bool left;
   final bool painted;
   final VoidCallback onTap;
+  final _ToneTarget? tone;
 
   @override
   Widget build(BuildContext context) {
-    final mark = SvgPicture.asset(
-      'assets/icons/profile_chevron.svg',
-      width: AppSpacing.s24,
-      height: AppSpacing.s24,
-    );
+    final tone = this.tone;
+    Widget column(Color ink) {
+      final mark = SvgPicture.asset(
+        'assets/icons/profile_chevron.svg',
+        width: AppSpacing.s24,
+        height: AppSpacing.s24,
+        colorFilter: photoInkFilter(ink),
+      );
+      return Column(
+        children: [
+          left ? Transform.flip(flipX: true, child: mark) : mark,
+          const SizedBox(height: AppSpacing.s12),
+          RotatedBox(
+            quarterTurns: 3,
+            child: Text(
+              label.toUpperCase(),
+              maxLines: 1,
+              style: AppTextStyles.slideLabel.copyWith(color: ink),
+            ),
+          ),
+        ],
+      );
+    }
+
+    final Widget body;
+    if (!painted) {
+      body = const SizedBox(width: 44, height: 160);
+    } else if (tone == null || tone.urls.isEmpty) {
+      body = column(AppColors.textInversion);
+    } else {
+      body = PhotoInk(
+        urls: [left ? tone.urls.first : tone.urls.last],
+        spot: _arrowSpot(tone, left: left),
+        frameAspect: tone.aspect,
+        fallback: AppColors.textInversion,
+        builder: (context, ink) => column(ink),
+      );
+    }
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -554,30 +620,62 @@ class _Arrow extends StatelessWidget {
           horizontal: AppSpacing.homeArrowInset,
           vertical: AppSpacing.homeArrowInset,
         ),
-        child: painted
-            ? Column(
-                children: [
-                  left ? Transform.flip(flipX: true, child: mark) : mark,
-                  const SizedBox(height: AppSpacing.s12),
-                  RotatedBox(
-                    quarterTurns: 3,
-                    child: Text(
-                      label.toUpperCase(),
-                      maxLines: 1,
-                      style: AppTextStyles.slideLabel.copyWith(
-                        color: AppColors.textInversion,
-                        shadows: const [
-                          Shadow(color: AppColors.textPrimary, blurRadius: 4),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              )
-            : const SizedBox(width: 44, height: 160),
+        child: body,
       ),
     );
   }
+}
+
+class _ToneTarget {
+  const _ToneTarget({
+    required this.urls,
+    required this.aspect,
+    this.vertical = false,
+    this.panes = 1,
+  });
+
+  final List<String> urls;
+  final double aspect;
+  final bool vertical;
+  final int panes;
+}
+
+_ToneTarget? _slideTone(MainPageSlide slide) {
+  final block = slide.blocks?.firstOrNull;
+  if (block == null) return null;
+  return _blockTone(block);
+}
+
+_ToneTarget? _blockTone(MainPageSlideBlocksItem block) {
+  final hero = AppSpacing.homeFrame / AppSpacing.homeHero;
+  return switch (block) {
+    BigMediaBlock b => _oneTone(_pairUrl(b.media), hero),
+    TwoPhotosBlockView b => _splitTone(b, hero),
+    _ => null,
+  };
+}
+
+/// shortcut: side-by-side photos share one header ink, averaged across both.
+_ToneTarget? _splitTone(TwoPhotosBlockView block, double hero) {
+  final urls = [for (final photo in block.photos) ?_linkedUrl(photo)];
+  if (urls.isEmpty) return null;
+  final vertical = block.orientation.toJson() == 'vertical';
+  return _ToneTarget(
+    urls: vertical ? [urls.first] : urls,
+    aspect: vertical ? hero * urls.length : hero / urls.length,
+    vertical: vertical,
+    panes: urls.length,
+  );
+}
+
+_ToneTarget? _oneTone(String? url, double aspect) =>
+    url == null ? null : _ToneTarget(urls: [url], aspect: aspect);
+
+PhotoSpot _arrowSpot(_ToneTarget tone, {required bool left}) {
+  if (tone.vertical && tone.panes == 2) {
+    return PhotoSpot(left ? 0 : 0.72, 0.68, 0.28, 0.28);
+  }
+  return left ? PhotoSpot.midLeft : PhotoSpot.midRight;
 }
 
 class _BigMedia extends StatelessWidget {
@@ -799,6 +897,7 @@ class _CollectionCard extends ConsumerWidget {
       for (final size in product.sizes) size.id,
     ]);
     final canAdd = product.sizes.any((size) => size.available);
+    final url = productImage(product, smallFirst: true);
     return GestureDetector(
       onTap: product.code == null
           ? null
@@ -810,7 +909,13 @@ class _CollectionCard extends ConsumerWidget {
             ? null
             : formatRubles(product.oldPrice!),
         badges: [for (final label in product.labels) label.name],
-        image: _FramedImage(url: productImage(product, smallFirst: true)),
+        imageUrl: url,
+        heart: WishHeart(
+          productId: product.id,
+          imageUrl: url,
+          frameAspect: ProductCard.photoAspect,
+        ),
+        image: _FramedImage(url: url),
         action: canAdd || inCart
             ? BasketAddButton(
                 inCart: inCart,

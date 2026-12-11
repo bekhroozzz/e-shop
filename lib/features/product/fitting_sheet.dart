@@ -426,10 +426,16 @@ Future<void> _choosePhoto(BuildContext context, WidgetRef ref) async {
 
 /// White link over the gallery. Hidden once the limit check says no.
 class TryOnLink extends ConsumerStatefulWidget {
-  const TryOnLink({super.key, required this.code, required this.onPressed});
+  const TryOnLink({
+    super.key,
+    required this.code,
+    required this.onPressed,
+    this.color = AppColors.textInversion,
+  });
 
   final String code;
   final VoidCallback onPressed;
+  final Color color;
 
   @override
   ConsumerState<TryOnLink> createState() => _TryOnLinkState();
@@ -472,7 +478,7 @@ class _TryOnLinkState extends ConsumerState<TryOnLink> {
     return TextButton(
       onPressed: widget.onPressed,
       style: TextButton.styleFrom(
-        foregroundColor: AppColors.textInversion,
+        foregroundColor: widget.color,
         minimumSize: const Size(44, 44),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
@@ -480,10 +486,10 @@ class _TryOnLinkState extends ConsumerState<TryOnLink> {
       child: Text(
         AppText.tryOn.toUpperCase(),
         style: AppTextStyles.caption.copyWith(
-          color: AppColors.textInversion,
+          color: widget.color,
           fontVariations: const [FontVariation.weight(500)],
           decoration: TextDecoration.underline,
-          decorationColor: AppColors.textInversion,
+          decorationColor: widget.color,
         ),
       ),
     );

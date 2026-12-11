@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
-import 'app_badge.dart';
+import 'photo_ink.dart';
 
 /// App product card from UIKIT. Image ratio is the 194×260 frame.
 class ProductCard extends StatelessWidget {
@@ -13,8 +13,12 @@ class ProductCard extends StatelessWidget {
     this.badges = const [],
     this.caption,
     this.image,
+    this.imageUrl,
+    this.heart,
     this.action,
   });
+
+  static const photoAspect = 194 / 260;
 
   final String name;
   final String price;
@@ -22,6 +26,12 @@ class ProductCard extends StatelessWidget {
   final List<String> badges;
   final String? caption;
   final Widget? image;
+
+  /// Photo behind the badges, sampled for black or white ink.
+  final String? imageUrl;
+
+  /// Wishlist control, placed 8px from the photo's top-right.
+  final Widget? heart;
 
   /// Plus or check beside the price. Omitted on cards that cannot be bought.
   final Widget? action;
@@ -34,7 +44,7 @@ class ProductCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AspectRatio(
-            aspectRatio: 194 / 260,
+            aspectRatio: photoAspect,
             child: Stack(
               children: [
                 Positioned.fill(
@@ -42,14 +52,22 @@ class ProductCard extends StatelessWidget {
                       image ??
                       const ColoredBox(color: AppColors.backgroundSecondary),
                 ),
-                Positioned(
-                  left: AppSpacing.s8,
-                  top: AppSpacing.s8,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [for (final badge in badges) AppBadge(badge)],
+                if (badges.isNotEmpty)
+                  Positioned(
+                    left: AppSpacing.s8,
+                    top: AppSpacing.s8,
+                    child: PhotoLabels(
+                      labels: badges,
+                      url: imageUrl,
+                      frameAspect: photoAspect,
+                    ),
                   ),
-                ),
+                if (heart != null)
+                  Positioned(
+                    top: AppSpacing.s8,
+                    right: AppSpacing.s8,
+                    child: heart!,
+                  ),
               ],
             ),
           ),

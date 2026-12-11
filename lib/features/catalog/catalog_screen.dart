@@ -8,9 +8,9 @@ import '../../core/api/api_error.dart';
 import '../../core/api/generated/catalog/models/linked_products.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/app_badge.dart';
 import '../../core/widgets/app_error_state.dart';
 import '../../core/widgets/app_image.dart';
+import '../../core/widgets/photo_ink.dart';
 import '../../core/widgets/app_loader.dart';
 import '../../core/widgets/app_refresh.dart';
 import '../../web_pages.dart';
@@ -18,6 +18,7 @@ import '../cart/basket.dart';
 import '../cart/basket_controller.dart';
 import '../cart/basket_mark.dart';
 import '../cart/size_sheet.dart';
+import '../cart/wish_heart.dart';
 import 'catalog_controller.dart';
 import 'catalog_query.dart';
 
@@ -518,7 +519,7 @@ Widget _pairs(List<LinkedProducts> products) {
   return Column(children: rows);
 }
 
-class _Card extends ConsumerWidget {
+class _Card extends ConsumerStatefulWidget {
   const _Card({required this.product, this.compact = false, this.wide = false});
 
   final LinkedProducts product;
@@ -528,7 +529,21 @@ class _Card extends ConsumerWidget {
   final bool wide;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Card> createState() => _CardState();
+}
+
+class _CardState extends ConsumerState<_Card> {
+  var _page = 0;
+
+  @override
+  void didUpdateWidget(_Card oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_colorId(oldWidget.product) != _colorId(widget.product)) _page = 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final product = widget.product;
     final item = product.linkedProducts.firstOrNull;
     if (item == null) return const SizedBox.shrink();
     final canAdd = item.sizes.any((size) => size.available);
@@ -536,13 +551,30 @@ class _Card extends ConsumerWidget {
       item.id,
       for (final size in item.sizes) size.id,
     ]);
-    final media = catalogCardMedia(item, compact: compact, wide: wide);
-    final photo = _CardMedia(key: ValueKey(item.id), media: media);
+    final media = catalogCardMedia(
+      item,
+      compact: widget.compact,
+      wide: widget.wide,
+    );
+    final aspect = media.horizontal ? _wideAspect : _photoAspect;
+    final urls = media.urls;
+    final page = urls.isEmpty ? 0 : _page.clamp(0, urls.length - 1);
+    // shortcut: a playing video is not sampled; the still under that page is.
+    if (!widget.compact) warmPhotoTones(urls, frameAspect: aspect);
+    final photo = _CardMedia(
+      key: ValueKey(item.id),
+      media: media,
+      onPage: widget.compact
+          ? null
+          : (value) {
+              if (value != _page) setState(() => _page = value);
+            },
+    );
     return GestureDetector(
       onTap: item.code == null
           ? null
           : () => context.push('/product/${item.code}'),
-      child: compact
+      child: widget.compact
           ? _CompactPhoto(
               photo: photo,
               canAdd: canAdd,
@@ -560,7 +592,9 @@ class _Card extends ConsumerWidget {
                   ? counted(product.moreColors, 'цвет', 'цвета', 'цветов')
                   : null,
               photo: photo,
-              aspect: media.horizontal ? _wideAspect : _photoAspect,
+              aspect: aspect,
+              toneUrl: urls.isEmpty ? null : urls[page],
+              favoriteId: item.id,
               canAdd: canAdd,
               inCart: inCart,
               onAdd: () => _pickSize(context, ref),
@@ -569,7 +603,7 @@ class _Card extends ConsumerWidget {
   }
 
   Future<void> _pickSize(BuildContext context, WidgetRef ref) async {
-    final item = product.linkedProducts.firstOrNull;
+    final item = widget.product.linkedProducts.firstOrNull;
     if (item == null) return;
     await addProductSizes(
       context,
@@ -599,6 +633,8 @@ class _DetailedCard extends StatelessWidget {
     required this.badges,
     required this.photo,
     required this.aspect,
+    required this.toneUrl,
+    required this.favoriteId,
     required this.canAdd,
     required this.inCart,
     required this.onAdd,
@@ -613,6 +649,8 @@ class _DetailedCard extends StatelessWidget {
   final String? caption;
   final Widget photo;
   final double aspect;
+  final String? toneUrl;
+  final int favoriteId;
   final bool canAdd;
   final bool inCart;
   final VoidCallback onAdd;
@@ -636,11 +674,21 @@ class _DetailedCard extends StatelessWidget {
                     Positioned(
                       left: AppSpacing.s12,
                       top: AppSpacing.s12,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [for (final badge in badges) AppBadge(badge)],
+                      child: PhotoLabels(
+                        labels: badges,
+                        url: toneUrl,
+                        frameAspect: aspect,
                       ),
                     ),
+                  Positioned(
+                    top: AppSpacing.s8,
+                    right: AppSpacing.s8,
+                    child: WishHeart(
+                      productId: favoriteId,
+                      imageUrl: toneUrl,
+                      frameAspect: aspect,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -742,12 +790,16 @@ class _CompactPhoto extends StatelessWidget {
   }
 }
 
+int? _colorId(LinkedProducts product) =>
+    product.linkedProducts.firstOrNull?.id;
+
 /// Card picture: muted looping video, or the photo slider (also the fallback
 /// while the video loads or if it fails).
 class _CardMedia extends StatefulWidget {
-  const _CardMedia({super.key, required this.media});
+  const _CardMedia({super.key, required this.media, this.onPage});
 
   final CatalogCardMedia media;
+  final ValueChanged<int>? onPage;
 
   @override
   State<_CardMedia> createState() => _CardMediaState();
@@ -795,6 +847,7 @@ class _CardMediaState extends State<_CardMedia> {
           )
         : PageView.builder(
             itemCount: urls.length,
+            onPageChanged: widget.onPage,
             itemBuilder: (context, index) => AppImage(
               urls[index],
               width: double.infinity,
