@@ -305,7 +305,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.byKey(const Key('cart-city-tip')), findsNothing);
     expect(find.text(AppText.chooseProduct), findsOneWidget);
+    final lineTopWithTip = tester.getTopLeft(find.text('ТОП')).dy;
+    final tipBottom = tester
+        .getBottomLeft(find.byKey(const Key('cart-choose-tip')))
+        .dy;
+    expect(tipBottom, lessThanOrEqualTo(lineTopWithTip));
+
     await tester.pump(cartTipHold);
+    await tester.pump();
+    expect(find.text(AppText.chooseProduct), findsNothing);
+    expect(tester.getTopLeft(find.text('ТОП')).dy, lineTopWithTip);
   });
 }
 

@@ -374,29 +374,37 @@ class _Basket extends ConsumerWidget {
                           ? null
                           : () => _moveSelected(ref, view),
                     ),
-                    for (var i = 0; i < available.length; i++) ...[
-                      if (tips && unchecked?.basketId == available[i].basketId)
-                        const Padding(
-                          padding: EdgeInsets.only(left: 8),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: AppTooltip(
-                              key: Key('cart-choose-tip'),
-                              message: AppText.chooseProduct,
-                              tail: TooltipTail.down,
-                              align: TooltipAlign.start,
-                            ),
-                          ),
-                        ),
+                    for (var i = 0; i < available.length; i++)
                       Padding(
                         padding: EdgeInsets.only(
                           bottom: i == available.length - 1
                               ? AppSpacing.s40
                               : AppSpacing.s16,
                         ),
-                        child: _Line(line: available[i]),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            _Line(line: available[i]),
+                            if (tips &&
+                                unchecked?.basketId == available[i].basketId)
+                              const Positioned(
+                                left: 8,
+                                top: 0,
+                                child: FractionalTranslation(
+                                  translation: Offset(0, -1),
+                                  child: IgnorePointer(
+                                    child: AppTooltip(
+                                      key: Key('cart-choose-tip'),
+                                      message: AppText.chooseProduct,
+                                      tail: TooltipTail.down,
+                                      align: TooltipAlign.start,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
-                    ],
                     if (view.unavailable.isNotEmpty) ...[
                       const Divider(
                         height: 1,
