@@ -166,6 +166,21 @@ void main() {
     expect(find.text('ОПЛАТИТЬ'), findsNothing);
     expect(find.text('IDDE-V170-0100-0223'), findsNothing);
   });
+
+  testWidgets('a sideways fling opens the other tab', (tester) async {
+    final opened = <String>[];
+    await _pump(
+      tester,
+      const OrdersState(
+        tabs: [OrderTab(onlineTab, 'Онлайн'), OrderTab(storeTab, 'Магазин')],
+      ),
+      onTab: opened.add,
+    );
+
+    await tester.fling(find.byType(PageView), const Offset(-300, 0), 800);
+    await tester.pumpAndSettle();
+    expect(opened, [storeTab]);
+  });
 }
 
 Future<void> _pump(
@@ -174,6 +189,7 @@ Future<void> _pump(
   ValueChanged<OrderCard>? onOpen,
   ValueChanged<OrderCard>? onPay,
   VoidCallback? onMore,
+  ValueChanged<String>? onTab,
 }) {
   tester.view.physicalSize = const Size(390, 800);
   tester.view.devicePixelRatio = 1;
@@ -186,7 +202,7 @@ Future<void> _pump(
           data: data,
           onRefresh: () async {},
           onMore: onMore ?? () {},
-          onTab: (_) {},
+          onTab: onTab ?? (_) {},
           onOpen: onOpen ?? (_) {},
           onPay: onPay ?? (_) {},
           onCatalog: () {},

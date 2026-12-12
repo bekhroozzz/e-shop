@@ -23,7 +23,7 @@ class OrdersController extends AsyncNotifier<OrdersState> {
 
   Future<void> open(String tab) async {
     final current = state.value;
-    if (current == null || current.loading || current.tab == tab) return;
+    if (current == null || current.tab == tab) return;
     final ticket = ++_ticket;
     state = AsyncData(
       current.copy(tab: tab, orders: const [], loading: true, clearError: true),

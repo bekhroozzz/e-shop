@@ -27,7 +27,11 @@ class OrdersScreen extends ConsumerWidget {
       body: SafeArea(
         child: Column(
           children: [
-            AppNavBar(title: AppText.myOrders, onBack: () => context.canPop() ? context.pop() : context.go('/profile')),
+            AppNavBar(
+              title: AppText.myOrders,
+              onBack: () =>
+                  context.canPop() ? context.pop() : context.go('/profile'),
+            ),
             Expanded(
               child: orders.when(
                 loading: () => const Center(child: AppLoader()),
@@ -102,7 +106,11 @@ class OrdersView extends StatelessWidget {
       children: [
         if (data.tabs.isNotEmpty)
           _Tabs(tabs: data.tabs, current: data.tab, onTab: onTab),
-        Expanded(child: _body()),
+        Expanded(
+          child: data.tabs.length < 2
+              ? _body()
+              : _OrderPager(data: data, onTab: onTab, child: _body()),
+        ),
       ],
     );
   }
@@ -139,6 +147,88 @@ class OrdersView extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+/// Horizontal swipe between the order tabs. The page being left stays
+/// mounted so its list does not blank halfway through the gesture.
+class _OrderPager extends StatefulWidget {
+  const _OrderPager({
+    required this.data,
+    required this.onTab,
+    required this.child,
+  });
+
+  final OrdersState data;
+  final ValueChanged<String> onTab;
+  final Widget child;
+
+  @override
+  State<_OrderPager> createState() => _OrderPagerState();
+}
+
+class _OrderPagerState extends State<_OrderPager> {
+  late final PageController _pages;
+  final _settled = <String, Widget>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _pages = PageController(initialPage: _index(widget.data));
+    _keep();
+  }
+
+  @override
+  void didUpdateWidget(covariant _OrderPager old) {
+    super.didUpdateWidget(old);
+    _keep();
+    if (old.data.tab == widget.data.tab || !_pages.hasClients) return;
+    final index = _index(widget.data);
+    final page = _pages.page ?? _pages.initialPage.toDouble();
+    if (page.round() == index) return;
+    _pages.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  int _index(OrdersState data) {
+    final index = data.tabs.indexWhere((tab) => tab.key == data.tab);
+    return index < 0 ? 0 : index;
+  }
+
+  void _keep() {
+    if (widget.data.loading) return;
+    _settled[widget.data.tab] = widget.child;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tabs = widget.data.tabs;
+    return PageView(
+      controller: _pages,
+      allowImplicitScrolling: true,
+      onPageChanged: (index) {
+        final key = tabs[index].key;
+        if (key != widget.data.tab) widget.onTab(key);
+      },
+      children: [
+        for (final tab in tabs)
+          KeyedSubtree(
+            key: ValueKey(tab.key),
+            child: tab.key == widget.data.tab
+                ? widget.child
+                : _settled[tab.key] ?? const SizedBox.expand(),
+          ),
+      ],
     );
   }
 }
