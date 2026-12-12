@@ -29,12 +29,16 @@ import '../../features/profile/order_detail_screen.dart';
 import '../../features/profile/orders_screen.dart';
 import '../../features/profile/personal_screen.dart';
 import '../../features/profile/profile_screen.dart';
+import '../../features/splash/splash_screen.dart';
 
 final _rootKey = GlobalKey<NavigatorState>();
 
 final appRouter = GoRouter(
   navigatorKey: _rootKey,
+  initialLocation: '/splash',
+  redirect: (context, state) => splashRedirect(state.uri),
   routes: [
+    GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
     StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => AppShell(shell: shell),
       branches: [

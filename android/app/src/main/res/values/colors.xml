@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same as AppColors.textPrimary. Figma color-black on the cover. -->
+    <color name="splash_background">#FF181818</color>
+</resources>
