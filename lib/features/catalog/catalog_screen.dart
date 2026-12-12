@@ -1,4 +1,4 @@
-﻿import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,7 +16,6 @@ import '../../web_pages.dart';
 import '../cart/basket.dart';
 import '../cart/basket_controller.dart';
 import '../cart/basket_mark.dart';
-import '../cart/size_sheet.dart';
 import '../cart/wish_heart.dart';
 import 'card_media.dart';
 import 'catalog_controller.dart';
@@ -543,7 +542,7 @@ class _CardState extends ConsumerState<_Card> {
     final product = widget.product;
     final item = product.linkedProducts.firstOrNull;
     if (item == null) return const SizedBox.shrink();
-    final canAdd = item.sizes.any((size) => size.available);
+    final canAdd = item.sizes.isNotEmpty;
     final inCart = basketHasAny(ref.watch(cartOfferIdsProvider), [
       item.id,
       for (final size in item.sizes) size.id,
@@ -613,15 +612,7 @@ class _CardState extends ConsumerState<_Card> {
     await addProductSizes(
       context,
       ref,
-      [
-        for (final size in item.sizes)
-          SizeOption(
-            id: size.id,
-            name: size.name,
-            available: size.available,
-            note: size.availableText,
-          ),
-      ],
+      catalogSizes(item),
       line: AddedLine(
         image: flatCardImage(item),
         color: item.color.name,

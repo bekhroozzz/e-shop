@@ -32,7 +32,6 @@ import '../../../web_pages.dart';
 import '../../cart/basket.dart';
 import '../../cart/basket_controller.dart';
 import '../../cart/basket_mark.dart';
-import '../../cart/size_sheet.dart';
 import '../../cart/wish_heart.dart';
 import '../../catalog/catalog_query.dart'
     show catalogSection, flatCardImage, productImage;
@@ -896,7 +895,7 @@ class _CollectionCard extends ConsumerWidget {
       product.id,
       for (final size in product.sizes) size.id,
     ]);
-    final canAdd = product.sizes.any((size) => size.available);
+    final canAdd = product.sizes.isNotEmpty;
     final url = productImage(product, smallFirst: true);
     return GestureDetector(
       onTap: product.code == null
@@ -922,15 +921,7 @@ class _CollectionCard extends ConsumerWidget {
                 onPressed: () => addProductSizes(
                   context,
                   ref,
-                  [
-                    for (final size in product.sizes)
-                      SizeOption(
-                        id: size.id,
-                        name: size.name,
-                        available: size.available,
-                        note: size.availableText,
-                      ),
-                  ],
+                  catalogSizes(product),
                   line: AddedLine(
                     image: flatCardImage(product),
                     color: product.color.name,

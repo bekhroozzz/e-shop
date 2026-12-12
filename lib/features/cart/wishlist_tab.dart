@@ -87,8 +87,6 @@ class _WishCardState extends ConsumerState<_WishCard> {
       item.id,
       for (final size in item.sizes) size.id,
     ]);
-    final canAdd =
-        item.sizes.isEmpty || item.sizes.any((size) => size.available);
     final urls = item.photos.isNotEmpty ? item.photos : <String>[?item.image];
     final page = urls.isEmpty ? 0 : _page.clamp(0, urls.length - 1);
     final tone = urls.isEmpty ? null : urls[page];
@@ -119,13 +117,11 @@ class _WishCardState extends ConsumerState<_WishCard> {
             if (value != _page) setState(() => _page = value);
           },
         ),
-        action: canAdd || inCart
-            ? BasketAddButton(
-                key: Key('wish-add-${item.id}'),
-                inCart: inCart,
-                onPressed: () => _add(context, ref),
-              )
-            : null,
+        action: BasketAddButton(
+          key: Key('wish-add-${item.id}'),
+          inCart: inCart,
+          onPressed: () => _add(context, ref),
+        ),
       ),
     );
   }
@@ -138,6 +134,10 @@ class _WishCardState extends ConsumerState<_WishCard> {
       code: item.code,
     );
     if (item.sizes.isEmpty) {
+      if (!item.forSale) {
+        await showStockSubscribe(context, productId: item.id, sizeName: '');
+        return;
+      }
       final pending = startMayLike(ref, item.code);
       await ref.read(smallBasketProvider.notifier).add(item.id);
       if (!context.mounted) return;
@@ -150,7 +150,7 @@ class _WishCardState extends ConsumerState<_WishCard> {
         SizeOption(
           id: size.id,
           name: size.name,
-          available: size.available,
+          available: item.forSale && size.available,
           note: size.note,
         ),
     ], line: line);

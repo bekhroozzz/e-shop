@@ -28,6 +28,7 @@ import 'fitting_sheet.dart';
 import 'product_controller.dart';
 import 'product_info.dart';
 import 'product_page.dart';
+import 'stock_subscribe.dart';
 
 class ProductScreen extends ConsumerStatefulWidget {
   const ProductScreen({super.key, required this.code});
@@ -226,7 +227,7 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
             favorite: ref.watch(
               favoriteIdsProvider.select((s) => _saved(details, s.value)),
             ),
-            onAdd: details.canBuy ? _add : null,
+            onAdd: details.canBuy || _canSubscribe(details) ? _add : null,
             onCart: () => context.go('/cart'),
             onFavorite: _favorite,
           ),
@@ -251,14 +252,27 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
 
   Future<void> _tryOn() => startFitting(context, ref, widget.code, onAdd: _add);
 
+  bool _canSubscribe(ProductDetails details) {
+    if (details.sizes.isNotEmpty) return true;
+    return details.colors.any((color) => color.productId != null);
+  }
+
+  int? _colorId(ProductDetails details) {
+    final color = details.colors
+        .where((item) => item.selected && item.productId != null)
+        .firstOrNull;
+    return color?.productId ?? details.colors.firstOrNull?.productId;
+  }
+
   Future<void> _add() async {
     final details = widget.page.details;
     if (details.sizes.isEmpty) {
-      final color = details.colors
-          .where((item) => item.selected && item.productId != null)
-          .firstOrNull;
-      final id = color?.productId ?? details.colors.firstOrNull?.productId;
+      final id = _colorId(details);
       if (id == null) return;
+      if (!details.canBuy) {
+        await showStockSubscribe(context, productId: id, sizeName: '');
+        return;
+      }
       await _addedSheet(id, '');
       return;
     }
@@ -496,10 +510,10 @@ class _Gallery extends StatelessWidget {
     final url = current == null || current.video ? null : current.url;
     final urls = [?url];
     final code = fittingCode;
-    warmPhotoTones(
-      [for (final slide in slides) if (!slide.video) slide.url],
-      frameAspect: _galleryAspect,
-    );
+    warmPhotoTones([
+      for (final slide in slides)
+        if (!slide.video) slide.url,
+    ], frameAspect: _galleryAspect);
     return AspectRatio(
       aspectRatio: _galleryAspect,
       child: ColoredBox(
@@ -708,7 +722,7 @@ class _RailCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final canAdd = item.sizes.any((size) => size.available);
+    final canAdd = item.sizes.isNotEmpty;
     final inCart = basketHasAny(ref.watch(cartOfferIdsProvider), [
       item.productId,
       for (final size in item.sizes) size.id,
@@ -948,10 +962,12 @@ class _ActionBar extends StatelessWidget {
               children: [
                 Expanded(
                   child: _BarButton(
-                    label: inCart ? AppText.goCart : AppText.addToCart,
-                    onPressed: !details.canBuy
+                    label: details.canBuy && inCart
+                        ? AppText.goCart
+                        : AppText.addToCart,
+                    onPressed: onAdd == null
                         ? null
-                        : inCart
+                        : details.canBuy && inCart
                         ? onCart
                         : onAdd,
                   ),

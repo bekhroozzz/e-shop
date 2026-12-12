@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/api/generated/catalog/models/product2.dart';
 import '../../core/theme/app_theme.dart';
 import 'added_sheet.dart';
 import 'basket_controller.dart';
@@ -59,6 +60,21 @@ class BasketAddButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Sizes for the shared sheet. A coming-soon or unavailable product
+/// subscribes instead of adding, even when a size is marked available.
+List<SizeOption> catalogSizes(Product2 product) {
+  final onSale = product.available != false && product.saleSoon != true;
+  return [
+    for (final size in product.sizes)
+      SizeOption(
+        id: size.id,
+        name: size.name,
+        available: onSale && size.available,
+        note: size.availableText,
+      ),
+  ];
 }
 
 /// Same add as the catalog card: pick a size, then `POST /api/basket/add`,

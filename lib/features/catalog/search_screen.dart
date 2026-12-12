@@ -17,7 +17,6 @@ import '../../web_pages.dart';
 import '../cart/basket.dart';
 import '../cart/basket_controller.dart';
 import '../cart/basket_mark.dart';
-import '../cart/size_sheet.dart';
 import '../cart/wish_heart.dart';
 import 'catalog_controller.dart';
 import 'catalog_query.dart';
@@ -302,7 +301,7 @@ class _SearchCard extends ConsumerWidget {
       item.id,
       for (final size in item.sizes) size.id,
     ]);
-    final canAdd = item.sizes.any((size) => size.available);
+    final canAdd = item.sizes.isNotEmpty;
     final url = productImage(item);
     return GestureDetector(
       onTap: item.code == null
@@ -328,15 +327,7 @@ class _SearchCard extends ConsumerWidget {
                 onPressed: () => addProductSizes(
                   context,
                   ref,
-                  [
-                    for (final size in item.sizes)
-                      SizeOption(
-                        id: size.id,
-                        name: size.name,
-                        available: size.available,
-                        note: size.availableText,
-                      ),
-                  ],
+                  catalogSizes(item),
                   line: AddedLine(
                     image: flatCardImage(item),
                     color: item.color.name,

@@ -61,6 +61,21 @@ class AppText {
   static const lastPiece = 'Последний';
   static const notifyArrival = 'Сообщить о поступлении';
   static const notifyStock = 'Уведомить о поступлении';
+  static const yourName = 'Ваше имя';
+  static const phoneNumber = 'Номер телефона';
+  static const subscribe = 'Подписаться';
+  static const nameShort = 'Минимум 2 символа';
+  static const phoneInvalid = 'Укажите мобильный номер';
+  static const emailInvalid = 'Укажите email';
+
+  /// City is the location name as stored, without grammatical case.
+  static String stockNotice(String size, String city) {
+    final where = city.trim().isEmpty ? '' : ' в ${city.trim()}';
+    final label = size.trim();
+    if (label.isEmpty) return 'Мы уведомим вас, когда товар появится$where';
+    return 'Мы уведомим вас, когда размер $label появится$where';
+  }
+
   static const sizeUnavailable = 'Размера нет';
   static const product = 'Товар';
   static const reviews = 'Отзывы';

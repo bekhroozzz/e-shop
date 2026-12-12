@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../web_pages.dart';
+import '../product/stock_subscribe.dart';
 
 class SizeOption {
   const SizeOption({
@@ -127,10 +128,14 @@ class _SizeRow extends StatelessWidget {
     final note = !size.available
         ? AppText.notifyArrival
         : (last || size.note.isEmpty ? '' : size.note);
+    final id = size.id;
     return InkWell(
-      onTap: size.available && size.id != null
-          ? () => Navigator.pop(context, size.id)
-          : null,
+      onTap: id == null
+          ? null
+          : size.available
+          ? () => Navigator.pop(context, id)
+          : () =>
+                showStockSubscribe(context, productId: id, sizeName: size.name),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 44),
         child: Row(

@@ -194,6 +194,7 @@ void main() {
     });
 
     expect(soldOut.canBuy, isFalse);
+    expect(soldOut.sizes.single.available, isFalse);
     expect(soon.canBuy, isFalse);
     expect(noSize.canBuy, isFalse);
     expect(readProduct({'name': 'платье'}).canBuy, isTrue);

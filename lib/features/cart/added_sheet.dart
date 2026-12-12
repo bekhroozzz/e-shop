@@ -340,7 +340,7 @@ class _Card extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final canAdd = item.sizes.any((size) => size.available);
+    final canAdd = item.sizes.isNotEmpty;
     final inCart = basketHasAny(ref.watch(cartOfferIdsProvider), [
       item.productId,
       for (final size in item.sizes) size.id,

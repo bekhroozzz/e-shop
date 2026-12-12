@@ -25,6 +25,7 @@ import '../catalog/card_media.dart';
 import '../catalog/catalog_controller.dart';
 import '../catalog/catalog_query.dart';
 import '../city/city_picker.dart';
+import '../product/stock_subscribe.dart';
 import 'basket.dart';
 import 'basket_controller.dart';
 import 'basket_mark.dart';
@@ -733,10 +734,17 @@ class _LineState extends ConsumerState<_Line> {
                         line.quantity >= line.limit!)
                       Text(AppText.lastPiece, style: AppTextStyles.buttonS),
                     if (!line.canBuy)
-                      Text(
-                        AppText.notifyStock,
-                        style: AppTextStyles.textS.copyWith(
-                          decoration: TextDecoration.underline,
+                      GestureDetector(
+                        onTap: () => showStockSubscribe(
+                          context,
+                          productId: line.productId,
+                          sizeName: line.size,
+                        ),
+                        child: Text(
+                          AppText.notifyStock,
+                          style: AppTextStyles.textS.copyWith(
+                            decoration: TextDecoration.underline,
+                          ),
                         ),
                       ),
                     const SizedBox(height: AppSpacing.s2),
@@ -1194,7 +1202,7 @@ class _Novelty extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final item = card.linkedProducts.first;
-    final canAdd = item.sizes.any((size) => size.available);
+    final canAdd = item.sizes.isNotEmpty;
     final inCart = basketHasAny(ref.watch(cartOfferIdsProvider), [
       item.id,
       for (final size in item.sizes) size.id,
@@ -1277,15 +1285,7 @@ class _Novelty extends ConsumerWidget {
     await addProductSizes(
       context,
       ref,
-      [
-        for (final size in item.sizes)
-          SizeOption(
-            id: size.id,
-            name: size.name,
-            available: size.available,
-            note: size.availableText,
-          ),
-      ],
+      catalogSizes(item),
       line: AddedLine(
         image: flatCardImage(item),
         color: item.color.name,

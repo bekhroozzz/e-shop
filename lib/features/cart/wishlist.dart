@@ -15,6 +15,7 @@ class WishItem {
     this.flatImage,
     this.color = '',
     this.sizes = const [],
+    this.forSale = true,
   });
 
   final int id;
@@ -35,6 +36,9 @@ class WishItem {
   final String? flatImage;
   final String color;
   final List<WishSize> sizes;
+
+  /// False when the color is unavailable or still coming soon.
+  final bool forSale;
 }
 
 class WishSize {
@@ -140,6 +144,7 @@ List<WishItem> readWishlist(Object? data) {
             _image(product['etchingsImages']) ?? _image(product['etchings']),
         color: _colorName(product['color']),
         sizes: _sizes(product['sizes']),
+        forSale: product['available'] != false && product['saleSoon'] != true,
       ),
     );
   }

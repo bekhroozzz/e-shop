@@ -260,7 +260,10 @@ ProductDetails readProduct(Object? data) {
     price: readInt(json['price']),
     oldPrice: readInt(json['oldPrice']),
     colors: _colors(json['colors']),
-    sizes: _sizes(json['sizes']),
+    sizes: _sizes(
+      json['sizes'],
+      onSale: json['available'] != false && json['saleSoon'] != true,
+    ),
     available: json['available'] != false,
     saleSoon: json['saleSoon'] == true,
     unavailableText: _string(json['unavailableText']),
@@ -323,7 +326,10 @@ List<ProductRail> readRails(Object? data) {
               ProductSize(
                 id: size.id,
                 name: size.name,
-                available: size.available,
+                available:
+                    product.available != false &&
+                    product.saleSoon != true &&
+                    size.available,
                 note: size.availableText,
               ),
           ],
@@ -411,7 +417,7 @@ List<ProductColor> _colors(Object? value) {
   ];
 }
 
-List<ProductSize> _sizes(Object? value) {
+List<ProductSize> _sizes(Object? value, {required bool onSale}) {
   if (value is! List) return const [];
   return [
     for (final item in value)
@@ -419,7 +425,7 @@ List<ProductSize> _sizes(Object? value) {
         ProductSize(
           id: readInt(item['id']),
           name: _string(item['name']),
-          available: item['available'] != false,
+          available: onSale && item['available'] != false,
           note: _string(item['availableText']),
         ),
   ];
