@@ -1,4 +1,5 @@
 import '../../core/format.dart';
+import '../catalog/catalog_query.dart';
 
 class WishItem {
   const WishItem({
@@ -9,6 +10,8 @@ class WishItem {
     this.oldPrice,
     this.badges = const [],
     this.image,
+    this.photos = const [],
+    this.video,
     this.flatImage,
     this.color = '',
     this.sizes = const [],
@@ -21,6 +24,12 @@ class WishItem {
   final int? oldPrice;
   final List<String> badges;
   final String? image;
+
+  /// Slider frames, same order as a catalog card. Empty falls back to [image].
+  final List<String> photos;
+
+  /// Looping clip when the catalog card would play one.
+  final String? video;
 
   /// Product-only photo. The added-to-cart sheet prefers this over [image].
   final String? flatImage;
@@ -110,6 +119,7 @@ List<WishItem> readWishlist(Object? data) {
     if (id == null || name is! String || name.isEmpty) continue;
     final code = product['code'];
     final labels = product['labels'];
+    final media = catalogCardMediaFromMap(product);
     result.add(
       WishItem(
         id: id,
@@ -124,6 +134,8 @@ List<WishItem> readWishlist(Object? data) {
                 label['name'] as String,
         ],
         image: _image(product['images']),
+        photos: media.urls,
+        video: media.video,
         flatImage:
             _image(product['etchingsImages']) ?? _image(product['etchings']),
         color: _colorName(product['color']),

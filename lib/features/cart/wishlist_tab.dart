@@ -62,19 +62,39 @@ class _Wishlist extends ConsumerWidget {
   }
 }
 
-class _WishCard extends ConsumerWidget {
+class _WishCard extends ConsumerStatefulWidget {
   const _WishCard({required this.item});
 
   final WishItem item;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_WishCard> createState() => _WishCardState();
+}
+
+class _WishCardState extends ConsumerState<_WishCard> {
+  var _page = 0;
+
+  @override
+  void didUpdateWidget(_WishCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.item.id != widget.item.id) _page = 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
     final inCart = basketHasAny(ref.watch(cartOfferIdsProvider), [
       item.id,
       for (final size in item.sizes) size.id,
     ]);
     final canAdd =
         item.sizes.isEmpty || item.sizes.any((size) => size.available);
+    final urls = item.photos.isNotEmpty ? item.photos : <String>[?item.image];
+    final page = urls.isEmpty ? 0 : _page.clamp(0, urls.length - 1);
+    final tone = urls.isEmpty ? null : urls[page];
+    if (urls.isNotEmpty) {
+      warmPhotoTones(urls, frameAspect: ProductCard.photoAspect);
+    }
     return GestureDetector(
       onTap: item.code == null
           ? null
@@ -86,13 +106,19 @@ class _WishCard extends ConsumerWidget {
             ? null
             : formatRubles(item.oldPrice!),
         badges: item.badges,
-        imageUrl: item.image,
+        imageUrl: tone,
         heart: WishHeart(
           productId: item.id,
-          imageUrl: item.image,
+          imageUrl: tone,
           frameAspect: ProductCard.photoAspect,
         ),
-        image: item.image == null ? null : AppImage(item.image),
+        image: CardMedia(
+          key: ValueKey(item.id),
+          media: CatalogCardMedia(urls: urls, video: item.video),
+          onPage: (value) {
+            if (value != _page) setState(() => _page = value);
+          },
+        ),
         action: canAdd || inCart
             ? BasketAddButton(
                 key: Key('wish-add-${item.id}'),
@@ -105,6 +131,7 @@ class _WishCard extends ConsumerWidget {
   }
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
+    final item = widget.item;
     final line = AddedLine(
       image: item.flatImage ?? item.image,
       color: item.color,

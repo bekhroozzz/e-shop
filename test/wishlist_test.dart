@@ -158,6 +158,11 @@ void main() {
       items[0].image,
       'https://test01.idol.ru/upload/items/27/id/a_01.webp',
     );
+    expect(items[0].photos, [
+      'https://test01.idol.ru/upload/items/27/v.webp',
+      'https://test01.idol.ru/upload/items/27/id/a_01.webp',
+      'https://test01.idol.ru/upload/items/27/id/a_02.webp',
+    ]);
     expect(items[0].badges, ['НОВИНКА']);
     expect(items[0].code, 'bluza');
     expect(items[0].sizes.single.id, 501);
@@ -201,5 +206,6 @@ void main() {
     });
     expect(items.single.id, 1);
     expect(items.single.image, 'https://example.test/small.jpg');
+    expect(items.single.photos, ['https://example.test/small.jpg']);
   });
 }

@@ -237,19 +237,51 @@ CatalogCardMedia catalogCardMedia(
   bool compact = false,
   bool wide = false,
 }) {
-  final extra = product.additionalProperties;
+  return _catalogMedia(
+    extra: product.additionalProperties,
+    images: product.images.toJson(),
+    etchingsImages: product.etchingsImages?.toJson(),
+    video: product.video,
+    videoFirst: product.videoFirst,
+    compact: compact,
+    wide: wide,
+  );
+}
+
+/// Same slider as [catalogCardMedia] for a wishlist card [Product2] cannot read.
+CatalogCardMedia catalogCardMediaFromMap(Map product) {
+  final map = _productMap(product);
+  final video = map['video'];
+  return _catalogMedia(
+    extra: map,
+    images: map['images'],
+    etchingsImages: map['etchingsImages'],
+    video: video is String ? video : null,
+    videoFirst: map['videoFirst'] == true,
+    compact: false,
+    wide: false,
+  );
+}
+
+CatalogCardMedia _catalogMedia({
+  required Map<String, Object?> extra,
+  required Object? images,
+  required Object? etchingsImages,
+  required String? video,
+  required bool videoFirst,
+  required bool compact,
+  required bool wide,
+}) {
   final template = extra['cardTemplate'];
   final layout = template is Map ? template : const {};
   final etchings = _urls(extra['etchings']);
-  final etchingsImages = _urls(
-    extra['cardEtchings'] ?? product.etchingsImages?.toJson(),
-  );
-  final hidden = {...etchings, ...etchingsImages};
+  final etchingSet = _urls(extra['cardEtchings'] ?? etchingsImages);
+  final hidden = {...etchings, ...etchingSet};
   final photos = [
-    for (final url in _urls(extra['cardImages'] ?? product.images.toJson()))
+    for (final url in _urls(extra['cardImages'] ?? images))
       if (!hidden.contains(url)) url,
   ];
-  final etchingUrls = etchings.isNotEmpty ? etchings : etchingsImages;
+  final etchingUrls = etchings.isNotEmpty ? etchings : etchingSet;
   final photo = photos.firstOrNull;
   final etching = etchingUrls.firstOrNull;
   final both = photo != null && etching != null;
@@ -270,17 +302,17 @@ CatalogCardMedia catalogCardMedia(
       ? layout['hor_video'] as String
       : '';
   final templateVideo = layout['vert_video'];
-  final video = horVideo.isNotEmpty
+  final clip = horVideo.isNotEmpty
       ? horVideo
       : templateVideo is String && templateVideo.isNotEmpty
       ? templateVideo
-      : product.video;
+      : video;
   return CatalogCardMedia(
     urls: horUrls.isNotEmpty
         ? horUrls
         : [...visible, ...photos.where((url) => !visible.contains(url))],
-    video: !compact && product.videoFirst && video != null && video.isNotEmpty
-        ? video
+    video: !compact && videoFirst && clip != null && clip.isNotEmpty
+        ? clip
         : null,
     horizontal: horUrls.isNotEmpty || horVideo.isNotEmpty,
   );

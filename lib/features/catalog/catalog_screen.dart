@@ -1,16 +1,15 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+﻿import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:video_player/video_player.dart';
 
 import '../../core/api/api_error.dart';
 import '../../core/api/generated/catalog/models/linked_products.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_error_state.dart';
-import '../../core/widgets/app_image.dart';
 import '../../core/widgets/photo_ink.dart';
+import '../../core/widgets/product_card.dart';
 import '../../core/widgets/app_loader.dart';
 import '../../core/widgets/app_refresh.dart';
 import '../../web_pages.dart';
@@ -19,11 +18,9 @@ import '../cart/basket_controller.dart';
 import '../cart/basket_mark.dart';
 import '../cart/size_sheet.dart';
 import '../cart/wish_heart.dart';
+import 'card_media.dart';
 import 'catalog_controller.dart';
 import 'catalog_query.dart';
-
-/// Photo frame of the catalog grids (165×216), including full-width cards.
-const _photoAspect = 165 / 216;
 
 /// Horizontal `one_wide` cards.
 const _wideAspect = 16 / 9;
@@ -525,7 +522,7 @@ class _Card extends ConsumerStatefulWidget {
   final LinkedProducts product;
   final bool compact;
 
-  /// Full-width `one_wide`: 16/9 with horizontal media, else [_photoAspect].
+  /// Full-width `one_wide`: 16/9 with horizontal media, else [ProductCard.photoAspect].
   final bool wide;
 
   @override
@@ -556,12 +553,13 @@ class _CardState extends ConsumerState<_Card> {
       compact: widget.compact,
       wide: widget.wide,
     );
-    final aspect = media.horizontal ? _wideAspect : _photoAspect;
+    final aspect = media.horizontal ? _wideAspect : ProductCard.photoAspect;
     final urls = media.urls;
     final page = urls.isEmpty ? 0 : _page.clamp(0, urls.length - 1);
+    final toneUrl = urls.isEmpty ? null : urls[page];
     // shortcut: a playing video is not sampled; the still under that page is.
     if (!widget.compact) warmPhotoTones(urls, frameAspect: aspect);
-    final photo = _CardMedia(
+    final photo = CardMedia(
       key: ValueKey(item.id),
       media: media,
       onPage: widget.compact
@@ -581,7 +579,7 @@ class _CardState extends ConsumerState<_Card> {
               inCart: inCart,
               onAdd: () => _pickSize(context, ref),
             )
-          : _DetailedCard(
+          : ProductCard(
               name: item.name,
               price: item.price == null ? '' : formatRubles(item.price!),
               oldPrice: item.oldPrice == null || item.oldPrice == item.price
@@ -591,13 +589,20 @@ class _CardState extends ConsumerState<_Card> {
               caption: product.moreColors > 0
                   ? counted(product.moreColors, 'цвет', 'цвета', 'цветов')
                   : null,
-              photo: photo,
+              image: photo,
+              imageUrl: toneUrl,
               aspect: aspect,
-              toneUrl: urls.isEmpty ? null : urls[page],
-              favoriteId: item.id,
-              canAdd: canAdd,
-              inCart: inCart,
-              onAdd: () => _pickSize(context, ref),
+              heart: WishHeart(
+                productId: item.id,
+                imageUrl: toneUrl,
+                frameAspect: aspect,
+              ),
+              action: canAdd || inCart
+                  ? BasketAddButton(
+                      inCart: inCart,
+                      onPressed: () => _pickSize(context, ref),
+                    )
+                  : null,
             ),
     );
   }
@@ -626,127 +631,6 @@ class _CardState extends ConsumerState<_Card> {
   }
 }
 
-class _DetailedCard extends StatelessWidget {
-  const _DetailedCard({
-    required this.name,
-    required this.price,
-    required this.badges,
-    required this.photo,
-    required this.aspect,
-    required this.toneUrl,
-    required this.favoriteId,
-    required this.canAdd,
-    required this.inCart,
-    required this.onAdd,
-    this.oldPrice,
-    this.caption,
-  });
-
-  final String name;
-  final String price;
-  final String? oldPrice;
-  final List<String> badges;
-  final String? caption;
-  final Widget photo;
-  final double aspect;
-  final String? toneUrl;
-  final int favoriteId;
-  final bool canAdd;
-  final bool inCart;
-  final VoidCallback onAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.s16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AspectRatio(
-            aspectRatio: aspect,
-            child: ColoredBox(
-              color: AppColors.backgroundSecondary,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  photo,
-                  if (badges.isNotEmpty)
-                    Positioned(
-                      left: AppSpacing.s12,
-                      top: AppSpacing.s12,
-                      child: PhotoLabels(
-                        labels: badges,
-                        url: toneUrl,
-                        frameAspect: aspect,
-                      ),
-                    ),
-                  Positioned(
-                    top: AppSpacing.s8,
-                    right: AppSpacing.s8,
-                    child: WishHeart(
-                      productId: favoriteId,
-                      imageUrl: toneUrl,
-                      frameAspect: aspect,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.s8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name.toUpperCase(),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.cardNameXs,
-                    ),
-                    const SizedBox(height: AppSpacing.s2),
-                    Row(
-                      children: [
-                        Text(price, style: AppTextStyles.cardNameXs),
-                        if (oldPrice != null) ...[
-                          const SizedBox(width: AppSpacing.s4),
-                          Text(
-                            oldPrice!,
-                            style: AppTextStyles.cardNameXs.copyWith(
-                              color: AppColors.textPrimaryDisabled,
-                              decoration: TextDecoration.lineThrough,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    if (caption != null) ...[
-                      const SizedBox(height: AppSpacing.s2),
-                      Text(
-                        caption!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.cardNameXs.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              if (canAdd || inCart)
-                BasketAddButton(inCart: inCart, onPressed: onAdd),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _CompactPhoto extends StatelessWidget {
   const _CompactPhoto({
     required this.photo,
@@ -765,7 +649,7 @@ class _CompactPhoto extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.s8),
       child: AspectRatio(
-        aspectRatio: _photoAspect,
+        aspectRatio: ProductCard.photoAspect,
         child: ColoredBox(
           color: AppColors.backgroundSecondary,
           child: Stack(
@@ -790,85 +674,4 @@ class _CompactPhoto extends StatelessWidget {
   }
 }
 
-int? _colorId(LinkedProducts product) =>
-    product.linkedProducts.firstOrNull?.id;
-
-/// Card picture: muted looping video, or the photo slider (also the fallback
-/// while the video loads or if it fails).
-class _CardMedia extends StatefulWidget {
-  const _CardMedia({super.key, required this.media, this.onPage});
-
-  final CatalogCardMedia media;
-  final ValueChanged<int>? onPage;
-
-  @override
-  State<_CardMedia> createState() => _CardMediaState();
-}
-
-class _CardMediaState extends State<_CardMedia> {
-  VideoPlayerController? _video;
-  var _failed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    final url = widget.media.video;
-    if (url == null) return;
-    final video = VideoPlayerController.networkUrl(Uri.parse(url));
-    _video = video;
-    video
-        .initialize()
-        .then((_) async {
-          if (!mounted) return;
-          await video.setVolume(0);
-          await video.setLooping(true);
-          await video.play();
-        })
-        .catchError((Object _) {
-          if (mounted) setState(() => _failed = true);
-        });
-  }
-
-  @override
-  void dispose() {
-    _video?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final urls = widget.media.urls;
-    final video = _video;
-    final slider = urls.length < 2
-        ? AppImage(
-            urls.firstOrNull,
-            width: double.infinity,
-            height: double.infinity,
-          )
-        : PageView.builder(
-            itemCount: urls.length,
-            onPageChanged: widget.onPage,
-            itemBuilder: (context, index) => AppImage(
-              urls[index],
-              width: double.infinity,
-              height: double.infinity,
-            ),
-          );
-    if (video == null || _failed) return slider;
-    return ValueListenableBuilder<VideoPlayerValue>(
-      valueListenable: video,
-      builder: (context, value, _) => !value.isInitialized || value.hasError
-          ? slider
-          : SizedBox.expand(
-              child: FittedBox(
-                fit: BoxFit.cover,
-                clipBehavior: Clip.hardEdge,
-                child: SizedBox.fromSize(
-                  size: value.size,
-                  child: VideoPlayer(video),
-                ),
-              ),
-            ),
-    );
-  }
-}
+int? _colorId(LinkedProducts product) => product.linkedProducts.firstOrNull?.id;
